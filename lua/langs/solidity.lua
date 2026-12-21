@@ -402,7 +402,7 @@ keys.lang_map("solidity", "n", "<leader>lc", function()
 	local fw = detect_framework()
 
 	---@type { name: string, cmd: string, prompt?: boolean }[]
-	local actions = {}
+	local actions
 
 	if fw == "foundry" then
 		actions = {

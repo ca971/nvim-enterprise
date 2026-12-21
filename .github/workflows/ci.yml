@@ -78,13 +78,7 @@ jobs:
 
       - name: Luacheck analysis
         run: |
-          luacheck lua/ \
-            --no-color \
-            --codes \
-            --no-max-line-length \
-            --globals vim \
-            --only 0 \
-            --no-unused
+          luacheck lua tests --no-color --codes
           echo "✅ Luacheck passed"
 
   startup:

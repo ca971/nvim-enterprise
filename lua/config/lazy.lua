@@ -61,7 +61,6 @@
 --- ║  Git protocol support:                                                   ║
 --- ║  ├─ use_ssh()          Reads performance.git_protocol from settings      ║
 --- ║  ├─ github_prefix()    Returns HTTPS or SSH prefix                       ║
---- ║  ├─ convert_url()      HTTPS → SSH conversion for arbitrary URLs         ║
 --- ║  └─ build_git_config() Generates lazy.nvim git opts per protocol         ║
 --- ║                                                                          ║
 --- ║  Design decisions:                                                       ║
@@ -170,16 +169,6 @@ end
 ---@private
 local function github_prefix()
 	return use_ssh() and "git@github.com:" or "https://github.com/"
-end
-
---- Convert a GitHub HTTPS URL to SSH format if SSH protocol is configured.
---- No-op when HTTPS protocol is active.
----@param url string Original GitHub HTTPS URL
----@return string url Converted URL (or original if HTTPS mode)
----@private
-local function convert_url(url)
-	if not use_ssh() then return url end
-	return url:gsub("https://github%.com/", "git@github.com:")
 end
 
 --- Build the lazy.nvim git configuration table for the active protocol.

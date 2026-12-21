@@ -174,8 +174,6 @@ local ui = icons.ui or {}
 local gi = icons.git or {}
 ---@type table<string, string>
 local dg = icons.diagnostics or {}
----@type table<string, string>
-local mi = icons.misc or {}
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- SAFE SETTINGS

@@ -130,5 +130,18 @@ test("Markdown uses render-markdown as the only inline renderer", function()
 	assert(not ids["oxy2dev/markview.nvim"])
 end)
 
+test("treesitter auto_install is a resolved boolean", function()
+	require("core.settings"):load()
+	local spec
+	for _, item in ipairs(require("plugins.code.treesitter")) do
+		if type(item) == "table" and item[1] == "nvim-treesitter/nvim-treesitter" then
+			spec = item
+			break
+		end
+	end
+	assert(spec, "nvim-treesitter spec not found")
+	assert(type(spec.opts.auto_install) == "boolean", type(spec.opts.auto_install))
+end)
+
 print(string.format("%d passed, %d failed", total - failed, failed))
 if failed > 0 then vim.cmd("cquit 1") end

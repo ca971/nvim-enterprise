@@ -164,24 +164,6 @@ local function check_ember()
 	return cmd
 end
 
---- Check if the current working directory is an Ember project.
----
---- Looks for `ember-cli-build.js` or `.ember-cli` configuration files
---- in the current directory.
----
---- ```lua
---- if is_ember_project() then
----   -- safe to run ember-cli commands
---- end
---- ```
----
----@return boolean is_ember `true` if an Ember project is detected
----@private
-local function is_ember_project()
-	local cwd = vim.fn.getcwd()
-	return vim.fn.filereadable(cwd .. "/ember-cli-build.js") == 1 or vim.fn.filereadable(cwd .. "/.ember-cli") == 1
-end
-
 -- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SERVE / BUILD
 --

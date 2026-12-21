@@ -903,7 +903,7 @@ end
 function M.module_exists(modname)
 	if package.loaded[modname] then return true end
 	---@diagnostic disable-next-line: deprecated
-	local searchers = package.searchers or package.loaders
+	local searchers = package.searchers or package.loaders -- luacheck: ignore 143
 	for _, searcher in ipairs(searchers) do
 		local loader = searcher(modname)
 		if type(loader) == "function" then return true end

@@ -73,17 +73,6 @@ if not settings:is_plugin_enabled("dap") then return {} end
 
 local icons = require("core.icons")
 
--- ═══════════════════════════════════════════════════════════════════════════
--- SHARED HELPER — conditional require with pcall
--- ═══════════════════════════════════════════════════════════════════════════
-
----@param mod string
----@return any|nil
-local function safe_require(mod)
-	local ok, m = pcall(require, mod)
-	return ok and m or nil
-end
-
 return {
 	-- ═══════════════════════════════════════════════════════════════════
 	-- CORE DAP ENGINE
@@ -263,8 +252,6 @@ return {
 		},
 
 		config = function()
-			local dap = require("dap")
-
 			-- ── Sign definitions ─────────────────────────────────────
 			-- Uses core/icons.lua DAP glyphs. Defined once at setup,
 			-- not on every breakpoint toggle.

@@ -88,6 +88,7 @@
 --- ╚══════════════════════════════════════════════════════════════════════════╝
 
 local icons = require("core.icons")
+local platform = require("core.platform")
 
 -- ═══════════════════════════════════════════════════════════════════════
 -- CONFIGURATION CONSTANTS
@@ -138,6 +139,9 @@ local BASE_PARSERS = {
 	"xml",
 	"yaml",
 }
+
+local has_compiler = platform:has_executable("cc") or platform:has_executable("gcc") or platform:has_executable("clang")
+
 --- Large-file guard for treesitter features.
 ---@param _lang string
 ---@param buf number

@@ -211,11 +211,6 @@ keys.lang_map("zsh", { "n", "v" }, "<leader>lf", function()
 			indent = indent + 1
 		end
 
-		-- Function definition: name() {
-		if trimmed:match("^[%w_]+%s*%(%)%s*{%s*$") then
-			-- Already handled by the { pattern above
-		end
-
 		-- case item: pattern)
 		if trimmed:match("%)%s*$") and not trimmed:match("^#") and not trimmed:match("esac") then
 			-- Check if this looks like a case pattern (not a subshell)
