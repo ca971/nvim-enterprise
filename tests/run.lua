@@ -104,8 +104,18 @@ test("the active colorscheme exists in the curated registry", function()
 end)
 
 test("Go exposes only the neotest-golang adapter", function()
+	local settings = require("core.settings"):load()
+	local original = vim.deepcopy(settings:get("languages.enabled", {}))
+	if not vim.tbl_contains(settings:all().languages.enabled, "go") then
+		table.insert(settings:all().languages.enabled, "go")
+	end
+	package.loaded["langs.go"] = nil
+	local ok, specs = pcall(require, "langs.go")
+	settings:all().languages.enabled = original
+	assert(ok, specs)
+
 	local adapters = {}
-	for _, spec in ipairs(require("langs.go")) do
+	for _, spec in ipairs(specs) do
 		if spec[1] == "nvim-neotest/neotest" then
 			for _, dependency in ipairs(spec.dependencies or {}) do
 				local name = type(dependency) == "string" and dependency or dependency[1]
@@ -115,6 +125,16 @@ test("Go exposes only the neotest-golang adapter", function()
 	end
 	assert(#adapters == 1, "expected one Go neotest adapter, got " .. #adapters)
 	assert(adapters[1] == "fredrikaverpil/neotest-golang")
+end)
+
+test("the default language set is a small valid core", function()
+	local settings = require("core.settings"):load()
+	local enabled = settings:get("languages.enabled", {})
+	assert(#enabled > 0 and #enabled <= 12, "unexpected default language count: " .. #enabled)
+	for _, lang in ipairs(enabled) do
+		local path = vim.fn.stdpath("config") .. "/lua/langs/" .. lang .. ".lua"
+		assert(vim.fn.filereadable(path) == 1, "missing language module: " .. lang)
+	end
 end)
 
 test("Markdown uses render-markdown as the only inline renderer", function()
