@@ -235,7 +235,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 | [Node.js](https://nodejs.org/) | `≥ 18` | Some LSP servers and Copilot | ⚠️ |
 | [Python 3](https://www.python.org/) | `≥ 3.10` | Python LSP and tooling | ⚠️ |
 
-> CI runs the startup smoke and core tests against Neovim 0.10.4 and 0.13.0. A separate integration job installs the locked plugin set in a fresh HOME, loads every plugin, and requires a clean checkhealth.
+> CI runs the startup smoke and core tests against Neovim 0.10.4 and 0.13.0, plus a Platform Smoke on macOS and Windows. A separate integration job installs the locked plugin set in a fresh HOME, loads every plugin, and requires a clean checkhealth.
 
 <details>
 <summary><strong>📋 Quick install per platform</strong></summary>
