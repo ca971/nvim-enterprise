@@ -441,9 +441,8 @@ return {
 		local persisted = require("persisted")
 		persisted.setup(opts)
 
-		-- ── Telescope extension ──────────────────────────────────────
-		local tel_ok = pcall(require, "telescope")
-		if tel_ok then pcall(require("telescope").load_extension, "persisted") end
+		-- The Telescope extension is loaded on demand by the <leader>qS keymap.
+		-- Requiring Telescope here would defeat its lazy loading on every start.
 
 		-- ── Autocommand hooks ────────────────────────────────────────
 		local group = augroup("Persisted")

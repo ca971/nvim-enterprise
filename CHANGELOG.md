@@ -25,6 +25,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Harden CI: pinned actions and tool downloads with checksums, read-only default
   token permissions, workflow concurrency cancellation and Dependabot for
   GitHub Actions.
+- Defer LuaSnip, dressing and Telescope initialization until they are used. Plugin
+  spec collection no longer requires LuaSnip/Telescope; warm headless startup
+  median drops from 97 ms to ~72 ms and plugins loaded before VeryLazy from 26 to 9.
 
 ## [1.1.1] - 2026-03-10
 
