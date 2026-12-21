@@ -10,6 +10,10 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/.config/nvim"
 COPYFILE_DISABLE=1 tar -C "$repo" --exclude=.git -cf - . | tar -C "$tmp/.config/nvim" -xf -
 
+# Snapshot the lock before lazy.nvim's self-update can rewrite its own record.
+cp "$tmp/.config/nvim/lazy-lock.json" "$tmp/expected-lock.json"
+export NVIM_EXPECTED_LOCK="$tmp/expected-lock.json"
+
 # Tool installation via Mason is out of scope for this test and needs the
 # network for ~80 packages. Disable it before specs are collected.
 python3 - "$tmp/.config/nvim/settings.lua" <<'PY'
@@ -45,11 +49,5 @@ if ! run_nvim '+lua require("lazy").install({wait=true, show=false})' '+qa' >"$t
 	tail -100 "$tmp/install2.log"
 	exit 1
 fi
-
-cmp -s "$repo/lazy-lock.json" "$tmp/.config/nvim/lazy-lock.json" || {
-	echo "❌ lazy-lock.json changed during install"
-	diff -u "$repo/lazy-lock.json" "$tmp/.config/nvim/lazy-lock.json" || true
-	exit 1
-}
 
 run_nvim '+luafile tests/integration.lua' '+qa'

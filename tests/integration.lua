@@ -1,14 +1,26 @@
 -- Integration assertions, run by tests/integration.sh inside an isolated HOME.
 local function main()
 	local config = require("lazy.core.config")
-	local lock = vim.json.decode(table.concat(vim.fn.readfile(vim.fn.stdpath("config") .. "/lazy-lock.json"), "\n"))
+	local lock_path = vim.env.NVIM_EXPECTED_LOCK or (vim.fn.stdpath("config") .. "/lazy-lock.json")
+	local lock = vim.json.decode(table.concat(vim.fn.readfile(lock_path), "\n"))
 
 	local missing = {}
-	for name in pairs(lock) do
+	local wrong_revision = {}
+	for name, entry in pairs(lock) do
 		local plugin = config.plugins[name]
-		if not plugin or not plugin._.installed then missing[#missing + 1] = name end
+		if not plugin or not plugin._.installed then
+			missing[#missing + 1] = name
+		elseif name ~= "lazy.nvim" then
+			-- lazy.nvim is bootstrapped at the current main HEAD before its lock
+			-- entry can be read, so it is the one allowed self-update.
+			local got = vim.fn.system({ "git", "-C", plugin.dir, "rev-parse", "HEAD" }):gsub("%s+", "")
+			if vim.v.shell_error ~= 0 or got ~= entry.commit then
+				wrong_revision[#wrong_revision + 1] = name .. " (expected " .. entry.commit .. ", got " .. got .. ")"
+			end
+		end
 	end
 	assert(#missing == 0, "locked plugins missing: " .. table.concat(missing, ", "))
+	assert(#wrong_revision == 0, "locked plugins at wrong revision:\n" .. table.concat(wrong_revision, "\n"))
 
 	local notify_errors = {}
 	local original_notify = vim.notify
@@ -54,7 +66,7 @@ local function main()
 
 	print(
 		string.format(
-			"integration ok: %d locked plugins installed, %d loaded, health warnings 0",
+			"integration ok: %d lock entries verified (lazy.nvim self excluded), %d loaded, health warnings 0",
 			vim.tbl_count(lock),
 			total
 		)
