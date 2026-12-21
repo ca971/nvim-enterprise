@@ -61,6 +61,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   and `neo-tree/actions.lua` (589, constants, helpers, actions and highlights).
 - Split `config/colorscheme_manager.lua` (1,230 lines) into the class (446)
   and `colorscheme_manager/themes.lua` (798, the 26-entry theme registry).
+- Split keymaps and their helpers out of nine language modules (`angular`, `c`,
+  `cpp`, `csv`, `lua`, `php`, `python`, `terraform`, `xml`) into
+  `langs/<lang>/keymaps.lua`; all keymap counts are unchanged.
 
 ### Removed
 - Trim the default colorscheme registry from 31 to 5 curated themes
