@@ -12,111 +12,23 @@
 ---
 ---@see https://github.com/MagicDuck/grug-far.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/grug-far.lua — Search & Replace engine                   ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  grug-far.nvim                                                   │    ║
---- ║  │                                                                  │    ║
---- ║  │  • Project-wide find and replace (ripgrep + AST-grep backends)   │    ║
---- ║  │  • Live preview of replacements before applying                  │    ║
---- ║  │  • Regex support (PCRE2 via ripgrep)                             │    ║
---- ║  │  • File glob filtering (search only in *.lua, exclude tests/)    │    ║
---- ║  │  • Replace in specific files, buffers, or entire project         │    ║
---- ║  │  • Visual selection as search input                              │    ║
---- ║  │  • Sync results with quickfix list                               │    ║
---- ║  │  • Persistent history of previous search/replace operations      │    ║
---- ║  │  • AST-grep engine for structural code search (optional)         │    ║
---- ║  │                                                                  │    ║
---- ║  │  UI layout (vertical split):                                     │    ║
---- ║  │  ┌─────────────────────────────────────────────────────────┐     │    ║
---- ║  │  │   Search:  [pattern]                                    │     │    ║
---- ║  │  │   Replace: [replacement]                                │     │    ║
---- ║  │  │   Files:   [glob filter]                                │     │    ║
---- ║  │  │   Flags:   [--flags]                                    │     │    ║
---- ║  │  │─────────────────────────────────────────────────────────│     │    ║
---- ║  │  │   file.lua:12: matched line with [highlight]            │     │    ║
---- ║  │  │   file.lua:45: another match with [highlight]           │     │    ║
---- ║  │  │   other.lua:3: third match [highlight]                  │     │    ║
---- ║  │  └─────────────────────────────────────────────────────────┘     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Search scopes:                                                  │    ║
---- ║  │  ├─ Project-wide   (default — all files matching glob)           │    ║
---- ║  │  ├─ Current file   (<leader>rf — paths = current file)           │    ║
---- ║  │  ├─ Open buffers   (<leader>rb — paths = all listed bufs)        │    ║
---- ║  │  ├─ Word/WORD      (<leader>rw/rW — prefilled search term)       │    ║
---- ║  │  └─ Visual sel.    (<leader>rv — prefilled from selection)       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (inside grug-far buffer):                  │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  <localleader>r  Replace all matches                     │    │    ║
---- ║  │  │  <localleader>q  Send results to quickfix list           │    │    ║
---- ║  │  │  <localleader>s  Sync locations                          │    │    ║
---- ║  │  │  <localleader>l  Sync current line                       │    │    ║
---- ║  │  │  <localleader>e  Swap engine (ripgrep ↔ ast-grep)        │    │    ║
---- ║  │  │  <localleader>t  Open history                            │    │    ║
---- ║  │  │  <localleader>i  Preview location                        │    │    ║
---- ║  │  │  <C-j>/<C-k>    Navigate results (next/prev)             │    │    ║
---- ║  │  │  <enter>         Go to location / pick history           │    │    ║
---- ║  │  │  q               Close buffer                            │    │    ║
---- ║  │  │  g?              Help                                    │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Complements (does NOT replace):                                 │    ║
---- ║  │  ├─ <leader>sg   Live grep (Telescope — search only, no replace) │    ║
---- ║  │  ├─ <leader>sw   Grep word (Telescope — search only)             │    ║
---- ║  │  ├─ <leader>sb   Buffer search (Telescope — single buffer)       │    ║
---- ║  │  ├─ <leader>/    Grep live (Snacks — search only)                │    ║
---- ║  │  ├─ :%s/old/new/ Vim built-in (single file, no preview)          │    ║
---- ║  │  └─ <leader>cr   Rename file (LSP rename — symbols only)         │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • cmd + keys loading (zero startup cost until first use)                ║
---- ║  • ripgrep backend (fastest grep tool available)                         ║
---- ║  • --hidden --glob=!.git/ (search dotfiles, skip .git directory)         ║
---- ║  • Optional ast-grep backend (structural search, needs `sg` binary)      ║
---- ║  • Results streamed incrementally (responsive on large codebases)        ║
---- ║  • Transient mode: buffer auto-cleaned when closed                       ║
---- ║  • mini.* modules disabled in grug-far buffer (prevents conflicts)       ║
---- ║  • Icons from core/icons.lua (single source of truth)                    ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║  ┌─────────────────────────────────────────────────────────────────────┐ ║
---- ║  │  KEY          MODE   ACTION                     CONFLICT STATUS     │ ║
---- ║  │  <leader>rr   n      Search & Replace (project) ✓ safe (r* owned)   │ ║
---- ║  │  <leader>rw   n      Replace word under cursor  ✓ safe              │ ║
---- ║  │  <leader>rW   n      Replace WORD under cursor  ✓ safe              │ ║
---- ║  │  <leader>rf   n      Search & Replace (file)    ✓ safe              │ ║
---- ║  │  <leader>rv   x      Replace visual selection   ✓ safe              │ ║
---- ║  │  <leader>rb   n      Search & Replace (buffers) ✓ safe              │ ║
---- ║  └─────────────────────────────────────────────────────────────────────┘ ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Grug Far plugin is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("grug_far") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type Icons
 local icons = require("core.icons")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open grug-far in transient mode with optional prefills.
 ---
@@ -165,32 +77,24 @@ local function get_open_buffer_paths()
 	return buf_paths
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPEC
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Trigger            │ Details                                      │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ cmd                │ :GrugFar (for direct command-line access)    │
 -- │ keys               │ <leader>r{r,w,W,f,v,b} (6 entry points)    │
 -- │ dependencies       │ none (ripgrep expected system-wide)          │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
 	"MagicDuck/grug-far.nvim",
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- LAZY LOADING STRATEGY
 	--
 	-- Cmd + keys loading ensures zero startup cost. The plugin is only
 	-- loaded when a search & replace operation is explicitly triggered.
-	-- ═══════════════════════════════════════════════════════════════════
 	cmd = "GrugFar",
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- GLOBAL KEYMAPS
 	--
 	-- All keymaps live under <leader>r (Replace group).
@@ -204,7 +108,6 @@ return {
 	-- <leader>rf (n)   — no conflict
 	-- <leader>rv (x)   — no conflict (visual mode only)
 	-- <leader>rb (n)   — no conflict
-	-- ═══════════════════════════════════════════════════════════════════
 	keys = {
 		-- ── Project-wide search ──────────────────────────────────────
 		{
@@ -263,7 +166,6 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
 	--
 	-- Returned as a function to defer any heavy computation until the
@@ -278,7 +180,6 @@ return {
 	-- ├─ History         Persistent search/replace history
 	-- ├─ Ripgrep         Extra arguments for ripgrep backend
 	-- └─ Folding         Result folding behavior
-	-- ═══════════════════════════════════════════════════════════════════
 	opts = function()
 		return {
 			-- ── Engine ──────────────────────────────────────────────
@@ -395,7 +296,6 @@ return {
 		}
 	end,
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- CONFIG
 	--
 	-- Post-setup hooks:
@@ -405,7 +305,6 @@ return {
 	--    • Disables mini.cursorword (prevents highlight flicker)
 	--    • Disables mini.trailspace (search input has trailing spaces)
 	--    • Disables mini.indentscope (irrelevant in search UI)
-	-- ═══════════════════════════════════════════════════════════════════
 
 	---@param _ table Plugin spec (unused)
 	---@param opts table Resolved options

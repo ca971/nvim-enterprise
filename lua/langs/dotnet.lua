@@ -13,71 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.docker             Docker language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/dotnet.lua — C# / .NET language support                           ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("dotnet") → {} if off       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "cs"):                       │    ║
---- ║  │  ├─ LSP          omnisharp (Roslyn-based C# intelligence)        │    ║
---- ║  │  ├─ Formatter    csharpier (opinionated C# formatter)            │    ║
---- ║  │  ├─ Linter       Roslyn analyzers via omnisharp LSP diagnostics  │    ║
---- ║  │  ├─ Treesitter   c_sharp parser                                  │    ║
---- ║  │  ├─ DAP          netcoredbg (CoreCLR debugger via Mason)         │    ║
---- ║  │  └─ Extras       neotest-dotnet                                  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  dotnet run            R  Run with arguments     │    ║
---- ║  │  │            w  Watch run (hot-reload)                          │    ║
---- ║  │  ├─ BUILD     b  dotnet build          c  dotnet clean           │    ║
---- ║  │  ├─ TEST      t  dotnet test           T  Test under cursor      │    ║
---- ║  │  ├─ DEBUG     d  Debug (netcoredbg / coreclr)                    │    ║
---- ║  │  ├─ NUGET     p  Add NuGet package                               │    ║
---- ║  │  ├─ PROJECT   s  Solution info         n  New project            │    ║
---- ║  │  │            i  Project info                                    │    ║
---- ║  │  ├─ EF        e  Entity Framework migrations (picker)            │    ║
---- ║  │  └─ DOCS      h  Documentation (browser)                         │    ║
---- ║  │                                                                  │    ║
---- ║  │  DAP integration flow:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. mason-nvim-dap ensures "coreclr" adapter installed   │    │    ║
---- ║  │  │  2. netcoredbg provides CoreCLR debugging support        │    │    ║
---- ║  │  │  3. <leader>ld calls dap.continue() to start/resume      │    │    ║
---- ║  │  │  4. All core DAP keymaps become active:                  │    │    ║
---- ║  │  │     <leader>dc · <leader>db · F5 · F9 · etc.             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType cs):                                ║
---- ║  • colorcolumn=120, textwidth=120 (.NET convention)                      ║
---- ║  • tabstop=4, shiftwidth=4        (C# standard indentation)              ║
---- ║  • expandtab=true                 (spaces, never tabs)                   ║
---- ║  • commentstring="// %s"          (C-style line comments)                ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .cs, .csx → cs                                                        ║
---- ║  • .razor → razor                                                        ║
---- ║  • *.csproj, *.fsproj → xml                                              ║
---- ║  • *.sln → solution                                                      ║
---- ║  • global.json → json, nuget.config → xml                                ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if .NET support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("dotnet") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -85,21 +29,17 @@ local icons = require("core.icons")
 ---@type string C# Nerd Font icon (trailing whitespace stripped)
 local cs_icon = icons.lang.csharp:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for C# buffers.
 -- The group is buffer-local and only visible when filetype == "cs".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("cs", "C#", cs_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the dotnet CLI is available in PATH.
 ---
@@ -153,12 +93,10 @@ local function detect_project()
 	return nil, nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN / BUILD
 --
 -- Project execution and build commands.
 -- All keymaps save the buffer before execution.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the project with `dotnet run`.
 ---
@@ -213,13 +151,11 @@ keys.lang_map("cs", "n", "<leader>lw", function()
 	vim.cmd.terminal("dotnet watch run")
 end, { desc = cs_icon .. " Watch run" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via `dotnet test`. Supports both full-suite and
 -- single-method testing. Uses treesitter to detect the method name
 -- under cursor for the `--filter` flag.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run all tests with `dotnet test`.
 ---
@@ -262,7 +198,6 @@ keys.lang_map("cs", "n", "<leader>lT", function()
 	end
 end, { desc = icons.dev.Test .. " Test under cursor" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via nvim-dap and netcoredbg.
@@ -270,7 +205,6 @@ end, { desc = icons.dev.Test .. " Test under cursor" })
 -- <leader>ld starts or continues a debug session. The adapter (coreclr)
 -- is pre-configured by mason-nvim-dap when the debugger is installed.
 -- Both <leader>ld (lang) and <leader>dc (core dap) work in C# files.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start or continue a DAP debug session.
 ---
@@ -287,11 +221,9 @@ keys.lang_map("cs", "n", "<leader>ld", function()
 	dap.continue()
 end, { desc = icons.dev.Debug .. " Debug (coreclr)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — NUGET
 --
 -- NuGet package management from within the editor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Add a NuGet package to the project.
 ---
@@ -313,11 +245,9 @@ keys.lang_map("cs", "n", "<leader>lp", function()
 	end)
 end, { desc = icons.ui.Package .. " NuGet add package" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SOLUTION / PROJECT
 --
 -- Solution and project management utilities.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show solution or project information.
 ---
@@ -377,12 +307,10 @@ keys.lang_map("cs", "n", "<leader>ln", function()
 	end)
 end, { desc = cs_icon .. " New project" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — ENTITY FRAMEWORK
 --
 -- Entity Framework Core migration management via a picker interface.
 -- Requires the `dotnet-ef` global tool to be installed.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open an Entity Framework migrations picker.
 ---
@@ -428,12 +356,10 @@ keys.lang_map("cs", "n", "<leader>le", function()
 	)
 end, { desc = icons.dev.Database .. " EF migrations" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to .NET project metadata and Microsoft documentation
 -- without leaving the editor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show .NET project information in a notification.
 ---
@@ -498,7 +424,6 @@ keys.lang_map("cs", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -506,21 +431,17 @@ end, { desc = icons.ui.Note .. " Documentation" })
 -- parts (servers, formatters, linters, parsers, adapters).
 --
 -- Loading strategy:
--- ┌────────────────────────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin                                 │ How it lazy-loads for .NET                   │
--- ├────────────────────────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig                         │ opts fn merge (omnisharp if dotnet available)│
 -- │ mason.nvim                             │ opts fn merge (tools if dotnet available)    │
 -- │ conform.nvim                           │ opts fn merge (csharpier if dotnet available)│
 -- │ nvim-treesitter                        │ opts merge (c_sharp parser)                  │
 -- │ neotest                                │ opts fn merge (neotest-dotnet adapter)       │
 -- │ mason-nvim-dap                         │ opts merge (coreclr adapter)                 │
--- └────────────────────────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: Several specs use `opts = function(_, opts)` instead of plain
 -- tables because they guard on `vim.fn.executable("dotnet") == 1` to
 -- avoid installing tools when the .NET SDK is not present.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for .NET
 return {
@@ -528,7 +449,6 @@ return {
 	-- omnisharp: Roslyn-based C# language server providing completions,
 	-- diagnostics, refactoring, go-to-definition, and Roslyn analyzers.
 	-- Only configured if the dotnet CLI is available.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = function(_, opts)
@@ -594,7 +514,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures omnisharp, netcoredbg and csharpier are installed via Mason.
 	-- Only extends ensure_installed if the dotnet CLI is available.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = function(_, opts)
@@ -613,7 +532,6 @@ return {
 	-- csharpier: opinionated C# formatter (similar to Prettier for C#).
 	-- Uses `dotnet-csharpier --write-stdout` for stdin/stdout formatting.
 	-- Only configured if the dotnet CLI is available.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -633,7 +551,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- c_sharp: syntax highlighting, folding, text objects, and indentation
 	--          for C# source files.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -646,7 +563,6 @@ return {
 	-- ── NEOTEST (.NET adapter) ─────────────────────────────────────────────
 	-- Integrates dotnet test with neotest for inline test results,
 	-- diagnostics, and DAP-based test debugging.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-neotest/neotest",
 		optional = true,
@@ -664,7 +580,6 @@ return {
 	-- ── DAP — .NET DEBUGGER ────────────────────────────────────────────────
 	-- mason-nvim-dap ensures the coreclr adapter (netcoredbg) is managed
 	-- by Mason. After installation, all core DAP keymaps work in C# files.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"jay-babu/mason-nvim-dap.nvim",
 		optional = true,

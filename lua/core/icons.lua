@@ -17,68 +17,7 @@
 ---@see plugins.editor.telescope Telescope prompt and selection icons
 ---@see plugins.editor.which-key Keymap group icons
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  core/icons.lua — Single source of truth for all glyphs                  ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Icons (module table, NOT a class instance)                      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Categories (21 tables):                                         │    ║
---- ║  │  ├─ diagnostics    Error, Warn, Hint, Info signs                 │    ║
---- ║  │  ├─ git            Branch, diff, status indicators               │    ║
---- ║  │  ├─ kinds          LSP completion item types (CompletionItemKind)│    ║
---- ║  │  ├─ ui             General UI elements (arrows, buttons, etc.)   │    ║
---- ║  │  ├─ type           Data structure type indicators                │    ║
---- ║  │  ├─ documents      File/folder operation icons                   │    ║
---- ║  │  ├─ file           Filetype-specific icons                       │    ║
---- ║  │  ├─ dev            Development tool and service icons            │    ║
---- ║  │  ├─ tree           Tree/indent guide characters                  │    ║
---- ║  │  ├─ arrows         Directional arrow variants                    │    ║
---- ║  │  ├─ powerline      Powerline separator glyphs                    │    ║
---- ║  │  ├─ separator      Section and statusline separators             │    ║
---- ║  │  ├─ borders        Float/window border character sets            │    ║
---- ║  │  ├─ dap            Debug Adapter Protocol controls               │    ║
---- ║  │  ├─ misc           Miscellaneous / uncategorized icons           │    ║
---- ║  │  ├─ os             Operating system logos                        │    ║
---- ║  │  ├─ app            Application and process icons                 │    ║
---- ║  │  ├─ status         System status indicators                      │    ║
---- ║  │  └─ lang           Programming language icons (per-language)     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ Module table (not OOP) — icons are pure data, no methods     │    ║
---- ║  │  ├─ Flat access: icons.diagnostics.Error, icons.git.Branch       │    ║
---- ║  │  ├─ Every plugin reads from here — never hardcode glyphs         │    ║
---- ║  │  ├─ Nerd Font v3+ required (Symbols Nerd Font Mono fallback)     │    ║
---- ║  │  ├─ Border tables use Neovim's 8-element border format:          │    ║
---- ║  │  │  { topleft, top, topright, right, botright, bot, botleft, l } │    ║
---- ║  │  └─ kinds table mirrors LSP CompletionItemKind enum names        │    ║
---- ║  │     exactly, so plugins can use `icons.kinds[kind]` directly     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Consumers (non-exhaustive):                                     │    ║
---- ║  │  ├─ core/platform.lua      OS icon in :SystemInfo                │    ║
---- ║  │  ├─ core/health.lua        :checkhealth section icons            │    ║
---- ║  │  ├─ plugins/code/cmp.lua   Completion menu kind formatting       │    ║
---- ║  │  ├─ plugins/code/lsp/      Diagnostic signs, code action icons   │    ║
---- ║  │  ├─ plugins/code/dap.lua   Breakpoint signs, DAP UI controls     │    ║
---- ║  │  ├─ plugins/ui/lualine     Statusline component icons            │    ║
---- ║  │  ├─ plugins/ui/bufferline  Tab icons, close button               │    ║
---- ║  │  ├─ plugins/ui/dashboard   Startup screen action icons           │    ║
---- ║  │  ├─ plugins/ui/noice       Notification and cmdline icons        │    ║
---- ║  │  ├─ plugins/editor/*       neo-tree, telescope, trouble, etc.    │    ║
---- ║  │  └─ plugins/editor/persisted  Session management icons           │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Pure data — zero computation, zero function calls                     ║
---- ║  • Loaded once at startup, cached by require() module system             ║
---- ║  • No conditional logic — platform checks belong in consumers            ║
---- ║  • String literals only — no concatenation or formatting at load time    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════
 -- MODULE DEFINITION
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@class Icons
 ---@field diagnostics table<string, string> LSP diagnostic severity icons (Error, Warn, Hint, Info)
@@ -103,13 +42,11 @@
 
 local M = {}
 
--- ═══════════════════════════════════════════════════════════════════════
 -- DIAGNOSTICS
 --
 -- Used by LSP diagnostic signs, lualine diagnostics component,
 -- trouble.nvim, and tiny-inline-diagnostic. Names match
 -- vim.diagnostic.severity keys for direct mapping.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.diagnostics = {
 	Error = "",
@@ -118,12 +55,10 @@ M.diagnostics = {
 	Info = "",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- GIT
 --
 -- Used by gitsigns.nvim (signs column), neo-tree (git status),
 -- lualine (diff component), neogit, and diffview.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.git = {
 	Added = "",
@@ -144,7 +79,6 @@ M.git = {
 	Untracked = "",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- LSP KIND (COMPLETION MENU)
 --
 -- Keys mirror the LSP CompletionItemKind enum names exactly, allowing
@@ -152,7 +86,6 @@ M.git = {
 -- Used by nvim-cmp, blink-cmp, and any completion UI.
 -- AI provider entries (Codeium, Copilot, Supermaven, TabNine) are
 -- included for AI-assisted completion sources.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.kinds = {
 	Array = "",
@@ -196,13 +129,11 @@ M.kinds = {
 	Variable = "󰀫",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- UI / GENERAL
 --
 -- Catch-all category for general-purpose UI elements used across
 -- multiple plugins: which-key group icons, dashboard actions,
 -- notification titles, floating window decorations, etc.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.ui = {
 	ArrowRight = "󰅂",
@@ -289,12 +220,10 @@ M.ui = {
 	Unlock = "󰌾",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- DATA STRUCTURE TYPES
 --
 -- Used for inline type annotations, hover documentation rendering,
 -- and data-oriented UI elements (JSON viewers, debugger watches).
--- ═══════════════════════════════════════════════════════════════════════
 
 M.type = {
 	Array = "󰅪",
@@ -309,12 +238,10 @@ M.type = {
 	Table = "",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- DOCUMENTS
 --
 -- File and folder operation icons used by neo-tree, oil.nvim,
 -- telescope file browser, and file-related notifications.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.documents = {
 	Default = "󰈙",
@@ -330,12 +257,10 @@ M.documents = {
 	Word = "󰈭",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- FILETYPE
 --
 -- Format-specific icons for known file types. Used in neo-tree,
 -- bufferline, lualine filename component, and dashboard recent files.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.file = {
 	Default = "󰈔",
@@ -360,13 +285,11 @@ M.file = {
 	Binary = "󱆃",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- DEVELOPMENT TOOLS
 --
 -- Icons for dev tooling, CI/CD services, cloud providers, and
 -- infrastructure. Used in which-key groups, dashboard, and
 -- tool-specific plugin configurations.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.dev = {
 	Debug = "󰃤",
@@ -391,12 +314,10 @@ M.dev = {
 	Gcp = "󱇳",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- TREE
 --
 -- Indent guide and tree structure characters used by neo-tree,
 -- aerial.nvim, and any hierarchical view rendering.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.tree = {
 	Indent = "│",
@@ -407,12 +328,10 @@ M.tree = {
 	Explorer_alt = "󰉓",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- ARROWS
 --
 -- Directional indicators used in menus, completion popups,
 -- breadcrumbs, and fold markers.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.arrows = {
 	Accepted = "",
@@ -431,13 +350,11 @@ M.arrows = {
 	SmallArrowDown = "󰅀",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- POWERLINE SEPARATORS
 --
 -- Powerline-style glyphs for statusline (lualine) and bufferline
 -- section separators. Variants: hard (solid), thin (line),
 -- round (half-circle), slant (diagonal).
--- ═══════════════════════════════════════════════════════════════════════
 
 M.powerline = {
 	Left = "",
@@ -456,13 +373,11 @@ M.powerline = {
 	Half_block = "▌",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SEPARATORS
 --
 -- General-purpose separators for UI composition: statusline sections,
 -- winbar breadcrumbs, tab dividers, and decorative elements.
 -- Includes novelty variants (flame, pixel) for creative themes.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.separator = {
 	Left_hard = "",
@@ -491,14 +406,12 @@ M.separator = {
 	Half_block = "▌",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- BORDERS
 --
 -- Window/float border character sets in Neovim's 8-element format:
 -- { top-left, top, top-right, right, bottom-right, bottom, bottom-left, left }
 -- Used by every floating window: LSP hover, completion docs, Telescope,
 -- noice.nvim, lazy.nvim, mason.nvim, dressing.nvim, etc.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.borders = {
 	Rounded = { "╭", "─", "╮", "│", "╯", "─", "╰", "│" },
@@ -507,12 +420,10 @@ M.borders = {
 	Solid = { " ", " ", " ", " ", " ", " ", " ", " " },
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- DAP (DEBUG ADAPTER PROTOCOL)
 --
 -- Breakpoint signs, execution controls, and stepping icons.
 -- Used by nvim-dap sign definitions and nvim-dap-ui controls.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.dap = {
 	Breakpoint = "",
@@ -531,12 +442,10 @@ M.dap = {
 	Disconnect = "󰈂",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- MISCELLANEOUS
 --
 -- Icons that don't fit neatly into other categories or are used
 -- for branding and identity (Neovim, Vim, AI, plugin managers).
--- ═══════════════════════════════════════════════════════════════════════
 
 M.misc = {
 	AI = "󰧑",
@@ -563,13 +472,11 @@ M.misc = {
 	Laptop = "💻",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- OPERATING SYSTEMS
 --
 -- OS logos used by core/platform.lua for :SystemInfo display,
 -- lualine OS indicator, and dashboard branding.
 -- Includes major Linux distributions for distro-specific theming.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.os = {
 	Mac = "",
@@ -589,7 +496,6 @@ M.os = {
 	Android = "",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- APPLICATIONS & PROCESSES
 --
 -- Icons for shells, package managers, languages (as applications),
@@ -597,7 +503,6 @@ M.os = {
 -- which-key groups, and tool-specific UI integrations.
 -- Distinguished from `lang` table: `app` = tool icons for UI,
 -- `lang` = language icons for file/buffer identification.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.app = {
 	Bash = "",
@@ -741,12 +646,10 @@ M.app = {
 	["Source-map-explorer"] = "󰆼",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- STATUS INDICATORS
 --
 -- System status icons for potential statusline integrations,
 -- dashboard widgets, or remote development indicators.
--- ═══════════════════════════════════════════════════════════════════════
 
 M.status = {
 	Connected = "󰄄",
@@ -780,7 +683,6 @@ M.status = {
 	Onfire = "🔥",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PROGRAMMING LANGUAGES
 --
 -- Per-language icons keyed by lowercase language name. Used by
@@ -788,7 +690,6 @@ M.status = {
 -- display, and treesitter language indicators.
 -- Keys match the filenames in lua/langs/ for direct lookup:
 --   icons.lang[vim.bo.filetype] or icons.lang["python"]
--- ═══════════════════════════════════════════════════════════════════════
 
 M.lang = {
 	angular = "",

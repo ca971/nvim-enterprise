@@ -13,114 +13,33 @@
 ---@see core.mini-align-registry Alignment preset registration system
 ---@see langs.python             Python language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/tex.lua — LaTeX language support                                  ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("tex") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "tex" / "latex" / "plaintex")│    ║
---- ║  │  ├─ LSP          texlab  (completions, diagnostics, build,       │    ║
---- ║  │  │               forward search, chktex integration)             │    ║
---- ║  │  ├─ Formatter    latexindent (via conform.nvim)                  │    ║
---- ║  │  ├─ Linter       chktex (via nvim-lint)                          │    ║
---- ║  │  ├─ Treesitter   latex · bibtex parsers                          │    ║
---- ║  │  └─ Extras       VimTeX (compilation, viewing, SyncTeX, TOC,     │    ║
---- ║  │                  environments, documentation)                    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ COMPILE   c  Compile document (VimtexCompile)                │    ║
---- ║  │  │            k  Stop compilation (VimtexStop)                   │    ║
---- ║  │  ├─ VIEW      v  View PDF (VimtexView)                           │    ║
---- ║  │  │            s  SyncTeX — cursor position → PDF                 │    ║
---- ║  │  ├─ NAV       t  Table of contents (VimtexTocOpen)               │    ║
---- ║  │  ├─ INFO      i  VimTeX status info                              │    ║
---- ║  │  │            e  Show compilation errors                         │    ║
---- ║  │  │            l  View compilation log                            │    ║
---- ║  │  ├─ EDIT      m  Modify surrounding environment                  │    ║
---- ║  │  │            d  Delete surrounding environment                  │    ║
---- ║  │  ├─ TOOLS     x  Reload VimTeX                                   │    ║
---- ║  │  └─ DOCS      h  Package documentation (VimtexDocPackage)        │    ║
---- ║  │                                                                  │    ║
---- ║  │  VimTeX integration:                                             │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  VimTeX provides the compilation engine and PDF viewer   │    │    ║
---- ║  │  │  integration. It runs alongside texlab LSP:              │    │    ║
---- ║  │  │  • texlab   → completions, diagnostics, code actions     │    │    ║
---- ║  │  │  • VimTeX   → compilation, viewing, SyncTeX, TOC         │    │    ║
---- ║  │  │                                                          │    │    ║
---- ║  │  │  VimTeX keymaps are DISABLED (vimtex_mappings_enabled=0) │    │    ║
---- ║  │  │  All keymaps go through core.keymaps (lang_map) for      │    │    ║
---- ║  │  │  consistency with the rest of the config.                │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  PDF viewer auto-detection:                                      │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. zathura executable → zathura (SyncTeX support)       │    │    ║
---- ║  │  │  2. fallback → VimTeX default (system PDF viewer)        │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Texlab build pipeline:                                          │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  executable: latexmk                                     │    │    ║
---- ║  │  │  args: -pdf -interaction=nonstopmode -synctex=1 %file    │    │    ║
---- ║  │  │  forwardSearchAfter: true (auto-open PDF after build)    │    │    ║
---- ║  │  │  onSave: true (auto-build on save)                       │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType tex / latex / plaintex):            ║
---- ║  • wrap=true, linebreak=true       (soft wrapping for prose)             ║
---- ║  • breakindent=true, shift:2       (indented wrapped lines)              ║
---- ║  • conceallevel=0                  (show all markup characters)          ║
---- ║  • textwidth=80, colorcolumn=80    (80-char line guide)                  ║
---- ║  • tabstop=2, shiftwidth=2         (2-space indentation)                 ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • spell=true, spelllang=en_us     (English spell checking)              ║
---- ║  • relativenumber=false            (absolute line numbers for prose)     ║
---- ║  • formatoptions=tcroqlj           (auto-formatting for comments)        ║
---- ║  • commentstring="%s"              (LaTeX uses % comments)               ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .tex, .cls, .sty, .latex, .ltex → tex                                 ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if LaTeX support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("tex") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
 local has_executable = require("core.utils").has_executable
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for TeX buffers.
 -- The group is buffer-local and only visible when filetype == "tex".
 -- Uses a LaTeX-specific icon (󰗚).
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("tex", "LaTeX", "󰗚")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — COMPILE / VIEW
 --
 -- VimTeX compilation and PDF viewing. The compilation engine is
 -- configured via VimTeX (latexmk by default). The PDF viewer is
 -- auto-detected (zathura preferred for SyncTeX support).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Compile the current LaTeX document.
 ---
@@ -156,13 +75,11 @@ keys.lang_map("tex", "n", "<leader>ls", "<cmd>VimtexView<cr>", {
 	desc = "󰛓 SyncTeX",
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — NAVIGATION / INFO
 --
 -- Document navigation and build status information.
 -- TOC provides a structured document outline.
 -- Info shows the VimTeX compilation state and configuration.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the document table of contents.
 ---
@@ -205,13 +122,11 @@ keys.lang_map("tex", "n", "<leader>lx", "<cmd>VimtexReload<cr>", {
 	desc = icons.ui.Refresh .. " Reload VimTeX",
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — ENVIRONMENTS / DOCUMENTATION
 --
 -- LaTeX environment manipulation and package documentation.
 -- Uses VimTeX's built-in environment change/delete operators
 -- and the texdoc integration for package docs.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Change the surrounding LaTeX environment.
 ---
@@ -240,7 +155,6 @@ keys.lang_map("tex", "n", "<leader>lh", "<cmd>VimtexDocPackage<cr>", {
 	desc = icons.ui.Note .. " Package Documentation",
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers LaTeX-specific alignment presets for mini.align:
@@ -250,7 +164,6 @@ keys.lang_map("tex", "n", "<leader>lh", "<cmd>VimtexDocPackage<cr>", {
 -- Applied to both tex and latex filetypes.
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -294,7 +207,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -302,16 +214,13 @@ end
 -- parts (servers, formatters, linters, parsers, VimTeX).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for LaTeX                  │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (texlab server + build settings) │
 -- │ vimtex             │ ft = tex/latex/plaintex (true lazy load)    │
 -- │ mason.nvim         │ opts merge (latexindent + texlab ensured)   │
 -- │ conform.nvim       │ opts merge (latexindent for tex)            │
 -- │ nvim-lint          │ opts merge (chktex for tex)                 │
 -- │ nvim-treesitter    │ opts merge (latex + bibtex parsers)         │
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- Design notes:
 -- • VimTeX and texlab serve complementary roles:
@@ -321,7 +230,6 @@ end
 --   to maintain consistency with the lang_map() keymap system.
 -- • The PDF viewer is auto-detected: zathura if available (best SyncTeX
 --   support), otherwise VimTeX's default.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for LaTeX
 return {
@@ -339,7 +247,6 @@ return {
 	-- Forward search (SyncTeX):
 	-- • Configured for zathura with --synctex-forward
 	-- • Change executable/args for other viewers (okular, Skim, etc.)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -437,7 +344,6 @@ return {
 	-- • vimtex_quickfix_mode: 0 (don't auto-open quickfix)
 	-- • vimtex_mappings_enabled: 0 (use lang_map() instead)
 	-- • vimtex_indent_enabled: 1 (VimTeX indentation rules)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"lervag/vimtex",
 		ft = { "tex", "latex", "plaintex" },
@@ -455,7 +361,6 @@ return {
 	-- Ensures latexindent and texlab are installed via Mason.
 	-- NOTE: chktex is typically installed with the TeX distribution
 	-- (texlive, miktex) and is NOT managed by Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -470,7 +375,6 @@ return {
 	-- latexindent: Perl-based LaTeX code indenter and formatter.
 	-- Uses --local flag to read project-specific settings from
 	-- localSettings.yaml if present.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -491,7 +395,6 @@ return {
 	-- ── LINTER ─────────────────────────────────────────────────────────────
 	-- chktex: LaTeX semantic checker (style, common mistakes,
 	-- spacing issues). Complements texlab's built-in chktex integration.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -505,7 +408,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- latex:  syntax highlighting, folding, indentation
 	-- bibtex: BibTeX bibliography file support
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

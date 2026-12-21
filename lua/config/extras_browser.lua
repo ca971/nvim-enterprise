@@ -17,102 +17,6 @@
 ---
 ---@see https://github.com/LazyVim/LazyVim LazyVim extras specification format
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  config/extras_browser.lua — LazyVim extras browser (singleton)          ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  ExtrasBrowser (singleton, extends Class)                        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Data layer:                                                     │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  CATALOG (static)                                          │  │    ║
---- ║  │  │  Complete registry of all available LazyVim extras,        │  │    ║
---- ║  │  │  organized by category (Coding, DAP, Editor, Formatting,   │  │    ║
---- ║  │  │  Lang, Linting, Test, UI, Util). Each entry has:           │  │    ║
---- ║  │  │    { id = "lazyvim.plugins.extras.xxx", name, desc }       │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  PRIORITY (static)                                         │  │    ║
---- ║  │  │  Load-order priority map for extras. Lower number = loaded │  │    ║
---- ║  │  │  first. Ensures correct dependency order when writing      │  │    ║
---- ║  │  │  the extras list to settings.lua:                          │  │    ║
---- ║  │  │    10-30   UI framework (edgy, dashboards, animations)     │  │    ║
---- ║  │  │    50-60   Completion engines (blink, nvim-cmp, luasnip)   │  │    ║
---- ║  │  │    70-90   Coding infrastructure (copilot, surround…)      │  │    ║
---- ║  │  │    100     Core debug/test frameworks                      │  │    ║
---- ║  │  │    110     Editor search/picker infrastructure             │  │    ║
---- ║  │  │    200-230 Editor extras                                   │  │    ║
---- ║  │  │    500     Languages (default)                             │  │    ║
---- ║  │  │    800     Formatting / linting                            │  │    ║
---- ║  │  │    900     DAP language-specific                           │  │    ║
---- ║  │  │    950     Util (no dependencies)                          │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toggle pipeline:                                                │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  1. Read current extras from settings (handles both        │  │    ║
---- ║  │  │     formats: { extras = {...} } and flat array)            │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  2. Add or remove the target extra ID                      │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  3. Sort by priority (deterministic load order)            │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  4. Update in-memory _G.NvimConfig.settings                │  │    ║
---- ║  │  │     (normalized to canonical { enabled, extras } format)   │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  5. Write to disk via text-level surgery on settings.lua   │  │    ║
---- ║  │  │     Replaces the ENTIRE lazyvim_extras = { ... } block     │  │    ║
---- ║  │  │     using brace-depth tracking for correct nesting         │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  UI layer (floating window):                                     │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  • Scratch buffer with category headers (── Title ──)      │  │    ║
---- ║  │  │  • Each extra: [ON]/[OFF] marker + name + description      │  │    ║
---- ║  │  │  • Dedicated highlight namespace (no deprecated -1 id)     │  │    ║
---- ║  │  │  • Semantic highlights: DiagnosticOk, Comment, Title…      │  │    ║
---- ║  │  │  • Toggle: <CR> or <Space> on any extra line               │  │    ║
---- ║  │  │  • Close: q or <Esc>                                       │  │    ║
---- ║  │  │  • Instant visual feedback + vim.notify confirmation       │  │    ║
---- ║  │  │  • Sort: enabled first, then category, then name           │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Persistence strategy:                                           │    ║
---- ║  │  ├─ _save_extras() reads settings.lua as raw text                │    ║
---- ║  │  ├─ _replace_lazyvim_extras_block() finds the block via          │    ║
---- ║  │  │  pattern match + brace-depth tracking (handles nesting)       │    ║
---- ║  │  ├─ Rebuilds the block with priority-sorted extras               │    ║
---- ║  │  ├─ Handles trailing commas after closing brace                  │    ║
---- ║  │  └─ Preserves all other file content (comments, formatting)      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ Singleton pattern: one browser instance for the lifetime     │    ║
---- ║  │  ├─ CATALOG is static class data (no disk reads for extras list) │    ║
---- ║  │  ├─ Priority sort ensures deterministic, dependency-safe order   │    ║
---- ║  │  ├─ Dual-format read (_enabled_map / _get_current_extras)        │    ║
---- ║  │  │  supports both legacy flat array and canonical format         │    ║
---- ║  │  ├─ Block replacement (not field-level surgery) avoids partial   │    ║
---- ║  │  │  update corruption when the extras list changes size          │    ║
---- ║  │  ├─ Named highlight namespace avoids deprecated ns_id = -1       │    ║
---- ║  │  └─ Nerd Font detection: falls back to [X] markers when absent   │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • CATALOG is a static class field — built once, never recomputed        ║
---- ║  • PRIORITY is a static lookup table — O(1) per extra                    ║
---- ║  • _enabled_map() builds a hash set for O(1) membership checks           ║
---- ║  • _sort_by_priority() uses vim.deepcopy to avoid mutating input         ║
---- ║  • Floating window uses scratch buffer (bufhidden=wipe, no file I/O)     ║
---- ║  • Highlights use a dedicated namespace for targeted clear/update        ║
---- ║  • Highlights applied in a single pass over the line array               ║
---- ║  • Toggle updates a single line in the buffer (no full redraw)           ║
---- ║  • Module cached by require() — singleton returned directly              ║
---- ║                                                                          ║
---- ║  Public API:                                                             ║
---- ║    extras_browser:show()                  Open the floating browser UI   ║
---- ║    extras_browser:toggle(extra_id)        Toggle an extra on/off         ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local Class = require("core.class")
 local utils = require("core.utils")
 local platform = require("core.platform")
@@ -121,7 +25,6 @@ local Logger = require("core.logger")
 
 local log = Logger:for_module("config.extras_browser")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- HIGHLIGHT NAMESPACE
 --
 -- Dedicated namespace for all highlights in the extras browser
@@ -129,20 +32,16 @@ local log = Logger:for_module("config.extras_browser")
 -- the deprecated nvim_buf_clear_namespace(buf, -1, ...) signature
 -- and enables targeted highlight management without affecting
 -- other plugins or extmarks.
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type integer
 local ns = vim.api.nvim_create_namespace("nvimenterprise_extras_browser")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CLASS DEFINITION
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@class ExtrasBrowser : Class
 ---@field _settings Settings Reference to the Settings singleton for reading/writing extras state
 local ExtrasBrowser = Class:extend("ExtrasBrowser")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PRIORITY MAP
 --
 -- Defines the load order for LazyVim extras. Lower number = loaded
@@ -152,7 +51,6 @@ local ExtrasBrowser = Class:extend("ExtrasBrowser")
 --
 -- Extras not listed here default to DEFAULT_PRIORITY (500),
 -- which places them in the "languages" tier.
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type table<string, number>
 ExtrasBrowser.PRIORITY = {
@@ -238,13 +136,11 @@ ExtrasBrowser.PRIORITY = {
 ---@type number
 ExtrasBrowser.DEFAULT_PRIORITY = 500
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CATALOG
 --
 -- Static registry of ALL available LazyVim extras, organized by
 -- category. Each entry is a table with { id, name, desc }.
 -- This is the single source of truth for what can be toggled.
--- ═══════════════════════════════════════════════════════════════════════
 
 --stylua: ignore start
 ---@type table<string, table<integer, { id: string, name: string, desc: string }>>
@@ -368,9 +264,7 @@ ExtrasBrowser.CATALOG = {
 }
 --stylua: ignore end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CONSTRUCTOR
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Initialize a new ExtrasBrowser instance.
 ---
@@ -380,14 +274,12 @@ function ExtrasBrowser:init()
 	self._settings = require("core.settings")
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- INTERNAL — PRIORITY & SORTING
 --
 -- Extras must be loaded in a specific order to satisfy implicit
 -- dependencies (e.g., dap.core before dap.nlua, completion engines
 -- before coding extras). The priority system enforces this by
 -- sorting the extras list before writing to settings.lua.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Get the load priority of an extra.
 ---
@@ -422,7 +314,6 @@ function ExtrasBrowser:_sort_by_priority(extras)
 	return sorted
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- INTERNAL — SETTINGS READ
 --
 -- The extras list in settings.lua can appear in two formats:
@@ -435,7 +326,6 @@ end
 --
 -- Both _enabled_map() and _get_current_extras() handle both formats
 -- transparently. On write, we always normalize to Format 1.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Build a hash set of currently enabled extra IDs for O(1) lookup.
 ---
@@ -530,13 +420,11 @@ function ExtrasBrowser:_build_list()
 	return list
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- TOGGLE
 --
 -- The toggle operation is the core mutation: it adds or removes an
 -- extra from the enabled list, re-sorts by priority, updates
 -- in-memory settings, and persists to disk.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Toggle an extra on or off.
 ---
@@ -583,7 +471,6 @@ function ExtrasBrowser:toggle(extra_id)
 	return not found
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- INTERNAL — PERSISTENCE
 --
 -- Writes the extras list to root settings.lua by replacing the
@@ -596,7 +483,6 @@ end
 -- 3. Track brace depth to find the matching closing }
 -- 4. Replace the entire block with a freshly built one
 -- 5. Preserve all surrounding content (comments, formatting)
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Save the extras list to the root `settings.lua` file on disk.
 ---
@@ -696,7 +582,6 @@ function ExtrasBrowser:_replace_lazyvim_extras_block(content, new_block)
 	return before .. replacement .. after
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- UI — FLOATING WINDOW BROWSER
 --
 -- Opens a centered floating window with all available extras,
@@ -708,7 +593,6 @@ end
 -- module level. This avoids the deprecated nvim_buf_add_highlight
 -- / nvim_buf_clear_namespace calls with ns_id = -1, and isolates
 -- our highlights from other plugins.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Show the extras browser in a centered floating window.
 ---
@@ -868,12 +752,10 @@ function ExtrasBrowser:show()
 	vim.keymap.set("n", "<Space>", toggle, { buffer = buf, silent = true })
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SINGLETON
 --
 -- ExtrasBrowser is instantiated once and returned directly by require().
 -- The Settings reference is acquired in :init() on first construction.
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type ExtrasBrowser|nil
 ---@private

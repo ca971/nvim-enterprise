@@ -10,55 +10,15 @@
 ---@see plugins.editor.telescope      Fuzzy finder (complementary)
 ---@see https://github.com/folke/trouble.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/trouble.lua — Enterprise-grade diagnostics viewer        ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌─────────────────────────────────────────────────────────────────┐     ║
---- ║  │  trouble.nvim                                                   │     ║
---- ║  │                                                                 │     ║
---- ║  │  • Workspace & buffer diagnostics with filtering                │     ║
---- ║  │  • LSP definitions, references, implementations in split view   │     ║
---- ║  │  • Symbol outline (document symbols)                            │     ║
---- ║  │  • Quickfix & location list integration                         │     ║
---- ║  │  • TODO comments aggregation (via todo-comments.nvim)           │     ║
---- ║  │  • [q / ]q smart navigation (Trouble if open, else quickfix)    │     ║
---- ║  └─────────────────────────────────────────────────────────────────┘     ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • cmd + keys lazy loading (zero startup cost)                           ║
---- ║  • Icons from core/icons.lua (single source of truth, no fallbacks)      ║
---- ║  • kinds icons generated from icons.kinds table (DRY)                    ║
---- ║  • Direct requires (no defensive pcall wrappers)                         ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║    <leader>xx   Workspace diagnostics                        (n)         ║
---- ║    <leader>xX   Buffer diagnostics                           (n)         ║
---- ║    <leader>cl   LSP defs/refs (right split)                  (n)         ║
---- ║    <leader>cs   Document symbols (right split)               (n)         ║
---- ║    <leader>xL   Location list                                (n)         ║
---- ║    <leader>xQ   Quickfix list                                (n)         ║
---- ║    [q / ]q      Prev/Next (Trouble if open, else quickfix)   (n)         ║
---- ║                                                                          ║
---- ║  Note: <leader>xt and <leader>xT are defined in todo-comments.lua        ║
---- ║  to keep TODO-related keymaps co-located with their source plugin.       ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("trouble") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 ---@type Icons
 local icons = require("core.icons")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Navigate in Trouble if open, otherwise fall back to quickfix.
 --- Provides seamless [q / ]q navigation regardless of Trouble state.
@@ -94,9 +54,7 @@ local function build_kinds_icons()
 	return result
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
@@ -105,7 +63,6 @@ return {
 	cmd = { "Trouble" },
 	dependencies = { "nvim-mini/mini.icons" },
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- KEYMAPS
 	--
 	-- ⚠ CONFLICT AUDIT (verified against global keymap registry):
@@ -121,7 +78,6 @@ return {
 	--   [q / ]q     → overrides default quickfix nav ✅ intentional
 	--
 	-- Note: <leader>xt / <leader>xT are owned by todo-comments.lua
-	-- ═══════════════════════════════════════════════════════════════════
 
 	-- stylua: ignore
 	keys = {
@@ -142,9 +98,7 @@ return {
 		{ "]q",          trouble_nav("next"),                                               desc = icons.ui.Search   .. " Next Trouble/Quickfix" },
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
-	-- ═══════════════════════════════════════════════════════════════════
 	opts = {
 		-- ── Appearance ───────────────────────────────────────────────
 		icons = {

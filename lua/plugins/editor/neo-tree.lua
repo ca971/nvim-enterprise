@@ -11,65 +11,11 @@
 ---@see plugins.editor.diffview   Diffview integration for git log per file
 ---@see https://github.com/nvim-neo-tree/neo-tree.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/neo-tree.lua — Pro-grade file explorer               ║
---- ║                                                                      ║
---- ║  Architecture:                                                       ║
---- ║  ┌─────────────────────────────────────────────────────────────┐     ║
---- ║  │  neo-tree.nvim (v3)                                         │     ║
---- ║  │                                                             │     ║
---- ║  │  Sources:                                                   │     ║
---- ║  │  ├─ filesystem       File tree with git status overlay      │     ║
---- ║  │  ├─ buffers          Open buffer list                       │     ║
---- ║  │  ├─ git_status       Staged/unstaged/untracked view         │     ║
---- ║  │  └─ document_symbols LSP symbol tree (outline)              │     ║
---- ║  │                                                             │     ║
---- ║  │  Custom actions:                                            │     ║
---- ║  │  ├─ Trash-safe delete (macOS/Linux, graceful fallback)      │     ║
---- ║  │  ├─ File info popup (size, perms, dates, line count)        │     ║
---- ║  │  ├─ Telescope find/grep scoped to directory                 │     ║
---- ║  │  ├─ Toggle executable permission (chmod ±x)                 │     ║
---- ║  │  ├─ Git log per file (diffview → telescope → terminal)      │     ║
---- ║  │  ├─ Copy file content / path variants to clipboard          │     ║
---- ║  │  ├─ System open (platform-adaptive)                         │     ║
---- ║  │  ├─ Diff file against current buffer                        │     ║
---- ║  │  ├─ Open terminal in directory context                      │     ║
---- ║  │  └─ Smart create with template detection                    │     ║
---- ║  │                                                             │     ║
---- ║  │  Integrations:                                              │     ║
---- ║  │  ├─ window-picker    Targeted splits                        │     ║
---- ║  │  ├─ image.nvim       Preview (kitty/wezterm/iTerm2)         │     ║
---- ║  │  ├─ mini.icons       File type icons                        │     ║
---- ║  │  └─ nui.nvim         UI components                          │     ║
---- ║  └─────────────────────────────────────────────────────────────┘     ║
---- ║                                                                      ║
---- ║  Optimizations:                                                      ║
---- ║  • Lazy-loaded via `Neotree` cmd + `<leader>e*` keymaps              ║
---- ║  • Directory hijack replaces netrw (BufEnter once)                   ║
---- ║  • Theme-adaptive highlights via ColorScheme autocmd                 ║
---- ║  • Platform detection imported once (not per-action)                 ║
---- ║  • O(1) close-key lookup in info popup                               ║
---- ║  • Auto-refresh on focus, git ops, and file writes                   ║
---- ║  • Comprehensive nesting rules (30+ file associations)               ║
---- ║                                                                      ║
---- ║  Global keymaps:                                                     ║
---- ║    <leader>ee   Toggle file explorer (left sidebar)        (n)       ║
---- ║    <leader>eE   Toggle float explorer                      (n)       ║
---- ║    <leader>ef   Reveal current file in explorer            (n)       ║
---- ║    <leader>eg   Git status explorer                        (n)       ║
---- ║    <leader>eb   Buffer explorer                            (n)       ║
---- ║    <leader>ed   Document symbols explorer                  (n)       ║
---- ╚══════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("neo_tree") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 ---@type Icons
 local icons = require("core.icons")
 ---@type fun(name: string): integer
@@ -77,9 +23,7 @@ local augroup = require("core.utils").augroup
 ---@type PlatformInfo
 local platform = require("core.platform")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CONSTANTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Maximum file size (in bytes) for content operations (copy, line count).
 --- Prevents accidental clipboard flooding or slow reads on large files.
@@ -126,9 +70,7 @@ local PATH_FORMATTERS = {
 	end,
 }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS: Notifications
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Send a notification with the "Neo-tree" title and icon.
 ---@param msg string Notification message body
@@ -140,9 +82,7 @@ local function notify(msg, level)
 	})
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS: Color Extraction
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Extract a color component from an existing highlight group.
 ---@param name string Highlight group name (e.g. `"Function"`)
@@ -155,9 +95,7 @@ local function hl_color(name, component)
 	return nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS: Formatting
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Format a byte count into a human-readable size string.
 ---@param size number File size in bytes
@@ -195,9 +133,7 @@ local function format_permissions(mode)
 	return table.concat(result)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS: Neo-tree Utilities
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Resolve the directory path for a given Neo-tree node.
 --- If the node is a directory, returns its path directly.
@@ -220,9 +156,7 @@ local function refresh(source)
 	pcall(require("neo-tree.sources.manager").refresh, source)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- ACTIONS: Path Operations
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Copy a variant of the node's path to the system clipboard.
 ---@param state table Neo-tree state object
@@ -265,9 +199,7 @@ local function copy_file_content(state)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- ACTIONS: System Integration
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the node's file or directory with the system default application.
 --- Uses platform-appropriate commands (macOS/Windows/WSL/Linux).
@@ -321,9 +253,7 @@ local function open_terminal_here(state)
 	vim.cmd("startinsert")
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- ACTIONS: File Operations
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Move the selected node to system trash instead of permanent deletion.
 --- Uses platform-appropriate trash commands with graceful fallback.
@@ -402,9 +332,7 @@ local function toggle_executable(state)
 	refresh("filesystem")
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- ACTIONS: Information Display
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Display detailed file information in a floating popup window.
 --- Shows: name, path, type, size, permissions, timestamps, line count.
@@ -500,9 +428,7 @@ local function file_info_popup(state)
 	})
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- ACTIONS: Telescope Integration
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Launch Telescope `find_files` scoped to the selected directory.
 ---@param state table Neo-tree state object
@@ -542,9 +468,7 @@ local function telescope_grep_in_dir(state)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- ACTIONS: Git Integration
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show the git log/history for the selected file.
 --- Tries integrations in order: diffview → telescope → terminal.
@@ -572,9 +496,7 @@ local function git_log_file(state)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HIGHLIGHTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Apply theme-adaptive highlights for all Neo-tree UI elements.
 --- Derives colors from the active colorscheme with curated fallbacks
@@ -655,9 +577,7 @@ local function apply_highlights()
 	hl(0, "NeoTreePreview", { link = "Search" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec[]
 return {
@@ -743,9 +663,7 @@ return {
 			})
 		end,
 
-		-- ══════════════════════════════════════════════════════════════
 		-- OPTIONS
-		-- ══════════════════════════════════════════════════════════════
 		opts = {
 			-- ── Sources ──────────────────────────────────────────────
 			sources = {
@@ -900,9 +818,7 @@ return {
 				created = { enabled = false, required_width = 110 },
 			},
 
-			-- ══════════════════════════════════════════════════════════
 			-- FILESYSTEM SOURCE
-			-- ══════════════════════════════════════════════════════════
 			filesystem = {
 				bind_to_cwd = true,
 				cwd_target = { sidebar = "tab", current = "window" },
@@ -1030,9 +946,7 @@ return {
 				},
 			},
 
-			-- ══════════════════════════════════════════════════════════
 			-- BUFFERS SOURCE
-			-- ══════════════════════════════════════════════════════════
 			buffers = {
 				follow_current_file = { enabled = true, leave_dirs_open = true },
 				group_empty_dirs = true,
@@ -1047,9 +961,7 @@ return {
 				},
 			},
 
-			-- ══════════════════════════════════════════════════════════
 			-- GIT STATUS SOURCE
-			-- ══════════════════════════════════════════════════════════
 			git_status = {
 				window = {
 					position = "left",
@@ -1065,9 +977,7 @@ return {
 				},
 			},
 
-			-- ══════════════════════════════════════════════════════════
 			-- DOCUMENT SYMBOLS SOURCE
-			-- ══════════════════════════════════════════════════════════
 			document_symbols = {
 				follow_cursor = true,
 				client_filters = "first",
@@ -1134,9 +1044,7 @@ return {
 				},
 			},
 
-			-- ══════════════════════════════════════════════════════════
 			-- WINDOW CONFIGURATION
-			-- ══════════════════════════════════════════════════════════
 			window = {
 				position = "left",
 				width = 38,
@@ -1344,9 +1252,7 @@ return {
 			},
 		},
 
-		-- ══════════════════════════════════════════════════════════════
 		-- POST-CONFIGURATION
-		-- ══════════════════════════════════════════════════════════════
 		config = function(_, opts)
 			-- ── Diagnostic signs ─────────────────────────────────────
 			for severity, icon in pairs(icons.diagnostics) do

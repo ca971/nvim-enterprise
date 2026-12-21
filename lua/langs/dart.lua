@@ -12,103 +12,15 @@
 ---@see core.mini-align-registry   Alignment preset registration for Dart params/maps
 ---@see langs.typescript           TypeScript support (similar web/mobile framework pattern)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/dart.lua — Dart & Flutter language support                        ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("dart") → {} if off         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Detection layers:                                               │    ║
---- ║  │  ├─ Project     pubspec.yaml (Dart) / flutter: key (Flutter)     │    ║
---- ║  │  ├─ SDK         dart > flutter SDK embedded dart (PATH)          │    ║
---- ║  │  └─ Filetype    .dart → dart                                     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (lazy-loaded on ft = "dart"):                         │    ║
---- ║  │  ├─ LSP         dartls (via flutter-tools.nvim)                  │    ║
---- ║  │  ├─ Formatter   dart format (built-in, via LSP)                  │    ║
---- ║  │  ├─ Linter      dart analyze (built-in, via LSP)                 │    ║
---- ║  │  ├─ Treesitter  dart parser                                      │    ║
---- ║  │  ├─ DAP         dart debugger (via flutter-tools.nvim)           │    ║
---- ║  │  └─ Flutter     flutter-tools.nvim (hot reload, devices, etc.)   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps (buffer-local, <leader>l group, 16 bindings):           │    ║
---- ║  │  ├─ RUN         r  Run (dart/flutter)    R  Run with arguments   │    ║
---- ║  │  ├─ TEST        t  Run all tests         T  Test current file    │    ║
---- ║  │  ├─ DEBUG       d  Debug (DAP / flutter --debug)                 │    ║
---- ║  │  ├─ REPL        c  REPL / DartPad                                │    ║
---- ║  │  ├─ BUILD       b  Build (flutter/dart compile)                  │    ║
---- ║  │  ├─ PUB         p  Pub commands (7 actions)                      │    ║
---- ║  │  ├─ FLUTTER     f  Flutter commands (14 actions)                 │    ║
---- ║  │  ├─ QUALITY     a  Analyze              s  Fix (dart fix)        │    ║
---- ║  │  │              g  Code generation (build_runner)                │    ║
---- ║  │  └─ DOCS        i  Project info          h  Documentation        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Flutter project detection:                                      │    ║
---- ║  │  ├─ Check pubspec.yaml exists in cwd                             │    ║
---- ║  │  └─ Parse for "flutter:" key → is_flutter = true                 │    ║
---- ║  │                                                                  │    ║
---- ║  │  Dart SDK resolution:                                            │    ║
---- ║  │  ├─ 1. dart binary in PATH                                       │    ║
---- ║  │  └─ 2. Flutter SDK embedded dart (<flutter>/bin/dart)            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Test file resolution:                                           │    ║
---- ║  │  ├─ Current file ends with _test.dart → use as-is                │    ║
---- ║  │  └─ Otherwise: lib/foo.dart → test/foo_test.dart                 │    ║
---- ║  │                                                                  │    ║
---- ║  │  Pub commands (7 actions):                                       │    ║
---- ║  │  ├─ get · upgrade · outdated · deps                              │    ║
---- ║  │  ├─ add… · remove… (interactive name prompt)                     │    ║
---- ║  │  └─ publish --dry-run                                            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Flutter commands (14 actions):                                  │    ║
---- ║  │  ├─ Run · Hot reload · Hot restart · Quit                        │    ║
---- ║  │  ├─ Devices · Emulators · Dev tools · Outline                    │    ║
---- ║  │  ├─ Build (APK/iOS/web) · Clean · Doctor                         │    ║
---- ║  │  └─ Create… (interactive name prompt)                            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Build targets (Flutter):                                        │    ║
---- ║  │  apk · appbundle · ios · web · linux · macos · windows           │    ║
---- ║  │                                                                  │    ║
---- ║  │  Mini.align integration:                                         │    ║
---- ║  │  ├─ Preset: dart_params (align named parameters on ':')          │    ║
---- ║  │  ├─ Preset: dart_map (align map literal entries on ':')          │    ║
---- ║  │  ├─ <leader>aL  Align Dart params                                │    ║
---- ║  │  └─ <leader>aT  Align Dart map                                   │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (set on FileType dart):                                  ║
---- ║  • 2 spaces, expandtab        (Dart style guide indentation)             ║
---- ║  • colorcolumn=80              (Dart effective style: 80 columns)        ║
---- ║  • commentstring="// %s"      (Dart single-line comment syntax)          ║
---- ║  • treesitter foldexpr         (foldmethod=expr, foldlevel=99)           ║
---- ║                                                                          ║
---- ║  flutter-tools.nvim features:                                            ║
---- ║  • Widget guides (visual indentation lines for widget trees)             ║
---- ║  • Closing tags (inline comments for widget closing brackets)            ║
---- ║  • LSP color provider (inline color previews)                            ║
---- ║  • Statusline decorations (app version, connected device)                ║
---- ║  • DAP integration (run_via_dap for breakpoint debugging)                ║
---- ║                                                                          ║
---- ║  Documentation references (6):                                           ║
---- ║  ├─ Dart Docs · Dart API Reference                                       ║
---- ║  ├─ Flutter Docs · Flutter Widget Catalog                                ║
---- ║  └─ pub.dev (packages) · DartPad (online IDE)                            ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Dart support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("dart") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -116,16 +28,13 @@ local icons = require("core.icons")
 ---@type string Dart Nerd Font icon (trailing whitespace stripped)
 local dart_icon = icons.lang.dart:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group as "󰣖 Dart" in which-key for dart buffers.
 -- All lang_map() calls below bind into this group.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("dart", "Dart", dart_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS — PROJECT & SDK DETECTION
 --
 -- Dart projects may be pure Dart (pubspec.yaml) or Flutter (pubspec.yaml
@@ -134,7 +43,6 @@ keys.lang_group("dart", "Dart", dart_icon)
 --
 -- The Dart SDK can be installed standalone or bundled with the Flutter SDK.
 -- The helper resolves the `dart` binary from either location.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect if the current project is a Flutter project.
 ---
@@ -194,13 +102,11 @@ local function notify_no_dart()
 	vim.notify("dart not found in PATH", vim.log.levels.ERROR, { title = "Dart" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
 --
 -- Execution adapts to the project type:
 -- ├─ Flutter project → flutter run (or FlutterRun via flutter-tools.nvim)
 -- └─ Pure Dart       → dart run <file>
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current project or file.
 ---
@@ -249,7 +155,6 @@ keys.lang_map("dart", "n", "<leader>lR", function()
 	end)
 end, { desc = icons.ui.Play .. " Run with arguments" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution adapts to the project type:
@@ -259,7 +164,6 @@ end, { desc = icons.ui.Play .. " Run with arguments" })
 -- Test file resolution for single-file testing:
 -- ├─ File ends with _test.dart → use as-is
 -- └─ Otherwise: lib/foo.dart → test/foo_test.dart
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the full test suite.
 ---
@@ -311,7 +215,6 @@ keys.lang_map("dart", "n", "<leader>lT", function()
 	end
 end, { desc = icons.dev.Test .. " Test file" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- Debug integration adapts to the project type:
@@ -320,7 +223,6 @@ end, { desc = icons.dev.Test .. " Test file" })
 --
 -- For pure Dart, constructs a DAP launch configuration dynamically
 -- using the resolved Dart SDK path.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start a debug session.
 ---
@@ -358,11 +260,9 @@ keys.lang_map("dart", "n", "<leader>ld", function()
 	end
 end, { desc = icons.dev.Debug .. " Debug" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL
 --
 -- Opens an interactive Dart session or falls back to DartPad (browser).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a Dart REPL or DartPad in the browser.
 ---
@@ -379,7 +279,6 @@ keys.lang_map("dart", "n", "<leader>lc", function()
 	end
 end, { desc = icons.ui.Terminal .. " REPL / DartPad" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — PUB
 --
 -- Dart package manager (pub) commands. All commands use the detected
@@ -394,7 +293,6 @@ end, { desc = icons.ui.Terminal .. " REPL / DartPad" })
 -- ├─ pub add…           — add a package (prompts for name)
 -- ├─ pub remove…        — remove a package (prompts for name)
 -- └─ pub publish --dry-run — validate package before publishing
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Dart pub command palette.
 ---
@@ -437,7 +335,6 @@ keys.lang_map("dart", "n", "<leader>lp", function()
 	)
 end, { desc = icons.ui.Package .. " Pub commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FLUTTER
 --
 -- Flutter-specific commands. Only available in Flutter projects
@@ -446,7 +343,6 @@ end, { desc = icons.ui.Package .. " Pub commands" })
 -- └─ CLI commands (nvim = false) → run in terminal split
 --
 -- Interactive commands (prompt = true) ask for a name before executing.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Flutter command palette.
 ---
@@ -505,12 +401,10 @@ keys.lang_map("dart", "n", "<leader>lf", function()
 	)
 end, { desc = dart_icon .. " Flutter commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — QUALITY (ANALYZE / FIX / CODEGEN)
 --
 -- Dart's built-in static analysis, automated fix tool, and code
 -- generation via build_runner.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run `dart analyze` for static analysis.
 ---
@@ -580,13 +474,11 @@ keys.lang_map("dart", "n", "<leader>lb", function()
 	end)
 end, { desc = icons.dev.Build .. " Build" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — INFO / DOCUMENTATION
 --
 -- Project introspection and external documentation access.
 -- Info displays Dart SDK version, Flutter detection, and Flutter
 -- SDK version (if available).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show Dart and Flutter project information.
 ---
@@ -646,7 +538,6 @@ keys.lang_map("dart", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Dart-specific alignment presets when mini.align is available.
@@ -664,7 +555,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --    Example:
 --      {'name'  : 'Alice',
 --       'age'   : 30}
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -707,7 +597,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -719,14 +608,10 @@ end
 -- features (hot reload, device management, widget guides).
 --
 -- Loading strategy:
--- ┌─────────────────────┬─────────────────────────────────────────────┐
 -- │ Plugin              │ How it lazy-loads for Dart                  │
--- ├─────────────────────┼─────────────────────────────────────────────┤
 -- │ flutter-tools.nvim  │ ft = "dart" (manages dartls lifecycle)      │
 -- │ nvim-lspconfig      │ init only (filetype + buffer opts, no LSP)  │
 -- │ nvim-treesitter     │ opts merge (dart parser to ensure_installed)│
--- └─────────────────────┴─────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Dart
 return {
@@ -748,7 +633,6 @@ return {
 	-- • renameFilesWithClasses — prompt to rename file when class renamed
 	-- • enableSnippets — LSP-provided code snippets
 	-- • updateImportsOnRename — auto-update imports on file rename
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"akinsho/flutter-tools.nvim",
 		lazy = true,
@@ -798,7 +682,6 @@ return {
 	-- No LSP server is configured here — dartls is managed by
 	-- flutter-tools.nvim above. This entry handles only filetype
 	-- registration and buffer option setup.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		init = function()
@@ -846,7 +729,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────
 	-- dart: syntax highlighting, folding, text objects, and indentation
 	-- for .dart files. Also powers widget tree structure detection.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

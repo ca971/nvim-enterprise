@@ -1,34 +1,3 @@
--- ╔══════════════════════════════════════════════════════════════════════════╗
--- ║  langs/_template.lua — Template for new language support files           ║
--- ║                                                                          ║
--- ║  USAGE:                                                                  ║
--- ║  1. Copy this file to lua/langs/<language>.lua                           ║
--- ║  2. Replace all occurrences of LANG_NAME with your language name         ║
--- ║  3. Replace LANG_KEY with the filetype / settings key                    ║
--- ║  4. Replace LANG_ICON with the icon key from core/icons.lua              ║
--- ║  5. Adjust LSP server, formatter, linter, treesitter grammar             ║
--- ║  6. Add the language to settings.languages.enabled                       ║
--- ║  7. Add the icon to core/icons.lua if not present                        ║
--- ║                                                                          ║
--- ║  CONVENTIONS:                                                            ║
--- ║  • Guard clause: is_language_enabled() at the top                        ║
--- ║  • has_executable(): condition for mason/formatter/linter/LSP            ║
--- ║  • opts = function(_, opts): for conditional plugin configuration        ║
--- ║  • Keys under <leader>l (buffer-local, set via keys.lang_map)            ║
--- ║  • Files starting with _ are ignored by plugin_manager scanner           ║
--- ║                                                                          ║
--- ║  KEYMAPS (buffer-local, applied on FileType)                             ║
--- ║                                                                          ║
--- ║  NORMAL MODE — <leader>l                                                 ║
--- ║    r   Run file                    R   Run with arguments                ║
--- ║    b   Build                       t   Test                              ║
--- ║    c   REPL / console              s   Special (language-specific)       ║
--- ║    l   Lint                        p   Package management                ║
--- ║    d   Debug (DAP)                 i   Project info                      ║
--- ║    h   Documentation (browser)                                           ║
--- ║                                                                          ║
--- ╚══════════════════════════════════════════════════════════════════════════╝
-
 -- ── Guard clause ─────────────────────────────────────────────────────────
 local settings = require("core.settings")
 if not settings:is_language_enabled("LANG_KEY") then return {} end
@@ -51,9 +20,7 @@ local function check_runtime()
 	return true
 end
 
--- ══════════════════════════════════════════════════════════════════════════
 -- RUN
--- ══════════════════════════════════════════════════════════════════════════
 
 --- Run the current file.
 keys.lang_map("LANG_KEY", "n", "<leader>lr", function()
@@ -76,9 +43,7 @@ keys.lang_map("LANG_KEY", "n", "<leader>lR", function()
 	end)
 end, { desc = icons.ui.Play .. " Run with arguments" })
 
--- ══════════════════════════════════════════════════════════════════════════
 -- BUILD / TEST
--- ══════════════════════════════════════════════════════════════════════════
 
 --- Build project.
 keys.lang_map("LANG_KEY", "n", "<leader>lb", function()
@@ -96,9 +61,7 @@ keys.lang_map("LANG_KEY", "n", "<leader>lt", function()
 	vim.cmd.terminal("TEST_CMD")
 end, { desc = icons.dev.Test .. " Test" })
 
--- ══════════════════════════════════════════════════════════════════════════
 -- REPL / CONSOLE
--- ══════════════════════════════════════════════════════════════════════════
 
 --- Open REPL / interactive console.
 keys.lang_map("LANG_KEY", "n", "<leader>lc", function()
@@ -107,9 +70,7 @@ keys.lang_map("LANG_KEY", "n", "<leader>lc", function()
 	vim.cmd.terminal("REPL_CMD")
 end, { desc = icons.ui.Terminal .. " REPL" })
 
--- ══════════════════════════════════════════════════════════════════════════
 -- LINT
--- ══════════════════════════════════════════════════════════════════════════
 
 --- Run linter manually.
 keys.lang_map("LANG_KEY", "n", "<leader>ll", function()
@@ -123,9 +84,7 @@ keys.lang_map("LANG_KEY", "n", "<leader>ll", function()
 	vim.cmd.terminal("LINTER_CMD " .. vim.fn.shellescape(file))
 end, { desc = lang_icon .. " Lint" })
 
--- ══════════════════════════════════════════════════════════════════════════
 -- PACKAGE MANAGEMENT
--- ══════════════════════════════════════════════════════════════════════════
 
 --- Package / dependency management picker.
 keys.lang_map("LANG_KEY", "n", "<leader>lp", function()
@@ -156,9 +115,7 @@ keys.lang_map("LANG_KEY", "n", "<leader>lp", function()
 	)
 end, { desc = icons.ui.Package .. " Packages" })
 
--- ══════════════════════════════════════════════════════════════════════════
 -- INFO / DOCS
--- ══════════════════════════════════════════════════════════════════════════
 
 --- Show project / environment info.
 keys.lang_map("LANG_KEY", "n", "<leader>li", function()
@@ -199,9 +156,7 @@ keys.lang_map("LANG_KEY", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM SPECS
--- ═══════════════════════════════════════════════════════════════════════════
 
 return {
 	-- ── LSP SERVER ─────────────────────────────────────────────────────────
@@ -319,7 +274,6 @@ return {
 	-- },
 }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLACEHOLDERS — Replace before use:
 --
 --   LANG_NAME           → Display name (e.g. "Python", "Rust", "OCaml")
@@ -346,4 +300,3 @@ return {
 --   PKG_INSTALL_CMD     → Package install (e.g. "pip install", "cargo add")
 --   PKG_UPDATE_CMD      → Package update (e.g. "pip install -U", "cargo update")
 --   PKG_LIST_CMD        → Package list (e.g. "pip list", "cargo tree")
--- ═══════════════════════════════════════════════════════════════════════════

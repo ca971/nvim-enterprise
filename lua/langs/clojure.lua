@@ -12,87 +12,15 @@
 ---@see core.mini-align-registry   Alignment preset registration for Clojure maps/let
 ---@see langs.java                 Java support (shared JVM ecosystem)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/clojure.lua — Clojure language support                            ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("clojure") → {} if off      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Detection layers:                                               │    ║
---- ║  │  ├─ Project type  deps.edn > project.clj > build.boot > bb.edn   │    ║
---- ║  │  ├─ Filetype      .clj .cljs .cljc .cljd .edn .bb → clojure      │    ║
---- ║  │  └─ CLI tools     clj > lein > bb > boot (fallback chain)        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (lazy-loaded on ft = "clojure"):                      │    ║
---- ║  │  ├─ LSP         clojure-lsp (completions, refactoring, cljfmt)   │    ║
---- ║  │  ├─ Formatter   clojure-lsp embedded cljfmt (via LSP format)     │    ║
---- ║  │  ├─ Linter      clj-kondo (nvim-lint)                            │    ║
---- ║  │  ├─ Treesitter  clojure parser                                   │    ║
---- ║  │  ├─ REPL        Conjure (nREPL auto-connect, HUD log)            │    ║
---- ║  │  └─ Editing     nvim-paredit (structural s-expression editing)   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps (buffer-local, <leader>l group, 16 bindings):           │    ║
---- ║  │  ├─ RUN         r  Run file              R  Run with arguments   │    ║
---- ║  │  ├─ REPL        c  REPL (clj/lein)       j  Jack-in (nREPL)      │    ║
---- ║  │  ├─ EVAL        e  Eval form (n/v)       E  Eval buffer          │    ║
---- ║  │  ├─ TEST        t  Run tests             T  Test namespace       │    ║
---- ║  │  ├─ DOCS        d  Doc for word          s  Source for word      │    ║
---- ║  │  │              h  Clojure reference (browser)                   │    ║
---- ║  │  ├─ TOOLS       p  Deps tree             l  Lint (clj-kondo)     │    ║
---- ║  │  └─ INFO        i  Project info                                  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Project type detection (4 build tools):                         │    ║
---- ║  │  ├─ deps.edn    → Clojure CLI (tools.deps)                       │    ║
---- ║  │  ├─ project.clj → Leiningen                                      │    ║
---- ║  │  ├─ build.boot  → Boot                                           │    ║
---- ║  │  └─ bb.edn      → Babashka (scripting runtime)                   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Conjure integration:                                            │    ║
---- ║  │  ├─ Auto-connects to nREPL on buffer open                        │    ║
---- ║  │  ├─ HUD log window (SE anchor, 42% width)                        │    ║
---- ║  │  ├─ Tree-sitter form extraction                                  │    ║
---- ║  │  ├─ Eval highlight (150ms timeout)                               │    ║
---- ║  │  └─ <localleader> prefix for Conjure-native keymaps              │    ║
---- ║  │                                                                  │    ║
---- ║  │  Jack-in nREPL command (deps.edn):                               │    ║
---- ║  │  clj -Sdeps '{:deps {nrepl/nrepl {:mvn/version "1.1.1"}          │    ║
---- ║  │              cider/cider-nrepl {:mvn/version "0.47.1"}}}'        │    ║
---- ║  │      -M -m nrepl.cmdline                                         │    ║
---- ║  │      --middleware '["cider.nrepl/cider-middleware"]'             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Mini.align integration:                                         │    ║
---- ║  │  ├─ Preset: clojure_map (align map pairs by whitespace)          │    ║
---- ║  │  ├─ Preset: clojure_let (align let bindings by whitespace)       │    ║
---- ║  │  ├─ <leader>aL  Align Clojure map                                │    ║
---- ║  │  └─ <leader>aT  Align Clojure let                                │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (set on FileType clojure):                               ║
---- ║  • 2 spaces, expandtab        (Lisp indentation convention)              ║
---- ║  • lisp=true + lispwords      (Vim built-in Lisp indent support)         ║
---- ║  • colorcolumn=100             (Clojure community line length)           ║
---- ║  • commentstring=";; %s"      (Clojure comment syntax)                   ║
---- ║  • treesitter foldexpr         (foldmethod=expr, foldlevel=99)           ║
---- ║                                                                          ║
---- ║  Documentation references (4):                                           ║
---- ║  ├─ ClojureDocs · Clojure Cheatsheet                                     ║
---- ║  └─ ClojureScript · Clojars (package registry)                           ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Clojure support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("clojure") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -100,16 +28,13 @@ local icons = require("core.icons")
 ---@type string Clojure Nerd Font icon (trailing whitespace stripped)
 local clj_icon = icons.lang.clojure:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group as " Clojure" in which-key for
 -- clojure buffers. All lang_map() calls below bind into this group.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("clojure", "Clojure", clj_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS — PROJECT DETECTION
 --
 -- Clojure has multiple build tools, each with its own project file
@@ -121,7 +46,6 @@ keys.lang_group("clojure", "Clojure", clj_icon)
 -- ├─ project.clj → Leiningen — most established, feature-rich
 -- ├─ build.boot  → Boot — pipeline-based build system
 -- └─ bb.edn      → Babashka — fast scripting runtime (GraalVM)
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the Clojure project type from build files in cwd.
 ---
@@ -184,12 +108,10 @@ local function run_cmd()
 	return nil, nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
 --
 -- File execution using the auto-detected project CLI.
 -- The run command adapts to deps.edn, Leiningen, Babashka, or Boot.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current Clojure file.
 ---
@@ -227,7 +149,6 @@ keys.lang_map("clojure", "n", "<leader>lR", function()
 	end)
 end, { desc = icons.ui.Play .. " Run with arguments" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL / CONJURE
 --
 -- Interactive REPL management and Conjure integration.
@@ -238,7 +159,6 @@ end, { desc = icons.ui.Play .. " Run with arguments" })
 --
 -- Jack-in starts an nREPL server with CIDER middleware, which
 -- Conjure auto-detects and connects to.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open an interactive REPL for the current project.
 ---
@@ -331,14 +251,12 @@ keys.lang_map("clojure", "v", "<leader>le", function()
 	end
 end, { desc = clj_icon .. " Eval selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via the project CLI or Conjure.
 -- Full-suite tests use the project's test alias/profile.
 -- Namespace tests use Conjure when available, with a CLI fallback
 -- that extracts the namespace from the `(ns ...)` form.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the full test suite.
 ---
@@ -401,12 +319,10 @@ keys.lang_map("clojure", "n", "<leader>lT", function()
 	end
 end, { desc = icons.dev.Test .. " Test namespace" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Documentation lookup via Conjure (connected REPL) or CLI fallback.
 -- Conjure provides richer output via the nREPL info/doc ops.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show documentation for the symbol under cursor.
 ---
@@ -468,12 +384,10 @@ keys.lang_map("clojure", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Clojure reference" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- Development utilities: dependency tree inspection, linting,
 -- and project information.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show the project dependency tree.
 ---
@@ -538,7 +452,6 @@ keys.lang_map("clojure", "n", "<leader>li", function()
 	vim.notify(table.concat(info, "\n"), vim.log.levels.INFO, { title = "Clojure" })
 end, { desc = icons.diagnostics.Info .. " Project info" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Clojure-specific alignment presets when mini.align is
@@ -552,7 +465,6 @@ end, { desc = icons.diagnostics.Info .. " Project info" })
 -- └─ clojure_let — align let binding pairs by whitespace
 --    Example: (let [x     1
 --                   total (+ x 2)])
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -595,7 +507,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -603,21 +514,17 @@ end
 -- parts (servers, linters, parsers, REPL tools).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Clojure                │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (clojure_lsp added to servers)    │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ nvim-lint          │ opts merge (linters_by_ft.clojure)           │
 -- │ nvim-treesitter    │ opts merge (clojure parser to ensure_install)│
 -- │ conjure            │ ft = "clojure" (true lazy load)              │
 -- │ nvim-paredit       │ ft = "clojure" (true lazy load)              │
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: No formatter spec is included because clojure-lsp embeds
 -- cljfmt and provides formatting via the standard LSP textDocument/
 -- formatting interface.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Clojure
 return {
@@ -628,7 +535,6 @@ return {
 	--
 	-- NOTE: clojure-lsp provides formatting via LSP, so no separate
 	-- conform.nvim configuration is needed for Clojure.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -744,7 +650,6 @@ return {
 	-- NOTE: clj-kondo is also used internally by clojure-lsp for
 	-- analysis, but having it separately allows standalone linting
 	-- via nvim-lint and the <leader>ll keymap.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -759,7 +664,6 @@ return {
 	-- clj-kondo: fast static analysis for Clojure/ClojureScript/EDN.
 	-- Provides inline diagnostics via nvim-lint that complement the
 	-- LSP diagnostics from clojure-lsp.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -774,7 +678,6 @@ return {
 	-- clojure: syntax highlighting, folding, form extraction,
 	-- text objects, and indentation for .clj/.cljs/.cljc/.edn files.
 	-- Also powers Conjure's tree-sitter form detection.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -794,7 +697,6 @@ return {
 	-- • Tree-sitter: form extraction enabled
 	-- • nREPL: auto-connect + auto-require enabled
 	-- • Highlight: eval result flash (150ms timeout)
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"Olical/conjure",
 		ft = { "clojure" },
@@ -821,7 +723,6 @@ return {
 	--
 	-- Lazy-loaded on ft = "clojure". Uses default keymaps which
 	-- follow the Emacs paredit conventions.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"julienvincent/nvim-paredit",
 		ft = { "clojure" },

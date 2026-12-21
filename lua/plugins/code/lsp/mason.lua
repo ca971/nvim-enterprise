@@ -15,88 +15,12 @@
 ---@see https://github.com/williamboman/mason.nvim
 ---@see https://github.com/williamboman/mason-lspconfig.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/code/lsp/mason.lua — Package manager for LSP/DAP/linters        ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  mason.nvim                                                      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Tool collection via opts_extend:                                │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  mason.lua (this file)                                     │  │    ║
---- ║  │  │  └─ ensure_installed = {} (empty base)                     │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  Each langs/*.lua adds tools via lazy.nvim opts_extend:    │  │    ║
---- ║  │  │  ├─ langs/python.lua → ensure_installed += {               │  │    ║
---- ║  │  │  │    "basedpyright", "ruff", "debugpy"                    │  │    ║
---- ║  │  │  │  }                                                      │  │    ║
---- ║  │  │  ├─ langs/go.lua → ensure_installed += {                   │  │    ║
---- ║  │  │  │    "gopls", "gofumpt", "delve"                          │  │    ║
---- ║  │  │  │  }                                                      │  │    ║
---- ║  │  │  ├─ langs/lua.lua → ensure_installed += {                  │  │    ║
---- ║  │  │  │    "lua-language-server", "stylua"                      │  │    ║
---- ║  │  │  │  }                                                      │  │    ║
---- ║  │  │  └─ ... (55+ language files contribute tools)              │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  Result: ensure_installed = deduplicated union of all      │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Deferred auto-install pipeline:                                 │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  1. config() receives merged ensure_installed from lazy    │  │    ║
---- ║  │  │  2. vim.defer_fn(fn, 100) — waits for UI to render first   │  │    ║
---- ║  │  │  3. Deduplicate tools via hash set (O(n))                  │  │    ║
---- ║  │  │  4. mason-registry.refresh() — cached, network if stale    │  │    ║
---- ║  │  │  5. Install missing packages in parallel (up to 4)         │  │    ║
---- ║  │  │  6. Warn on unknown packages (vim.notify)                  │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  mason-lspconfig.nvim (bridge)                                   │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  • automatic_installation = false                          │  │    ║
---- ║  │  │  • Each langs/*.lua manages its own prerequisites:         │  │    ║
---- ║  │  │    ├─ python.lua: checks for venv, basedpyright            │  │    ║
---- ║  │  │    ├─ dotnet.lua: checks for dotnet SDK                    │  │    ║
---- ║  │  │    ├─ ocaml.lua: checks for opam                           │  │    ║
---- ║  │  │    └─ r.lua: checks for R runtime                          │  │    ║
---- ║  │  │  • Enabling automatic_installation would bypass those      │  │    ║
---- ║  │  │    checks and silently fail on missing system deps         │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Design decisions:                                                       ║
---- ║  ├─ ensure_installed starts empty — tools come from langs/*.lua          ║
---- ║  ├─ opts_extend merges arrays across all specs referencing mason.nvim    ║
---- ║  ├─ Deferred install (defer_fn 100ms) avoids blocking UI on startup      ║
---- ║  ├─ Hash-set deduplication handles overlapping tool lists from langs     ║
---- ║  ├─ mason-registry.refresh() is cached — only hits network if stale      ║
---- ║  ├─ max_concurrent_installers = 4 balances speed vs GitHub rate limits   ║
---- ║  ├─ automatic_installation = false on bridge — langs handle prereqs      ║
---- ║  ├─ log_level = WARN for production (use :MasonLog for debugging)        ║
---- ║  └─ Icons from core/icons.lua (single source of truth)                   ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • cmd + keys loading (zero startup cost until first use)                ║
---- ║  • opts_extend: langs/*.lua add tools without touching this file         ║
---- ║  • Deferred registry refresh (not at startup)                            ║
---- ║  • Deferred auto-install (vim.defer_fn, not during startup)              ║
---- ║  • O(n) deduplication of ensure_installed from 55+ lang files            ║
---- ║  • max_concurrent_installers = 4 (parallel, not sequential)              ║
---- ║  • mason-lspconfig loaded lazily (lazy = true)                           ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║    <leader>cm   Open Mason UI                          (n)               ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local settings = require("core.settings")
 local icons = require("core.icons")
 
 ---@type lazy.PluginSpec[]
 return {
-	-- ═══════════════════════════════════════════════════════════════════
 	-- MASON CORE
-	-- ═══════════════════════════════════════════════════════════════════
 	{
 		"williamboman/mason.nvim",
 		cmd = { "Mason", "MasonInstall", "MasonUpdate", "MasonUninstall", "MasonLog" },
@@ -208,7 +132,6 @@ return {
 		end,
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- MASON-LSPCONFIG BRIDGE
 	--
 	-- automatic_installation = false because each langs/*.lua manages
@@ -220,7 +143,6 @@ return {
 	--
 	-- Enabling automatic_installation here would bypass those checks
 	-- and silently fail on missing system dependencies.
-	-- ═══════════════════════════════════════════════════════════════════
 	{
 		"williamboman/mason-lspconfig.nvim",
 		lazy = true,
@@ -230,13 +152,11 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- MASON TOOL INSTALLER (Extension)
 	--
 	-- Adds the :MasonToolsUpdate and :MasonToolsUpdateSync commands.
 	-- Uses the same `ensure_installed` list as Mason (via opts_extend).
 	-- Ideal for automated updates in headless mode.
-	-- ═══════════════════════════════════════════════════════════════════
 	{
 		"WhoIsSethDaniel/mason-tool-installer.nvim",
 		-- Load the plugin only when one of these commands is called

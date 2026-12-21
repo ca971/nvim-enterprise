@@ -14,73 +14,15 @@
 ---@see langs.toml               TOML language support (conversion target)
 ---@see langs.xml                XML language support (related data format)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/yaml.lua — YAML language support                                  ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("yaml") → {} if off         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "yaml"):                     │    ║
---- ║  │  ├─ LSP          yamlls       (yaml-language-server + schemas)   │    ║
---- ║  │  ├─ Formatter    prettier     (opinionated code formatter)       │    ║
---- ║  │  ├─ Linter       yamllint     (YAML syntax & style checker)      │    ║
---- ║  │  ├─ Treesitter   yaml parser                                     │    ║
---- ║  │  └─ DAP          —            (N/A for YAML)                     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ VALIDATE  r  Validate (yamllint)                             │    ║
---- ║  │  ├─ FORMAT    p  Pretty-print (yq)      s  Sort keys (yq)        │    ║
---- ║  │  ├─ CONVERT   j  Convert to JSON         t  Convert to TOML      │    ║
---- ║  │  ├─ QUERY     q  yq query                c  Copy key path        │    ║
---- ║  │  ├─ SCHEMA    x  Select schema (modeline)                        │    ║
---- ║  │  ├─ FOLD      f  Toggle fold level                               │    ║
---- ║  │  └─ DOCS      i  Document stats          h  YAML reference       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Schema integration flow:                                        │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. SchemaStore.nvim provides 600+ JSON schemas          │    │    ║
---- ║  │  │  2. yamlls.on_new_config merges SchemaStore schemas      │    │    ║
---- ║  │  │  3. <leader>lx inserts a schema modeline comment:        │    │    ║
---- ║  │  │     # yaml-language-server: $schema=<url>                │    │    ║
---- ║  │  │  4. yamlls picks up the modeline for validation          │    │    ║
---- ║  │  │  Available presets:                                      │    │    ║
---- ║  │  │  • GitHub Actions / Issue Template                       │    │    ║
---- ║  │  │  • Docker Compose / Kubernetes / Helm                    │    │    ║
---- ║  │  │  • GitLab CI / CircleCI / Ansible                        │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  yq pipeline (used by format, convert, query, sort):             │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  buffer content → stdin → yq <expr> → stdout → buffer    │    │    ║
---- ║  │  │  Conversions use -o=json / -o=toml output flags          │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType yaml):                              ║
---- ║  • colorcolumn=120, textwidth=120  (wide for complex configs)            ║
---- ║  • tabstop=2, shiftwidth=2         (standard YAML indentation)           ║
---- ║  • expandtab=true                  (spaces, NEVER tabs — YAML requires)  ║
---- ║  • commentstring=# %s              (YAML comment format)                 ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .yml, .yaml → yaml                                                    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if YAML support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("yaml") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -88,21 +30,17 @@ local icons = require("core.icons")
 ---@type string YAML Nerd Font icon (trailing whitespace stripped)
 local yaml_icon = icons.lang.yaml:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for YAML buffers.
 -- The group is buffer-local and only visible when filetype == "yaml".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("yaml", "YAML", yaml_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that `yq` (Go version by Mike Farah) is available.
 ---
@@ -207,12 +145,10 @@ local function open_scratch_vsplit(content, ft)
 	vim.api.nvim_win_set_buf(0, buf)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — VALIDATE
 --
 -- YAML syntax validation via yamllint with relaxed defaults.
 -- Errors are displayed in a read-only scratch split.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Validate YAML syntax with `yamllint -d relaxed`.
 ---
@@ -239,12 +175,10 @@ keys.lang_map("yaml", "n", "<leader>lr", function()
 	end
 end, { desc = icons.ui.Check .. " Validate (yamllint)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FORMAT
 --
 -- YAML pretty-printing and key sorting via yq.
 -- Both operations pipe buffer content through yq and replace in-place.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Pretty-print (reformat) the current buffer with `yq '.'`.
 ---
@@ -277,13 +211,11 @@ keys.lang_map("yaml", "n", "<leader>ls", function()
 	end
 end, { desc = yaml_icon .. " Sort keys" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CONVERSION
 --
 -- Format conversion via yq's output flags.
 -- Results are displayed in read-only vertical scratch splits with
 -- appropriate filetype highlighting.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Convert the current YAML to JSON.
 ---
@@ -315,12 +247,10 @@ keys.lang_map("yaml", "n", "<leader>lt", function()
 	open_scratch_vsplit(result, "toml")
 end, { desc = icons.file.Toml .. " To TOML" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — QUERY & PATH
 --
 -- Interactive yq expression evaluation and treesitter-based key path
 -- extraction for navigating complex YAML documents.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run an interactive yq query on the current buffer.
 ---
@@ -394,13 +324,11 @@ keys.lang_map("yaml", "n", "<leader>lc", function()
 	vim.notify("Copied: " .. path, vim.log.levels.INFO, { title = "YAML" })
 end, { desc = yaml_icon .. " Copy key path" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SCHEMA
 --
 -- Schema selection via modeline insertion. The yamlls language server
 -- reads `# yaml-language-server: $schema=<url>` comments from the
 -- first line and applies schema validation accordingly.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Select and insert a YAML schema modeline.
 ---
@@ -462,11 +390,9 @@ keys.lang_map("yaml", "n", "<leader>lx", function()
 	)
 end, { desc = yaml_icon .. " Select schema" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FOLD
 --
 -- Quick fold level toggling for navigating deeply nested YAML trees.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Cycle fold level: collapse all ↔ expand all.
 ---
@@ -483,11 +409,9 @@ keys.lang_map("yaml", "n", "<leader>lf", function()
 	end
 end, { desc = yaml_icon .. " Toggle fold" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Document statistics and external reference documentation.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show document statistics.
 ---
@@ -572,7 +496,6 @@ keys.lang_map("yaml", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " YAML reference" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers YAML-specific alignment presets for mini.align:
@@ -580,7 +503,6 @@ end, { desc = icons.ui.Note .. " YAML reference" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -612,7 +534,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -620,17 +541,13 @@ end
 -- parts (servers, formatters, linters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for YAML                    │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (yamlls server added on require)  │
 -- │ SchemaStore.nvim   │ dependency of lspconfig (loaded with yamlls) │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.yaml)           │
 -- │ nvim-lint          │ opts merge (linters_by_ft.yaml)              │
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for YAML
 return {
@@ -640,7 +557,6 @@ return {
 	-- and format capabilities. SchemaStore.nvim supplies 600+ schemas
 	-- merged via `on_new_config` (the built-in schemaStore is disabled
 	-- to avoid duplicates).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		dependencies = {
@@ -705,7 +621,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures yaml-language-server, yamllint, and prettier are
 	-- installed via Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -720,7 +635,6 @@ return {
 	-- ── FORMATTER ──────────────────────────────────────────────────────────
 	-- Prettier: opinionated code formatter for YAML files.
 	-- Respects project-local .prettierrc / prettier.config.js.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -735,7 +649,6 @@ return {
 	-- yamllint: YAML syntax checker and style enforcer.
 	-- Checks indentation, line length, truthy values, key duplicates,
 	-- and more. Uses `-d relaxed` preset by default (via keymap).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -749,7 +662,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- yaml: syntax highlighting, folding, text objects, key path
 	--       extraction via AST walking
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

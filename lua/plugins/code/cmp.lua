@@ -9,96 +9,13 @@
 ---@see core.icons Icons for kind display and source indicators
 ---@see core.settings Settings for AI chain, UI borders, plugin toggling
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/code/cmp.lua — Completion engine (blink.cmp)                    ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  blink.cmp                                                       │    ║
---- ║  │  ├─ LSP completions       (score: 100)                           │    ║
---- ║  │  ├─ AI/CodeCompanion      (score: 95, conditional)               │    ║
---- ║  │  ├─ LazyDev               (score: 90, lua only)                  │    ║
---- ║  │  ├─ Snippets/LuaSnip      (score: 80)                            │    ║
---- ║  │  ├─ Path                  (score: 25)                            │    ║
---- ║  │  ├─ Git                   (score: 20, gitcommit only)            │    ║
---- ║  │  ├─ Emoji                 (score: -5)                            │    ║
---- ║  │  ├─ Buffer fallback       (score: -10)                           │    ║
---- ║  │  ├─ Ripgrep               (score: -15, prose only)               │    ║
---- ║  │  └─ Dictionary            (score: -20, prose only)               │    ║
---- ║  │                                                                  │    ║
---- ║  │  Filetype group system:                                          │    ║
---- ║  │  ┌────────────┬────────────────────────────────────────────┐     │    ║
---- ║  │  │ Group      │ Languages                                  │     │    ║
---- ║  │  ├────────────┼────────────────────────────────────────────┤     │    ║
---- ║  │  │ systems    │ c, cpp, rust, zig                          │     │    ║
---- ║  │  │ jvm        │ java, kotlin, scala                        │     │    ║
---- ║  │  │ scripting  │ python, ruby, lua, elixir, erlang…         │     │    ║
---- ║  │  │ functional │ haskell, ocaml, elm, gleam, clojure        │     │    ║
---- ║  │  │ general    │ go, dart, julia, r, solidity               │     │    ║
---- ║  │  │ web_core   │ html, css, js, ts, jsx, tsx                │     │    ║
---- ║  │  │ web_fw     │ vue, svelte, angular, astro, ember         │     │    ║
---- ║  │  │ templating │ twig, htmldjango, eruby, gotmpl            │     │    ║
---- ║  │  │ config     │ json, yaml, toml, xml, ini, dotenv         │     │    ║
---- ║  │  │ iac        │ terraform, dockerfile, helm, ansible       │     │    ║
---- ║  │  │ shell      │ sh, bash, zsh, fish, nushell, ps1          │     │    ║
---- ║  │  │ prose      │ markdown, text, rst, tex, org, norg        │     │    ║
---- ║  │  │ git        │ gitcommit, gitrebase, NeogitCommit…        │     │    ║
---- ║  │  │ database   │ sql, mysql, pgsql, plsql                   │     │    ║
---- ║  │  │ disabled   │ help, oil, neo-tree, lazy, mason…          │     │    ║
---- ║  │  └────────────┴────────────────────────────────────────────┘     │    ║
---- ║  │                                                                  │    ║
---- ║  │  AI source chain:                                                │    ║
---- ║  │  settings.ai.enabled                                             │    ║
---- ║  │  └─ settings.ai.inline.enabled                                   │    ║
---- ║  │     └─ settings.ai.codecompanion.enabled                         │    ║
---- ║  │        └─ settings.ai.inline.source == "codecompanion"           │    ║
---- ║  │           └─ CodeCompanion source added + ghost_text on          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ opts.enabled (top-level) guards large files + special bufs   │    ║
---- ║  │  ├─ Per-filetype sources via FT_GROUPS → GROUP_SOURCES mapping   │    ║
---- ║  │  ├─ AI source conditionally nil (not loaded if disabled)         │    ║
---- ║  │  ├─ Table-driven highlights (single loop, not 80+ individual)    │    ║
---- ║  │  ├─ ColorScheme autocmd re-applies highlights dynamically        │    ║
---- ║  │  ├─ nvim-cmp explicitly disabled (no dual-engine conflicts)      │    ║
---- ║  │  └─ Buffer source caps at 1MB per buffer (performance)           │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • InsertEnter + CmdlineEnter loading (zero startup cost)                ║
---- ║  • Table-driven highlights (1 loop, not 80+ individual calls)            ║
---- ║  • Cached color extraction (each HL group resolved once)                 ║
---- ║  • ColorScheme autocmd re-applies highlights dynamically                 ║
---- ║  • AI source conditionally nil (not loaded, not registered)              ║
---- ║  • Buffer source caps at 1MB per buffer                                  ║
---- ║  • Completion disabled in large files (>1MB) via top-level enabled       ║
---- ║  • Completion disabled in special buffers (oil, help, lazy…)             ║
---- ║  • Per-filetype sources for ALL 55+ supported languages                  ║
---- ║  • nvim-cmp explicitly disabled (no dual-engine conflicts)               ║
---- ║  • Icons from core/icons.lua (single source of truth)                    ║
---- ║                                                                          ║
---- ║  Keymaps (insert/cmdline mode, handled by blink internally):             ║
---- ║    <C-space>   Show / toggle documentation                               ║
---- ║    <C-e>       Hide completion                                           ║
---- ║    <CR>        Accept completion                                         ║
---- ║    <S-CR>      Accept (replace mode)                                     ║
---- ║    <C-CR>      Cancel                                                    ║
---- ║    <Tab>       Accept if snippet active, else select next                ║
---- ║    <S-Tab>     Snippet backward / select prev                            ║
---- ║    <C-n/p>     Select next / prev                                        ║
---- ║    <C-b/f>     Scroll documentation                                      ║
---- ║    <C-k>       Toggle signature help                                     ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("cmp") then return {} end
 
 local icons = require("core.icons")
 local api = vim.api
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PERFORMANCE THRESHOLDS
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Maximum file size before completion is disabled entirely.
 ---@type integer
@@ -111,14 +28,12 @@ local MAX_FILE_SIZE = 1024 * 1024 -- 1MB
 ---@private
 local MAX_BUFFER_SIZE = 1024 * 1024 -- 1MB
 
--- ═══════════════════════════════════════════════════════════════════════
 -- AI COMPLETION GUARD
 --
 -- Resolves the full AI settings chain to determine whether the
 -- CodeCompanion completion source should be registered.
 -- Chain: ai.enabled → ai.inline.enabled → ai.codecompanion.enabled
 --        → ai.inline.source == "codecompanion"
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Resolve the AI settings chain to determine completion behavior.
 ---
@@ -146,7 +61,6 @@ end
 
 local ai_active, use_codecompanion_source = resolve_ai_settings()
 
--- ═══════════════════════════════════════════════════════════════════════
 -- FILETYPE GROUP SYSTEM
 --
 -- Single source of truth for which languages belong to which category.
@@ -156,7 +70,6 @@ local ai_active, use_codecompanion_source = resolve_ai_settings()
 -- Adding a new language:
 --   1. Add the filetype to the appropriate group below
 --   2. Done. Sources are auto-generated from the group.
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@alias FtGroup
 ---| "programming"  # LSP-dominant, snippets secondary
@@ -412,13 +325,11 @@ local FT_GROUPS = {
 	},
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SOURCE LISTS PER GROUP
 --
 -- Each group gets a curated list of sources. The order matters for
 -- fallback behavior but NOT for scoring (that's score_offset's job).
 -- AI source is injected at position 2 where applicable.
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type table<string, string[]>
 ---@private
@@ -465,13 +376,11 @@ local GROUP_SOURCES = {
 ---@private
 local LUA_SOURCES = { "lsp", "path", "snippets", "buffer", "lazydev" }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- AI SOURCE INJECTION
 --
 -- When AI is active, inject the codecompanion source at position 2
 -- in each applicable group (after LSP, before snippets).
 -- Not injected in: disabled, git, config, database, package_manifest.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Groups where AI source should NOT be injected.
 ---@type table<string, boolean>
@@ -491,12 +400,10 @@ if use_codecompanion_source then
 	table.insert(LUA_SOURCES, 2, "codecompanion")
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PER-FILETYPE BUILDER
 --
 -- Generates the blink.cmp per_filetype table from the group system.
 -- This ensures EVERY supported filetype has an explicit source list.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Build the per-filetype source mapping from FT_GROUPS and GROUP_SOURCES.
 ---
@@ -523,12 +430,10 @@ local function build_per_filetype()
 	return ft
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- DEFAULT SOURCES
 --
 -- For filetypes NOT in any group. Covers edge cases and
 -- newly-added languages automatically.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Build the default source list for unmapped filetypes.
 ---
@@ -540,14 +445,12 @@ local function build_default_sources()
 	return sources
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- COMPLETION ENABLED GUARD
 --
 -- Top-level enabled function for blink.cmp. Disables completion
 -- entirely in:
 --   1. Large files (>1MB) — prevents slowdowns
 --   2. Prompt/terminal buffers — not applicable
--- ═══════════════════════════════════════════════════════════════════════
 
 local uv = vim.uv or vim.loop
 
@@ -579,14 +482,12 @@ local function is_completion_enabled()
 	return true
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- HIGHLIGHT MANAGEMENT
 --
 -- Table-driven highlight system with cached color extraction.
 -- Each highlight group color is resolved once per colorscheme change
 -- and cached in a local table. The ColorScheme autocmd re-applies
 -- all highlights when the theme changes.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Extract the foreground color of a highlight group (cached).
 ---
@@ -768,12 +669,10 @@ local function apply_highlights()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SOURCE DISPLAY MAP
 --
 -- Maps source IDs to display metadata (label, icon, highlight group)
 -- used by the completion menu's source_icon column.
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type table<string, { label: string, icon: string, hl: string }>
 ---@private
@@ -793,12 +692,10 @@ local source_display = {
 	codecompanion = { label = "AI", icon = icons.misc.AI or "󰧑", hl = "BlinkCmpSourceCodeCompanion" },
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- AI EXCLUDED FILETYPES
 --
 -- Hash map of filetypes where the AI source should not activate,
 -- even if the provider is registered. Built from FT_GROUPS.disabled.
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type table<string, boolean>
 ---@private
@@ -808,9 +705,7 @@ for _, ft in ipairs(FT_GROUPS.disabled) do
 end
 ai_excluded_ft[""] = true
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════
 
 local float_border = settings:get("ui.float_border", "rounded")
 
@@ -851,13 +746,11 @@ return {
 		---@module 'blink.cmp'
 		---@type blink.cmp.Config
 		opts = {
-			-- ══════════════════════════════════════════════════════════
 			-- TOP-LEVEL ENABLED GUARD
 			--
 			-- Controls whether blink.cmp is active for the current buffer.
 			-- Must be at the top level of opts (NOT under completion).
 			-- Disables completion in large files (>1MB) and special buffers.
-			-- ══════════════════════════════════════════════════════════
 			enabled = is_completion_enabled,
 
 			-- ── Keymap ───────────────────────────────────────────────

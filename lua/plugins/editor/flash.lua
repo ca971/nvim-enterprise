@@ -11,73 +11,21 @@
 ---
 ---@see https://github.com/folke/flash.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/flash.lua — Enterprise-grade navigation                  ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  flash.nvim                                                      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Motion modes:                                                   │    ║
---- ║  │  ├─ Jump           Type chars → labels appear → press label      │    ║
---- ║  │  │                 Works in normal, visual, operator-pending     │    ║
---- ║  │  ├─ Treesitter     Select entire AST nodes by label              │    ║
---- ║  │  │                 Labels show before/after node boundaries      │    ║
---- ║  │  ├─ Remote         Operate on distant text objects               │    ║
---- ║  │  │                 (e.g. `yr<label>iw` to yank a remote word)    │    ║
---- ║  │  ├─ Treesitter     Search treesitter nodes across windows        │    ║
---- ║  │  │  Search         with operator-pending support                 │    ║
---- ║  │  ├─ Char           Enhanced f/F/t/T with labels & multi-line     │    ║
---- ║  │  │                 Replaces built-in char motions                │    ║
---- ║  │  └─ Search         Labels appear during / and ? search           │    ║
---- ║  │                    Jump directly to any match by label           │    ║
---- ║  │                                                                  │    ║
---- ║  │  Rainbow labels:                                                 │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  Labels use rainbow coloring (shade=5) for visual        │    │    ║
---- ║  │  │  distinction. Lowercase only (uppercase=false) to avoid  │    │    ║
---- ║  │  │  accidental Shift-key errors.                            │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • VeryLazy loading (available immediately but deferred init)            ║
---- ║  • VSCode compatible (works in vscode-neovim extension)                  ║
---- ║  • Defensive imports (pcall for core modules — VSCode safety)            ║
---- ║  • backdrop=true for jump focus (dims non-target areas)                  ║
---- ║  • Priority 5000 for highlight groups (above most plugins)               ║
---- ║  • Icons from core/icons.lua with fallback defaults                      ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║  ┌─────────────────────────────────────────────────────────────────────┐ ║
---- ║  │  KEY    MODE         ACTION              OVERRIDES                  │ ║
---- ║  │  s      n, x, o     Flash jump           s (substitute) → use cl    │ ║
---- ║  │  S      n, x, o     Flash Treesitter     S (sub line)  → use cc     │ ║
---- ║  │  r      o            Remote flash         (safe, no conflict)       │ ║
---- ║  │  R      o, x         Treesitter search    R in visual (rare usage)  │ ║
---- ║  │  <C-s>  c            Toggle flash search  (safe, no conflict)       │ ║
---- ║  └─────────────────────────────────────────────────────────────────────┘ ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Flash plugin is disabled in core/settings.lua.
 -- Uses pcall because this plugin is VSCode-compatible and core modules
 -- may not be available in all environments.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings_ok, settings = pcall(require, "core.settings")
 if settings_ok and not settings:is_plugin_enabled("flash") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
 --
 -- Defensive pcall imports for VSCode compatibility. When running inside
 -- vscode-neovim, core modules may not be present. Fallback icon tables
 -- ensure keymaps always have descriptive labels regardless of environment.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local icons_ok, icons = pcall(require, "core.icons")
 
@@ -88,12 +36,10 @@ if not icons_ok or not icons then
 	}
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps and configuration.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Safely retrieve an icon from a table with a fallback default.
 ---
@@ -145,19 +91,14 @@ local function flash_call(method)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPEC
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Trigger            │ Details                                      │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ event              │ VeryLazy (deferred init, always available)   │
 -- │ keys               │ s, S, r, R, <C-s> (primary entry points)    │
 -- │ vscode             │ true (works in vscode-neovim extension)     │
 -- │ dependencies       │ none                                         │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
@@ -165,7 +106,6 @@ return {
 	event = "VeryLazy",
 	vscode = true,
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- GLOBAL KEYMAPS
 	--
 	-- ⚠ CONFLICT NOTES:
@@ -174,7 +114,6 @@ return {
 	-- • r in operator-pending — safe, no conflict with normal r (replace)
 	-- • R in visual/op — overrides default R in visual (rare usage)
 	-- • <C-s> in command — safe, no default binding in command mode
-	-- ═══════════════════════════════════════════════════════════════════
 	keys = {
 		-- ── Jump (primary motion) ────────────────────────────────────
 		{
@@ -217,7 +156,6 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
 	--
 	-- Organized into logical sections:
@@ -227,7 +165,6 @@ return {
 	-- ├─ Highlight  Backdrop, match highlighting, priority
 	-- ├─ Modes      Per-mode overrides (search, char, treesitter, remote)
 	-- └─ Prompt     Search prompt icon and styling
-	-- ═══════════════════════════════════════════════════════════════════
 	opts = {
 		-- ── Labels ──────────────────────────────────────────────────
 		-- Home row first (asdf…) for ergonomic label selection.

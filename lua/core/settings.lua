@@ -14,84 +14,6 @@
 ---@see config.settings_manager SettingsManager wraps Settings for UI commands
 ---@see users.user_manager UserManager triggers Settings:reload() on user switch
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  core/settings.lua — Settings loader and accessor (singleton)            ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Settings (singleton, extends Class)                             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Load pipeline (executed once during bootstrap):                 │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  1. Load root settings.lua (defaults)                      │  │    ║
---- ║  │  │     ~/.config/nvim/settings.lua → dofile()                 │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  2. Determine active user                                  │  │    ║
---- ║  │  │     defaults.active_user → "bly" | "jane" | "default"      │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  3. Load user overrides (if any)                           │  │    ║
---- ║  │  │     users/<user>/settings.lua → safe_require()             │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  4. Deep-merge defaults ← user overrides                   │  │    ║
---- ║  │  │     utils.deep_merge() (user wins on conflicts)            │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  5. Populate _G.NvimConfig.settings                        │  │    ║
---- ║  │  │     Global access for legacy/non-module consumers          │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Accessor API (dot-notation):                                    │    ║
---- ║  │  ├─ :get("ui.colorscheme")           → "catppuccin"              │    ║
---- ║  │  ├─ :get("editor.tab_size", 4)       → 2 (or 4 fallback)         │    ║
---- ║  │  ├─ :is_plugin_enabled("telescope")  → true/false                │    ║
---- ║  │  ├─ :is_language_enabled("python")   → true/false                │    ║
---- ║  │  ├─ :is_ai_enabled("copilot")        → true/false                │    ║
---- ║  │  ├─ :defaults()                      → raw defaults table        │    ║
---- ║  │  ├─ :user_overrides()                → raw user overrides        │    ║
---- ║  │  └─ :all()                           → full merged table         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Persistence:                                                    │    ║
---- ║  │  ├─ :persist("ui.colorscheme", "tokyonight")                     │    ║
---- ║  │  │  Writes to disk AND updates in-memory merged settings         │    ║
---- ║  │  ├─ Parses settings.lua as text, finds active (uncommented)      │    ║
---- ║  │  │  field assignment, rewrites value preserving indent/commas    │    ║
---- ║  │  └─ Supports string, boolean, and number types                   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Hot-reload:                                                     │    ║
---- ║  │  ├─ :reload()           Re-run the full load pipeline            │    ║
---- ║  │  └─ :reload("jane")    Switch active user + reload               │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ Singleton pattern: one Settings object for the lifetime      │    ║
---- ║  │  ├─ dofile() for root settings (not require) so it's not cached  │    ║
---- ║  │  │  by Lua's module system — allows reload without cache bust    │    ║
---- ║  │  ├─ safe_require() for user settings — graceful missing files    │    ║
---- ║  │  ├─ _G.NvimConfig.settings for backward compat / global access   │    ║
---- ║  │  ├─ persist() does text-level surgery (not Lua serialization)    │    ║
---- ║  │  │  to preserve comments, formatting, and structure              │    ║
---- ║  │  └─ Built-in defaults as ultimate fallback if settings.lua is    │    ║
---- ║  │     missing or malformed — Neovim always starts                  │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Settings loaded once via :load(), guarded by _loaded flag             ║
---- ║  • Dot-notation accessor uses utils.tbl_get() (O(depth) lookup)          ║
---- ║  • Deep-merge runs once at load time, not on every access                ║
---- ║  • Module cached by require() — singleton returned directly              ║
---- ║  • persist() only reads/writes the file when explicitly called           ║
---- ║                                                                          ║
---- ║  Public API:                                                             ║
---- ║    settings:load()                        Run the full load pipeline     ║
---- ║    settings:reload(user?)                 Hot-reload (optional user swap)║
---- ║    settings:get(key, default?)            Dot-notation accessor          ║
---- ║    settings:is_plugin_enabled(name)       Plugin enable check            ║
---- ║    settings:is_language_enabled(lang)     Language enable check          ║
---- ║    settings:is_ai_enabled(provider?)      AI provider enable check       ║
---- ║    settings:defaults()                    Raw defaults table             ║
---- ║    settings:user_overrides()              Raw user overrides table       ║
---- ║    settings:all()                         Full merged table              ║
---- ║    settings:persist(key, value)           Write setting to disk          ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local Class = require("core.class")
 local utils = require("core.utils")
 local platform = require("core.platform")
@@ -99,9 +21,7 @@ local Logger = require("core.logger")
 
 local log = Logger:for_module("core.settings")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CLASS DEFINITION
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@class Settings : Class
 ---@field _defaults table Raw default settings loaded from root `settings.lua`
@@ -121,7 +41,6 @@ function Settings:init()
 	self._loaded = false
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- INTERNAL — FILE LOADING
 --
 -- Two-source loading strategy:
@@ -129,7 +48,6 @@ end
 --    so it's not cached by Lua's module system and can be reloaded)
 -- 2. User settings via safe_require() (cached is fine — reload()
 --    clears package.loaded before re-requiring)
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Get the absolute path to the root `settings.lua` file.
 ---
@@ -224,14 +142,12 @@ function Settings:_builtin_defaults()
 	}
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- LOAD & RELOAD
 --
 -- :load() is the main entry point — called once by core/bootstrap.lua.
 -- :reload() supports hot-switching users without restarting Neovim.
 -- Both methods follow the same 5-step pipeline but reload() first
 -- clears the Lua module cache for the affected user modules.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Load and merge all settings — main entry point.
 ---
@@ -309,13 +225,11 @@ function Settings:reload(new_user)
 	return self:load()
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- ACCESSOR API
 --
 -- Clean, typed accessors for reading merged settings. All methods
 -- operate on the deep-merged table (_merged) so consumers never
 -- need to worry about defaults vs overrides.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Get a setting value using dot-notation path.
 ---
@@ -421,7 +335,6 @@ function Settings:all()
 	return self._merged
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PERSISTENCE
 --
 -- Writes a setting value to the root settings.lua file on disk.
@@ -435,7 +348,6 @@ end
 -- 4. Rewrite the value preserving indent and trailing comma
 -- 5. Write the modified text back to disk
 -- 6. Update in-memory _merged table
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Persist a setting value to the root `settings.lua` file on disk.
 ---
@@ -529,12 +441,10 @@ function Settings:persist(key, value)
 	return true
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SINGLETON
 --
 -- Settings is instantiated once and returned directly by require().
 -- The _loaded guard in :load() prevents double-loading.
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type Settings|nil
 ---@private

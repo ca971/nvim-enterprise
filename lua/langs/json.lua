@@ -14,78 +14,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.javascript         JavaScript language support (shared prettier)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/json.lua — JSON / JSONC language support                          ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("json") → {} if off         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "json" / "jsonc"):           │    ║
---- ║  │  ├─ LSP          jsonls  (Microsoft JSON Language Server)        │    ║
---- ║  │  │               + SchemaStore (4000+ JSON schemas)              │    ║
---- ║  │  ├─ Formatter    prettier (conform.nvim)                         │    ║
---- ║  │  ├─ Treesitter   json · json5 · jsonc parsers                    │    ║
---- ║  │  └─ CLI tools    jq (validate, query, format, sort, minify)      │    ║
---- ║  │                  yq (JSON → YAML conversion)                     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ VALIDATE  r  Validate (jq empty)                             │    ║
---- ║  │  ├─ FORMAT    p  Pretty-print (jq .)   m  Minify (jq -c)         │    ║
---- ║  │  ├─ QUERY     x  JQ expression → scratch buffer                  │    ║
---- ║  │  ├─ SORT      s  Sort keys recursively (jq -S)                   │    ║
---- ║  │  ├─ CONVERT   t  JSON → YAML (yq or python3 fallback)            │    ║
---- ║  │  ├─ PATH      c  Copy treesitter path to clipboard               │    ║
---- ║  │  ├─ ESCAPE    e  Escape string          E  Unescape string       │    ║
---- ║  │  ├─ FOLD      f  Toggle all folds                                │    ║
---- ║  │  ├─ DOCS      h  JSON/JQ reference picker                        │    ║
---- ║  │  └─ STATS     i  Document statistics                             │    ║
---- ║  │                                                                  │    ║
---- ║  │  jq integration flow:                                            │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. check_jq() verifies jq is in $PATH                   │    │    ║
---- ║  │  │  2. get_buf_content() reads buffer as single string      │    │    ║
---- ║  │  │  3. run_jq(flags, content) pipes through jq              │    │    ║
---- ║  │  │  4. Result either:                                       │    │    ║
---- ║  │  │     • Replaces buffer content (format/minify/sort)       │    │    ║
---- ║  │  │     • Opens in scratch buffer (query/convert)            │    │    ║
---- ║  │  │     • Displays as notification (validate/stats)          │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType json/jsonc):                        ║
---- ║  • conceallevel=0                (show all quotes and punctuation)       ║
---- ║  • colorcolumn=""                (no column guide for data files)        ║
---- ║  • tabstop=2, shiftwidth=2       (standard JSON indentation)             ║
---- ║  • expandtab=true                (spaces, never tabs)                    ║
---- ║  • Treesitter folding            (foldmethod=expr, foldlevel=99)         ║
---- ║                                                                          ║
---- ║  Schema integration:                                                     ║
---- ║  • SchemaStore.nvim provides 4000+ schemas from schemastore.org          ║
---- ║  • Schemas are auto-matched by filename (package.json, tsconfig, etc.)   ║
---- ║  • jsonls validates against matched schema in real-time                  ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .json                 → json                                          ║
---- ║  • .jsonc, .json5        → jsonc                                         ║
---- ║  • .babelrc, .eslintrc   → json                                          ║
---- ║  • tsconfig.json, etc.   → jsonc  (comments allowed)                     ║
---- ║  • Auto-detect JSONC     → scans first 5 lines for // or /* comments     ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if JSON support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("json") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -96,25 +33,21 @@ local json_icon = icons.lang.json:gsub("%s+$", "")
 ---@type string[] Filetypes that this module applies to
 local json_fts = { "json", "jsonc" }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUPS
 --
 -- Registers the <leader>l group label for JSON buffers.
 -- Both `json` and `jsonc` get the same group label since JSONC
 -- is a superset of JSON (JSON with Comments).
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("json", "JSON", json_icon)
 keys.lang_group("jsonc", "JSONC", json_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- jq availability check, buffer content extraction, and jq execution.
 -- These three functions eliminate massive code duplication across the
 -- six+ keymaps that pipe buffer content through jq.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the `jq` command-line JSON processor is available.
 ---
@@ -205,13 +138,11 @@ local function open_scratch(lines, ft)
 	vim.api.nvim_win_set_buf(0, buf)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — VALIDATE / FORMAT
 --
 -- JSON validation and formatting via jq. Validation uses `jq empty`
 -- which exits non-zero on malformed JSON. Formatting uses `jq '.'`
 -- for pretty-printing and `jq -c '.'` for minification.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Validate the current buffer as JSON via `jq empty`.
 ---
@@ -256,13 +187,11 @@ keys.lang_map(json_fts, "n", "<leader>lm", function()
 	end
 end, { desc = json_icon .. " Minify" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — JQ QUERY
 --
 -- Interactive jq expression evaluation. Prompts for a jq expression,
 -- runs it against the current buffer, and opens the result in a
 -- scratch buffer for inspection.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run a jq expression and show results in a scratch buffer.
 ---
@@ -281,13 +210,11 @@ keys.lang_map(json_fts, "n", "<leader>lx", function()
 	end)
 end, { desc = icons.ui.Search .. " JQ query" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SORT / TRANSFORM
 --
 -- Key sorting and format conversion utilities.
 -- Sort uses `jq -S` for recursive alphabetical key ordering.
 -- Conversion supports JSON → YAML via yq or python3 fallback.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Sort object keys recursively via `jq -S '.'`.
 ---
@@ -334,12 +261,10 @@ keys.lang_map(json_fts, "n", "<leader>lt", function()
 	open_scratch(vim.split(result, "\n"), "yaml")
 end, { desc = icons.file.Yaml .. " Convert to YAML" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — JSON PATH / ESCAPE
 --
 -- Treesitter-based JSON path extraction and string escape/unescape
 -- utilities for working with embedded strings in JSON values.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Copy the JSON path to the key under cursor using treesitter.
 ---
@@ -430,12 +355,10 @@ keys.lang_map(json_fts, "n", "<leader>lE", function()
 	end
 end, { desc = json_icon .. " Unescape string" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FOLD
 --
 -- Toggle between fully collapsed and fully expanded fold states.
 -- Uses treesitter-based folding configured in the FileType autocmd.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Toggle all folds between collapsed and expanded.
 ---
@@ -453,13 +376,11 @@ keys.lang_map(json_fts, "n", "<leader>lf", function()
 	end
 end, { desc = json_icon .. " Toggle fold level" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — STATS
 --
 -- Document statistics computed via simple pattern matching.
 -- Provides a quick overview of the JSON structure without
 -- requiring full parsing.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show document statistics (lines, size, objects, arrays, keys).
 ---
@@ -504,12 +425,10 @@ keys.lang_map(json_fts, "n", "<leader>li", function()
 	vim.notify(stats, vim.log.levels.INFO, { title = "JSON" })
 end, { desc = icons.diagnostics.Info .. " Document stats" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to JSON specification, jq manual, JSON Schema, and
 -- JSON Path documentation via a fuzzy-searchable picker.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a JSON/JQ documentation reference in the browser.
 ---
@@ -540,7 +459,6 @@ keys.lang_map(json_fts, "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " JSON / JQ reference" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers JSON-specific alignment presets for mini.align:
@@ -548,7 +466,6 @@ end, { desc = icons.ui.Note .. " JSON / JQ reference" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -581,7 +498,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -589,19 +505,15 @@ end
 -- parts (servers, formatters, parsers, schemas).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for JSON                   │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (jsonls server added on require)  │
 -- │ SchemaStore.nvim   │ lazy = true (loaded when jsonls starts)      │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.json)           │
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: JSON has no DAP or linter configured — jsonls provides
 -- built-in validation, and prettier handles all formatting.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for JSON
 return {
@@ -614,7 +526,6 @@ return {
 	--   • Schemas are matched by filename (package.json, tsconfig, etc.)
 	--   • Enables auto-completion of known fields with documentation
 	--   • Real-time validation against the matched schema
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		dependencies = {
@@ -702,7 +613,6 @@ return {
 	-- Ensures JSON tooling is installed via Mason:
 	--   • json-lsp   — Microsoft JSON Language Server
 	--   • prettier   — opinionated code formatter (JSON, JSONC, JSON5)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -717,7 +627,6 @@ return {
 	-- prettier: handles JSON formatting with consistent indentation,
 	-- trailing commas (where valid), and key ordering. Used for both
 	-- json and jsonc filetypes.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -735,7 +644,6 @@ return {
 	-- the on_new_config hook to inject schemas.
 	--
 	-- version = false: always use latest (schemas update frequently)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"b0o/SchemaStore.nvim",
 		lazy = true,
@@ -746,7 +654,6 @@ return {
 	-- json:   syntax highlighting, folding, text objects, path extraction
 	-- json5:  JSON5 superset (trailing commas, comments, unquoted keys)
 	-- jsonc:  JSON with Comments (tsconfig, VS Code settings, etc.)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

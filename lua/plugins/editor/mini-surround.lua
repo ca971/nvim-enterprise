@@ -10,68 +10,15 @@
 ---@see plugins.editor.mini-pairs  Auto-pairing (sibling mini config)
 ---@see https://github.com/echasnovski/mini.surround
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/mini-surround.lua — Fast surround operations             ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌─────────────────────────────────────────────────────────────────┐     ║
---- ║  │  mini.surround                                                  │     ║
---- ║  │                                                                 │     ║
---- ║  │  • Add surroundings (brackets, quotes, tags, custom)            │     ║
---- ║  │  • Delete surroundings                                          │     ║
---- ║  │  • Replace surroundings (change " to ', ( to [, etc.)           │     ║
---- ║  │  • Find next/previous surrounding                               │     ║
---- ║  │  • Highlight surroundings under cursor                          │     ║
---- ║  │  • Works with treesitter for intelligent matching               │     ║
---- ║  │  • All mappings under gs prefix (avoids s conflict with flash)  │     ║
---- ║  └─────────────────────────────────────────────────────────────────┘     ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Lazy-loaded via keys (gs* prefix triggers)                            ║
---- ║  • Static opts (no config function needed)                               ║
---- ║  • Icons from core/icons.lua (single source of truth)                    ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║    gsa   Add surrounding                                   (n,v)         ║
---- ║    gsd   Delete surrounding                                (n)           ║
---- ║    gsr   Replace surrounding                               (n)           ║
---- ║    gsf   Find right surrounding                            (n)           ║
---- ║    gsF   Find left surrounding                             (n)           ║
---- ║    gsh   Highlight surrounding                             (n)           ║
---- ║    gsn   Update n_lines scope                              (n)           ║
---- ║                                                                          ║
---- ║  Usage examples:                                                         ║
---- ║    gsa iw "    surround word with "                                      ║
---- ║    gsd "       delete surrounding "                                      ║
---- ║    gsr " '     replace " with '                                          ║
---- ║    gsf )       find next )                                               ║
---- ║                                                                          ║
---- ║  ⚠ CONFLICT AUDIT:                                                       ║
---- ║    gs* prefix — avoids conflict with flash.nvim (s/S)                    ║
---- ║    gsa (n,v)  — no conflict ✅                                           ║
---- ║    gsd (n)    — no conflict ✅                                           ║
---- ║    gsr (n)    — no conflict ✅                                           ║
---- ║    gsf (n)    — no conflict ✅                                           ║
---- ║    gsF (n)    — no conflict ✅                                           ║
---- ║    gsh (n)    — no conflict ✅                                           ║
---- ║    gsn (n)    — no conflict ✅                                           ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("mini_surround") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 ---@type Icons
 local icons = require("core.icons")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {

@@ -14,80 +14,14 @@
 ---@see core.bootstrap Bootstrap calls this module after core initialization
 ---@see https://github.com/folke/lazy.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  config/lazy.lua — lazy.nvim bootstrap and initialization                ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌─────────────────────────────────────────────────────────────────┐     ║
---- ║  │  Startup pipeline (executed once, top-level):                   │     ║
---- ║  │                                                                 │     ║
---- ║  │  Step 1 — Bootstrap lazy.nvim                                   │     ║
---- ║  │  ┌───────────────────────────────────────────────────────────┐  │     ║
---- ║  │  │  • Check if lazy.nvim exists at stdpath("data")/lazy/     │  │     ║
---- ║  │  │  • If missing: git clone (--filter=blob:none, --branch=   │  │     ║
---- ║  │  │    stable) using HTTPS or SSH per settings                │  │     ║
---- ║  │  │  • On clone failure: display error and exit(1)            │  │     ║
---- ║  │  │  • Prepend lazypath to vim.opt.rtp                        │  │     ║
---- ║  │  └───────────────────────────────────────────────────────────┘  │     ║
---- ║  │                                                                 │     ║
---- ║  │  Step 2 — Collect plugin specs                                  │     ║
---- ║  │  ┌───────────────────────────────────────────────────────────┐  │     ║
---- ║  │  │  • plugin_manager:collect_specs() aggregates all specs    │  │     ║
---- ║  │  │    from plugins/, langs/, users/<user>/plugins/           │  │     ║
---- ║  │  │  • Returns a flat array of lazy.PluginSpec tables         │  │     ║
---- ║  │  └───────────────────────────────────────────────────────────┘  │     ║
---- ║  │                                                                 │     ║
---- ║  │  Step 3 — Initialize LazyVim shim                               │     ║
---- ║  │  ┌───────────────────────────────────────────────────────────┐  │     ║
---- ║  │  │  • lazyvim_shim.setup() must run BEFORE lazy.setup()      │  │     ║
---- ║  │  │  • Populates global LazyVim table + package.preload       │  │     ║
---- ║  │  │    entries for LazyVim extras compatibility               │  │     ║
---- ║  │  └───────────────────────────────────────────────────────────┘  │     ║
---- ║  │                                                                 │     ║
---- ║  │  Step 4 — Call lazy.setup(specs, opts)                          │     ║
---- ║  │  ┌───────────────────────────────────────────────────────────┐  │     ║
---- ║  │  │  • defaults: lazy-load by default, no version pinning     │  │     ║
---- ║  │  │  • git: protocol-aware config (HTTPS/SSH), concurrency    │  │     ║
---- ║  │  │  • install: colorscheme from settings + "habamax" fallback│  │     ║
---- ║  │  │  • checker: daily update check (silent)                   │  │     ║
---- ║  │  │  • change_detection: auto-reload (silent)                 │  │     ║
---- ║  │  │  • ui: bordered window, custom icons from core/icons      │  │     ║
---- ║  │  │  • performance: bytecode cache, packpath reset, rtp reset │  │     ║
---- ║  │  │    disabled built-in plugins (gzip, netrw, tar, zip…)     │  │     ║
---- ║  │  │  • concurrency: capped at 8 to prevent fd exhaustion      │  │     ║
---- ║  │  └───────────────────────────────────────────────────────────┘  │     ║
---- ║  └─────────────────────────────────────────────────────────────────┘     ║
---- ║                                                                          ║
---- ║  Git protocol support:                                                   ║
---- ║  ├─ use_ssh()          Reads performance.git_protocol from settings      ║
---- ║  ├─ github_prefix()    Returns HTTPS or SSH prefix                       ║
---- ║  └─ build_git_config() Generates lazy.nvim git opts per protocol         ║
---- ║                                                                          ║
---- ║  Design decisions:                                                       ║
---- ║  ├─ Top-level execution (no setup() method) — runs on require()          ║
---- ║  ├─ SSH support for corporate firewalls / GitHub Enterprise              ║
---- ║  ├─ Shallow clone (--filter=blob:none) for minimal bootstrap time        ║
---- ║  ├─ Stable branch only — no bleeding edge during bootstrap               ║
---- ║  ├─ Fatal error on clone failure (exit 1)                                ║
---- ║  ├─ LazyVim shim initialized before lazy.setup()                         ║
---- ║  ├─ Concurrency capped at 8 (HTTPS) / 4 (SSH) to prevent                 ║
---- ║  │  macOS fd exhaustion ("Failed to spawn process git")                  ║
---- ║  ├─ Icons from core/icons.lua (single source of truth)                   ║
---- ║  └─ Built-in plugins disabled at the rtp level for fastest startup       ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 local Logger = require("core.logger")
 local log = Logger:for_module("config.lazy")
 local settings = require("core.settings")
 ---@type Icons
 local icons = require("core.icons")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CONSTANTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Maximum number of concurrent git operations.
 --- Prevents macOS file descriptor exhaustion when updating 100+ plugins.
@@ -114,9 +48,7 @@ local DISABLED_BUILTINS = {
 	"zipPlugin",
 }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS: Icons
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Build the icon map for lazy.nvim's UI from the centralized icons module.
 --- Maps lazy.nvim's icon slots to Nerd Font glyphs from `core.icons`.
@@ -149,13 +81,11 @@ local function build_ui_icons()
 	}
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS: Git Protocol
 --
 -- Supports both HTTPS and SSH protocols for git operations.
 -- SSH is useful behind corporate firewalls or with GitHub Enterprise.
 -- Protocol determined by `performance.git_protocol` setting (default: "https").
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check if SSH protocol is configured for git operations.
 ---@return boolean is_ssh `true` if git protocol is set to `"ssh"`
@@ -196,13 +126,11 @@ local function build_git_config()
 	return config
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- STEP 1 — BOOTSTRAP LAZY.NVIM
 --
 -- Checks if lazy.nvim is installed. If missing, clones it from GitHub
 -- using the configured protocol with shallow clone and stable branch.
 -- On clone failure, displays an error and exits(1).
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type string Absolute path to the lazy.nvim installation directory
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
@@ -237,25 +165,19 @@ end
 ---@diagnostic disable-next-line: undefined-field
 vim.opt.rtp:prepend(lazypath)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- STEP 2 — COLLECT PLUGIN SPECS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local plugin_manager = require("config.plugin_manager")
 local specs = plugin_manager:collect_specs()
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- STEP 3 — INITIALIZE LAZYVIM SHIM
 --
 -- Must run BEFORE lazy.setup() so that LazyVim extras can reference
 -- the global LazyVim table during spec evaluation.
--- ═══════════════════════════════════════════════════════════════════════════
 
 require("config.lazyvim_shim").setup()
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- STEP 4 — CONFIGURE AND START LAZY.NVIM
--- ═══════════════════════════════════════════════════════════════════════════
 
 require("lazy").setup(specs, {
 	-- ── Defaults ─────────────────────────────────────────────────

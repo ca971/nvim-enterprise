@@ -13,116 +13,15 @@
 ---
 ---@see https://github.com/echasnovski/mini.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/mini-align.lua — Enterprise-grade text alignment         ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  mini.align (from mini.nvim monorepo)                            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Preset system (2-tier):                                         │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  Generic presets (always loaded — 7 presets):            │    │    ║
---- ║  │  │    eq_sign (=)  colon (:)  comma (,)  pipe (|)           │    │    ║
---- ║  │  │    arrows (=>/->) inline_comments (--)                   │    │    ║
---- ║  │  │    inline_comments_slash (//)                            │    │    ║
---- ║  │  │                                                          │    │    ║
---- ║  │  │  Language presets (lazy-loaded per filetype):            │    │    ║
---- ║  │  │    Registered by each langs/<lang>.lua on FileType       │    │    ║
---- ║  │  │    via core/mini-align-registry API                      │    │    ║
---- ║  │  │    e.g. python_dict, lua_table, rust_struct, etc.        │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Smart auto-detection flow (<leader>az):                         │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. Check line content for special patterns:             │    │    ║
---- ║  │  │     |  → markdown_table    &  → tex_tabular              │    │    ║
---- ║  │  │     := → helm_assign       => / -> → arrows              │    │    ║
---- ║  │  │     -- / // → inline_comments                            │    │    ║
---- ║  │  │  2. Check filetype default (registry.get_ft_default)     │    │    ║
---- ║  │  │  3. If no match → notify user to use manual `ga`         │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Telescope preset picker (<leader>ap):                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  • Context-aware: shows generic + current filetype       │    │    ║
---- ║  │  │  • Sorted by category then name                          │    │    ║
---- ║  │  │  • Shows icon, name, category, description, lang tag     │    │    ║
---- ║  │  │  • <CR> applies selected preset immediately              │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Visual mode hints (automatic):                                  │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  • On entering visual mode → detect best preset          │    │    ║
---- ║  │  │  • Show virtual text hint at EOL:                        │    │    ║
---- ║  │  │    "✏  eq_sign detected — gA to align"                   │    │    ║
---- ║  │  │  • Cleared automatically when leaving visual mode        │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Modifier keys (after ga / gA):                                  │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  s  → change split pattern    j  → cycle justification   │    │    ║
---- ║  │  │  t  → trim whitespace         m  → merge parts           │    │    ║
---- ║  │  │  f  → filter lines (pattern)  i  → ignore split pattern  │    │    ║
---- ║  │  │  p  → pair parts              <BS> → remove last modifier│    │    ║
---- ║  │  │  <CR> → confirm               <Esc> → cancel             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  User commands:                                                  │    ║
---- ║  │  ├─ :AlignPreset <name>   Apply a named preset                   │    ║
---- ║  │  ├─ :AlignListPresets     List all loaded presets by category    │    ║
---- ║  │  ├─ :AlignSmart           Smart auto-detect alignment            │    ║
---- ║  │  ├─ :AlignInfo            Show context info for current buffer   │    ║
---- ║  │  └─ :AlignLangs           Language loading status dashboard      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Lualine component:                                              │    ║
---- ║  │  ├─ Visible only in visual mode                                  │    ║
---- ║  │  ├─ Shows "✏ ALIGN [ft:N]" when filetype presets available       │    ║
---- ║  │  └─ Exported via vim.g.mini_align_lualine                        │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  IMPORTANT: This file contains NO language-specific presets.             ║
---- ║  Each langs/<lang>.lua registers its own presets via the                 ║
---- ║  core.mini-align-registry API when the filetype is loaded.               ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Event-based loading (BufReadPost + BufNewFile + VeryLazy)             ║
---- ║  • Theme-adaptive highlights (re-applied on ColorScheme change)          ║
---- ║  • Virtual text hints only in visual mode (zero cost in normal mode)     ║
---- ║  • Telescope picker is context-aware (filters by current filetype)       ║
---- ║  • Icons from core/icons.lua (single source of truth)                    ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║  ┌─────────────────────────────────────────────────────────────────────┐ ║
---- ║  │  KEY          MODE   ACTION                     CONFLICT STATUS     │ ║
---- ║  │  ga           n, x   Align (no preview)         ✓ safe (mini own)   │ ║
---- ║  │  gA           n, x   Align with live preview    ✓ safe              │ ║
---- ║  │  <leader>ap   n, x   Preset picker (Telescope)  ✓ safe (a* owned)   │ ║
---- ║  │  <leader>az   n, x   Smart auto-detect          ✓ safe              │ ║
---- ║  │  <leader>a?   n, x   Cheatsheet                 ✓ safe              │ ║
---- ║  │  <leader>a=   n, x   Align on '='               ✓ safe              │ ║
---- ║  │  <leader>a:   n, x   Align on ':'               ✓ safe              │ ║
---- ║  │  <leader>a,   n, x   Align on ','               ✓ safe              │ ║
---- ║  │  <leader>a|   n, x   Align on '|'               ✓ safe              │ ║
---- ║  │  <leader>aA   n, x   Align arrows (=> / ->)     ✓ safe              │ ║
---- ║  │  <leader>ai   n, x   Align comments (--)        ✓ safe              │ ║
---- ║  │  <leader>aI   n, x   Align comments (//)        ✓ safe              │ ║
---- ║  └─────────────────────────────────────────────────────────────────────┘ ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if mini.align is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("mini_align") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type Icons
 local icons = require("core.icons")
@@ -130,13 +29,11 @@ local icons = require("core.icons")
 ---@type table Registry API for alignment preset management
 local registry = require("core.mini-align-registry")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS — COLOR EXTRACTION
 --
 -- Utility functions for extracting foreground/background colors from
 -- existing highlight groups. Used to create theme-adaptive custom
 -- highlight groups that follow the user's colorscheme.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Extract the foreground color from a highlight group as a hex string.
 ---
@@ -170,12 +67,10 @@ local function bg_of(name)
 	return nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS — NOTIFICATION
 --
 -- Centralized notification helper with consistent formatting.
 -- All mini.align notifications use the pencil icon and "mini.align" title.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Send a notification with the "mini.align" title and icon.
 ---
@@ -195,13 +90,11 @@ local function notify(msg, level, icon)
 	vim.notify(string.format("%s  %s", icon, msg), level, { title = icons.ui.Pencil .. "  mini.align" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS — HIGHLIGHT MANAGEMENT
 --
 -- Theme-adaptive highlight groups for mini.align visual feedback.
 -- Colors are extracted from the current colorscheme's existing groups
 -- to ensure consistency. Re-applied on ColorScheme change via autocmd.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Apply all mini.align custom highlight groups.
 ---
@@ -256,12 +149,10 @@ local function apply_highlights()
 	})
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS — MODULE ACCESS
 --
 -- Safe accessor for the mini.align module. Used by modifier callbacks
 -- that need access to `gen_step.*` functions.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Safely require the mini.align module.
 ---
@@ -276,7 +167,6 @@ local function get_mini_align()
 	return ma
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- GENERIC PRESETS
 --
 -- Always-available presets that work across all filetypes.
@@ -285,7 +175,6 @@ end
 --
 -- Categories: "generic" (these), "systems", "jvm", "scripting",
 -- "functional", "web", "data", "devops", "domain"
--- ═══════════════════════════════════════════════════════════════════════════
 
 registry.register_many({
 	eq_sign = {
@@ -332,12 +221,10 @@ registry.register_many({
 	},
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SMART AUTO-DETECTION
 --
 -- Analyses the current line content and filetype to determine the
 -- best alignment preset. Used by <leader>az and the :AlignSmart command.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Auto-detect the best alignment preset for the current context.
 ---
@@ -386,13 +273,11 @@ local function smart_align()
 	registry.apply_preset(preset_name)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- TELESCOPE PRESET PICKER
 --
 -- Context-aware Telescope picker that shows all available presets
 -- filtered by the current filetype. Sorted by category then name.
 -- Falls back to vim.ui.select if Telescope is not available.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Category labels for human-readable display in the picker.
 ---@type table<string, string>
@@ -495,13 +380,11 @@ local function open_preset_picker()
 		:find()
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- VIRTUAL TEXT HINTS
 --
 -- Shows contextual alignment hints as virtual text at EOL when the
 -- user enters visual mode. Hints are cleared automatically when
 -- leaving visual mode. Uses a dedicated namespace to avoid conflicts.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type integer Extmark namespace for alignment hints
 local ns_id = vim.api.nvim_create_namespace("mini_align_hints")
@@ -534,9 +417,7 @@ local function clear_virtual_hints(bufnr)
 	vim.api.nvim_buf_clear_namespace(bufnr, ns_id, 0, -1)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP REGISTRATION
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register the `<leader>a` which-key group with alignment icon.
 ---
@@ -557,12 +438,10 @@ local function register_which_key_group()
 	})
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAP SETUP
 --
 -- Registers all generic alignment keymaps under <leader>a.
 -- Language-specific keymaps are registered by each langs/<lang>.lua.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register all generic alignment keymaps.
 ---
@@ -670,12 +549,10 @@ local function setup_keymaps()
 	)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- USER COMMANDS
 --
 -- Ex commands for command-line access to alignment features.
 -- All commands include tab-completion where applicable.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register all `:Align*` user commands.
 ---
@@ -881,13 +758,11 @@ local function setup_user_commands()
 	})
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- AUTOCOMMANDS
 --
 -- 1. ColorScheme: re-apply custom highlights when theme changes
 -- 2. ModeChanged → visual: show alignment hint at EOL
 -- 3. ModeChanged → non-visual: clear alignment hints
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register all mini.align autocommands.
 ---
@@ -930,12 +805,10 @@ local function setup_autocommands()
 	})
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LUALINE COMPONENT
 --
 -- Provides a statusline component that shows alignment info in visual mode.
 -- Exported via `vim.g.mini_align_lualine` for consumption by lualine config.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Create a lualine component table for alignment mode indicator.
 ---
@@ -980,19 +853,14 @@ local function export_lualine_component()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPEC
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Trigger            │ Details                                      │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ event              │ BufReadPost, BufNewFile, VeryLazy            │
 -- │                    │ (loads early so `ga`/`gA` are always ready)  │
 -- │ dependencies       │ telescope.nvim (optional, for preset picker) │
 -- │                    │ which-key.nvim (optional, for group label)   │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec[]
 return {
@@ -1001,13 +869,11 @@ return {
 		name = "mini.align",
 		version = false,
 
-		-- ═══════════════════════════════════════════════════════════════
 		-- LAZY LOADING STRATEGY
 		--
 		-- Event-based loading ensures `ga` / `gA` are available as
 		-- soon as any buffer is opened. Cannot use keys-only because
 		-- mini.align's `ga`/`gA` mappings are set during setup().
-		-- ═══════════════════════════════════════════════════════════════
 		event = { "BufReadPost", "BufNewFile", "VeryLazy" },
 
 		dependencies = {
@@ -1015,7 +881,6 @@ return {
 			{ "folke/which-key.nvim", optional = true },
 		},
 
-		-- ═══════════════════════════════════════════════════════════════
 		-- CONFIG
 		--
 		-- Setup order:
@@ -1026,7 +891,6 @@ return {
 		-- 5. Setup autocommands (colorscheme, visual hints)
 		-- 6. Register user commands
 		-- 7. Export lualine component
-		-- ═══════════════════════════════════════════════════════════════
 		config = function()
 			-- ── 1. Highlights ────────────────────────────────────────
 			apply_highlights()

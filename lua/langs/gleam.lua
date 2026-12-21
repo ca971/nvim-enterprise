@@ -13,68 +13,15 @@
 ---@see langs.elixir             Elixir language support (same BEAM ecosystem)
 ---@see langs.erlang             Erlang language support (same BEAM ecosystem)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/gleam.lua — Gleam language support                                ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("gleam") → {} if off        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "gleam"):                    │    ║
---- ║  │  ├─ LSP          gleam lsp (built into gleam binary, NOT Mason)  │    ║
---- ║  │  ├─ Formatter    gleam format --stdin (via conform.nvim)         │    ║
---- ║  │  ├─ Linter       — (via LSP diagnostics)                         │    ║
---- ║  │  ├─ Treesitter   gleam parser                                    │    ║
---- ║  │  ├─ DAP          — (not applicable)                              │    ║
---- ║  │  └─ Extras       gleam CLI integration (build, test, deps, docs) │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  gleam run             R  Run with arguments     │    ║
---- ║  │  ├─ BUILD     b  gleam build           l  gleam check            │    ║
---- ║  │  ├─ TEST      t  gleam test                                      │    ║
---- ║  │  ├─ SHELL     c  gleam shell (Erlang REPL with project modules)  │    ║
---- ║  │  ├─ FORMAT    f  gleam format (whole project)                    │    ║
---- ║  │  ├─ DEPS      p  Deps management (picker: add, remove, update…)  │    ║
---- ║  │  └─ DOCS      d  Generate docs (gleam docs build)                │    ║
---- ║  │               i  Project info          h  Documentation          │    ║
---- ║  │                                                                  │    ║
---- ║  │  LSP integration:                                                │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. Gleam ships its own LSP (`gleam lsp`)                │    │    ║
---- ║  │  │  2. NOT in Mason registry — started manually via         │    │    ║
---- ║  │  │     vim.lsp.start() on FileType autocmd                  │    │    ║
---- ║  │  │  3. Root dir detected from gleam.toml or .git            │    │    ║
---- ║  │  │  4. No separate lspconfig server entry needed            │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType gleam):                             ║
---- ║  • colorcolumn=80, textwidth=80   (Gleam community convention)           ║
---- ║  • tabstop=2, shiftwidth=2        (Gleam standard: 2-space indent)       ║
---- ║  • expandtab=true                 (spaces, never tabs)                   ║
---- ║  • commentstring="// %s"          (Rust-style line comments)             ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .gleam → gleam                                                        ║
---- ║                                                                          ║
---- ║  NOTE: Both the LSP and formatter are built into the `gleam` binary.     ║
---- ║  No Mason tools are needed — only the gleam binary must be in PATH.      ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Gleam support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("gleam") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -82,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Gleam Nerd Font icon (trailing whitespace stripped)
 local gleam_icon = icons.lang.gleam:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Gleam buffers.
 -- The group is buffer-local and only visible when filetype == "gleam".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("gleam", "Gleam", gleam_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the gleam binary is available in PATH.
 ---
@@ -118,12 +61,10 @@ local function check_gleam()
 	return true
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — BUILD / RUN
 --
 -- Gleam project execution and compilation via the gleam CLI.
 -- All keymaps save the buffer before execution.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the project with `gleam run`.
 ---
@@ -161,11 +102,9 @@ keys.lang_map("gleam", "n", "<leader>lb", function()
 	vim.cmd.terminal("gleam build")
 end, { desc = icons.dev.Build .. " Build" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST / CHECK
 --
 -- Test execution and type checking via the gleam CLI.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the test suite with `gleam test`.
 ---
@@ -188,11 +127,9 @@ keys.lang_map("gleam", "n", "<leader>ll", function()
 	vim.cmd.terminal("gleam check")
 end, { desc = icons.ui.Check .. " Check" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SHELL / FORMAT
 --
 -- Interactive REPL and project-wide formatting.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Gleam shell (Erlang REPL with project modules).
 ---
@@ -215,12 +152,10 @@ keys.lang_map("gleam", "n", "<leader>lf", function()
 	vim.cmd.terminal("gleam format")
 end, { desc = gleam_icon .. " Format project" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEPS
 --
 -- Gleam dependency management via the built-in package manager.
 -- Uses Hex.pm as the package registry (shared with Elixir/Erlang).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a dependency management picker.
 ---
@@ -264,12 +199,10 @@ keys.lang_map("gleam", "n", "<leader>lp", function()
 	)
 end, { desc = icons.ui.Package .. " Deps" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Documentation generation, project information, and quick access
 -- to Gleam resources via the system browser.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Generate project documentation with `gleam docs build`.
 ---
@@ -332,7 +265,6 @@ keys.lang_map("gleam", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Gleam-specific alignment presets for mini.align:
@@ -340,7 +272,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -372,7 +303,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -380,19 +310,15 @@ end
 -- parts (manual LSP start, formatter, parser).
 --
 -- Loading strategy:
--- ┌────────────────────────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin                                 │ How it lazy-loads for Gleam                  │
--- ├────────────────────────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig                         │ init only (manual vim.lsp.start on FileType) │
 -- │ conform.nvim                           │ opts fn merge (gleam format --stdin)         │
 -- │ nvim-treesitter                        │ opts merge (gleam parser added)              │
--- └────────────────────────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: Gleam ships its own LSP and formatter built into the `gleam`
 -- binary. No Mason tools are needed. The LSP is started manually via
 -- `vim.lsp.start()` in the FileType autocmd because it is not in the
 -- Mason registry and does not have an nvim-lspconfig server definition.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Gleam
 return {
@@ -404,7 +330,6 @@ return {
 	-- Root directory detection:
 	-- 1. Walk upward from the buffer looking for `gleam.toml` or `.git`
 	-- 2. Fallback to CWD if neither is found
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		init = function()
@@ -455,7 +380,6 @@ return {
 	-- gleam format: the built-in opinionated formatter (no configuration).
 	-- Uses `gleam format --stdin` for stdin/stdout formatting via conform.
 	-- Only configured if the gleam binary is available.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -477,7 +401,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- gleam: syntax highlighting, folding, text objects and indentation
 	--        for Gleam source files (.gleam).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

@@ -13,69 +13,15 @@
 ---@see langs.html               HTML language support (related markup)
 ---@see langs.json               JSON language support (conversion target)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/xml.lua — XML language support                                    ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("xml") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "xml"):                      │    ║
---- ║  │  ├─ LSP          lemminx      (Eclipse XML Language Server)      │    ║
---- ║  │  ├─ Formatter    xmllint      (libxml2 format / pretty-print)    │    ║
---- ║  │  ├─ Linter       lemminx      (via LSP diagnostics)              │    ║
---- ║  │  ├─ Treesitter   xml · dtd    parsers                            │    ║
---- ║  │  └─ DAP          —            (N/A for XML)                      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ VALIDATE  r  Validate (xmllint)     s  Schema/DTD validate   │    ║
---- ║  │  ├─ FORMAT    p  Pretty-print            m  Minify               │    ║
---- ║  │  ├─ XPATH     x  XPath query                                     │    ║
---- ║  │  ├─ CONVERT   j  Convert to JSON (xq/yq)                         │    ║
---- ║  │  ├─ NAVIGATE  t  Jump to matching tag                            │    ║
---- ║  │  ├─ EDIT      w  Wrap in tag (n/v)       e  Encode entities(n/v) │    ║
---- ║  │  │            d  Decode entities (n/v)                           │    ║
---- ║  │  ├─ FOLD      f  Toggle fold level                               │    ║
---- ║  │  └─ DOCS      i  Document stats          h  XML reference        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Schema validation flow:                                         │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. User selects validation mode via vim.ui.select()     │    │    ║
---- ║  │  │     • XSD Schema   → xmllint --schema <path>             │    │    ║
---- ║  │  │     • DTD           → xmllint --dtdvalid <path>          │    │    ║
---- ║  │  │     • RelaxNG       → xmllint --relaxng <path>           │    │    ║
---- ║  │  │     • Auto          → xmllint --valid (embedded DOCTYPE) │    │    ║
---- ║  │  │  2. Prompted for schema path (except Auto mode)          │    │    ║
---- ║  │  │  3. Results displayed in terminal split                  │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType xml):                               ║
---- ║  • colorcolumn=120, textwidth=120  (XML tends toward wider lines)        ║
---- ║  • tabstop=2, shiftwidth=2         (standard XML indentation)            ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • conceallevel=0                  (show all characters verbatim)        ║
---- ║  • commentstring=<!-- %s -->        (XML comment format)                 ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .xsd, .xsl, .xslt, .wsdl, .pom → xml                                  ║
---- ║  • *.csproj, *.fsproj, *.props, *.targets, *.nuspec → xml                ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if XML support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("xml") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -83,21 +29,17 @@ local icons = require("core.icons")
 ---@type string XML Nerd Font icon (trailing whitespace stripped)
 local xml_icon = icons.lang.xml:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for XML buffers.
 -- The group is buffer-local and only visible when filetype == "xml".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("xml", "XML", xml_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that `xmllint` is available on the system.
 ---
@@ -223,12 +165,10 @@ local function open_scratch_split(content, ft, split_cmd)
 	vim.api.nvim_win_set_buf(0, buf)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — VALIDATE
 --
 -- XML well-formedness and schema validation via xmllint.
 -- Supports XSD, DTD, RelaxNG, and auto-detection from embedded DOCTYPE.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Validate well-formedness with `xmllint --noout`.
 ---
@@ -304,12 +244,10 @@ keys.lang_map("xml", "n", "<leader>ls", function()
 	)
 end, { desc = icons.ui.Check .. " Schema validate" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FORMAT
 --
 -- XML pretty-printing and minification via xmllint.
 -- Replaces the buffer content in-place.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Pretty-print (reindent) the current file with `xmllint --format`.
 ---
@@ -347,12 +285,10 @@ keys.lang_map("xml", "n", "<leader>lm", function()
 	end
 end, { desc = xml_icon .. " Minify" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — XPATH
 --
 -- XPath query execution via xmllint. Results are displayed in a
 -- read-only scratch split with XML syntax highlighting.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run an XPath query on the current file and display results.
 ---
@@ -376,12 +312,10 @@ keys.lang_map("xml", "n", "<leader>lx", function()
 	end)
 end, { desc = icons.ui.Search .. " XPath query" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CONVERSION
 --
 -- XML-to-JSON conversion using xq (Python yq) or yq (Go).
 -- Output is displayed in a vertical scratch split with JSON highlighting.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Convert the current XML file to JSON.
 ---
@@ -421,12 +355,10 @@ keys.lang_map("xml", "n", "<leader>lj", function()
 	open_scratch_split(result, "json", "vsplit")
 end, { desc = icons.file.Json .. " Convert to JSON" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — NAVIGATION
 --
 -- Tag-aware navigation using searchpair() for correct handling of
 -- nested XML elements.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Jump to the matching open / close tag on the current line.
 ---
@@ -473,12 +405,10 @@ keys.lang_map("xml", "n", "<leader>lt", function()
 	vim.notify("No tag found on current line", vim.log.levels.INFO, { title = "XML" })
 end, { desc = icons.ui.ArrowRight .. " Jump to matching tag" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — EDITING (WRAP IN TAG)
 --
 -- Wrap current line or visual selection inside an XML element.
 -- Prompts for a tag name and strips attributes for the closing tag.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Wrap the current line's content in an XML tag.
 ---
@@ -528,12 +458,10 @@ keys.lang_map("xml", "v", "<leader>lw", function()
 	end)
 end, { desc = xml_icon .. " Wrap selection in tag" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — EDITING (ENTITIES)
 --
 -- XML entity encoding / decoding for both normal and visual mode.
 -- Handles the five predefined XML entities: & < > " '
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Encode XML entities on the current line.
 ---
@@ -595,11 +523,9 @@ keys.lang_map("xml", "v", "<leader>ld", function()
 	end
 end, { desc = xml_icon .. " Decode entities" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FOLD
 --
 -- Quick fold level toggling for navigating deeply nested XML trees.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Cycle fold level: collapse all ↔ expand all.
 ---
@@ -617,11 +543,9 @@ keys.lang_map("xml", "n", "<leader>lf", function()
 	end
 end, { desc = xml_icon .. " Toggle fold level" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Document statistics and external reference documentation.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show comprehensive document statistics.
 ---
@@ -783,7 +707,6 @@ keys.lang_map("xml", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " XML reference" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers XML-specific alignment presets for mini.align:
@@ -791,7 +714,6 @@ end, { desc = icons.ui.Note .. " XML reference" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -823,7 +745,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -831,18 +752,14 @@ end
 -- parts (servers, formatters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for XML                     │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (lemminx server added on require) │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.xml/xsd/xsl/svg)│
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: No separate linter spec — lemminx provides real-time
 -- diagnostics via LSP (validation, schema errors, well-formedness).
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for XML
 return {
@@ -850,7 +767,6 @@ return {
 	-- lemminx: Eclipse XML Language Server
 	-- Provides completions, diagnostics, schema validation (XSD/DTD/RNG),
 	-- code actions, hover, go-to-definition, and format capabilities.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -929,7 +845,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures lemminx is installed via Mason. xmllint is expected to
 	-- be available system-wide (libxml2-utils / libxml2).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -943,7 +858,6 @@ return {
 	-- xmllint: libxml2 format utility for XML, XSD, XSL, and SVG files.
 	-- Used for both pretty-printing (--format) and minification
 	-- (--noblanks). Also serves as the conform.nvim formatter.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -960,7 +874,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- xml: syntax highlighting, folding, text objects
 	-- dtd: Document Type Definition highlighting
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

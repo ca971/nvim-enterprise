@@ -13,75 +13,15 @@
 ---@see langs.java               Java language support (shared JVM ecosystem)
 ---@see langs.python             Python language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/kotlin.lua — Kotlin language support                              ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("kotlin") → {} if off       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "kotlin"):                   │    ║
---- ║  │  ├─ LSP          kotlin_language_server (JetBrains)              │    ║
---- ║  │  │               Completions, diagnostics, go-to-def, refactor   │    ║
---- ║  │  ├─ Formatter    ktlint (conform.nvim)                           │    ║
---- ║  │  ├─ Linter       ktlint (nvim-lint)                              │    ║
---- ║  │  ├─ Treesitter   kotlin parser                                   │    ║
---- ║  │  └─ Debug        Gradle --debug-jvm (JVM remote debug)           │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run (gradle/kotlinc)  R  Run with arguments     │    ║
---- ║  │  ├─ BUILD     b  Build (gradle/maven)                            │    ║
---- ║  │  ├─ TEST      t  Test (gradle/maven)   T  Test under cursor      │    ║
---- ║  │  ├─ DEBUG     d  Debug (--debug-jvm)                             │    ║
---- ║  │  ├─ REPL      c  Kotlin REPL (kotlinc)                           │    ║
---- ║  │  ├─ TOOLS     l  Lint (ktlint)          s  Format (ktlint -F)    │    ║
---- ║  │  │            g  Gradle commands picker                          │    ║
---- ║  │  └─ DOCS      i  Project info           h  Documentation picker  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Build system detection:                                         │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. build.gradle / build.gradle.kts  → "gradle"          │    │    ║
---- ║  │  │     Prefers ./gradlew wrapper when available             │    │    ║
---- ║  │  │  2. pom.xml                          → "maven"           │    │    ║
---- ║  │  │  3. kotlinc in $PATH                 → "kotlinc"         │    │    ║
---- ║  │  │     Single-file compile + run                            │    │    ║
---- ║  │  │  4. None                             → nil (warn user)   │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Gradle commands picker:                                         │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  build · clean · clean build · test · run                │    │    ║
---- ║  │  │  jar · shadowJar · dependencies · tasks                  │    │    ║
---- ║  │  │  check · assemble · publish · custom…                    │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType kotlin):                            ║
---- ║  • colorcolumn=120, textwidth=120  (Kotlin coding conventions)           ║
---- ║  • tabstop=4, shiftwidth=4         (Kotlin standard indentation)         ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • commentstring="// %s"           (Kotlin single-line comment)          ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .kt, .kts            → kotlin                                         ║
---- ║  • build.gradle.kts     → kotlin                                         ║
---- ║  • settings.gradle.kts  → kotlin                                         ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Kotlin support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("kotlin") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -89,22 +29,18 @@ local icons = require("core.icons")
 ---@type string Kotlin Nerd Font icon (trailing whitespace stripped)
 local kt_icon = icons.lang.kotlin:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Kotlin buffers.
 -- The group is buffer-local and only visible when filetype == "kotlin".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("kotlin", "Kotlin", kt_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Build system detection, Gradle wrapper resolution, and command
 -- execution utilities. All functions are module-local and not
 -- exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the build system used by the current project.
 ---
@@ -211,13 +147,11 @@ local function run_kotlinc_file(file, args)
 	vim.cmd.terminal(cmd)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
 --
 -- Project execution using the detected build system.
 -- Gradle projects use `gradle run`, standalone files use kotlinc
 -- to compile to JAR then execute with `java -jar`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current Kotlin project or file.
 ---
@@ -266,12 +200,10 @@ keys.lang_map("kotlin", "n", "<leader>lR", function()
 	end
 end, { desc = icons.ui.Play .. " Run with arguments" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — BUILD / TEST
 --
 -- Build and test execution via Gradle or Maven.
 -- Test-under-cursor uses treesitter to detect the function name.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Build the project using the detected build system.
 ---
@@ -347,11 +279,9 @@ keys.lang_map("kotlin", "n", "<leader>lT", function()
 	end
 end, { desc = icons.dev.Test .. " Test under cursor" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL / DEBUG
 --
 -- Kotlin interactive REPL and JVM remote debugging.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a Kotlin REPL in a terminal split.
 ---
@@ -385,13 +315,11 @@ keys.lang_map("kotlin", "n", "<leader>ld", function()
 	end
 end, { desc = icons.dev.Debug .. " Debug" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — GRADLE COMMANDS
 --
 -- Comprehensive Gradle task picker with support for all common
 -- tasks plus a custom task input option. Only available when a
 -- Gradle project is detected.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Gradle commands picker.
 ---
@@ -466,13 +394,11 @@ keys.lang_map("kotlin", "n", "<leader>lg", function()
 	)
 end, { desc = kt_icon .. " Gradle commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — LINT / FORMAT
 --
 -- Code quality tools via ktlint.
 -- Linting displays diagnostics in a terminal split.
 -- Formatting runs ktlint in-place with `-F` flag and reloads the buffer.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Lint the current file with ktlint.
 ---
@@ -510,12 +436,10 @@ keys.lang_map("kotlin", "n", "<leader>ls", function()
 	end
 end, { desc = kt_icon .. " Format (ktlint)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Project info display and curated Kotlin ecosystem documentation
 -- links accessible from the editor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show project and toolchain information.
 ---
@@ -582,7 +506,6 @@ keys.lang_map("kotlin", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Kotlin-specific alignment presets for mini.align:
@@ -590,7 +513,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -622,7 +544,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -630,20 +551,16 @@ end
 -- parts (servers, formatters, linters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Kotlin                 │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (kotlin_language_server added)    │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.kotlin)         │
 -- │ nvim-lint          │ opts merge (linters_by_ft.kotlin)            │
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: Kotlin debugging uses Gradle's --debug-jvm (JDWP protocol),
 -- not a dedicated DAP adapter. For DAP integration, consider using
 -- the Java debug adapter with Kotlin sources.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Kotlin
 return {
@@ -654,7 +571,6 @@ return {
 	--
 	-- Uses an empty config table — the server's defaults are well-suited
 	-- for most Kotlin projects (Gradle, Maven, standalone).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -702,7 +618,6 @@ return {
 	-- Ensures Kotlin tooling is installed via Mason:
 	--   • kotlin-language-server — JetBrains Kotlin LSP
 	--   • ktlint                 — Kotlin linter and formatter
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -717,7 +632,6 @@ return {
 	-- ktlint: Pinterest's Kotlin linter with built-in formatter.
 	-- Enforces the official Kotlin coding conventions and Android
 	-- Kotlin Style Guide. Used for both linting and formatting.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -731,7 +645,6 @@ return {
 	-- ── LINTER ─────────────────────────────────────────────────────────────
 	-- ktlint: same tool used for both linting and formatting.
 	-- Reports style violations that may not be auto-fixable.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -746,7 +659,6 @@ return {
 	-- kotlin: syntax highlighting, folding, text objects, indentation.
 	-- Kotlin's advanced syntax (extension functions, coroutines, DSL
 	-- builders, nullable types) benefits from treesitter parsing.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

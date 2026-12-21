@@ -9,43 +9,13 @@
 ---@see langs.sh   Bash/POSIX sh support (companion module)
 ---@see langs.lua  Lua language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/zsh.lua — Zsh language support                                    ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("zsh") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (lazy-loaded on ft = "zsh"):                          │    ║
---- ║  │  ├─ LSP          (none — no mature Zsh LSP exists)               │    ║
---- ║  │  ├─ Formatter    (none — shfmt does not support Zsh)             │    ║
---- ║  │  ├─ Linter       zsh -n (syntax check via built-in)              │    ║
---- ║  │  ├─ Treesitter   bash parser (partial Zsh compatibility)         │    ║
---- ║  │  └─ DAP          (none)                                          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run file (zsh)        R  Run with trace (-x)    │    ║
---- ║  │  │            e  Execute line/selection in terminal              │    ║
---- ║  │  ├─ CHECK     i  Syntax check (zsh -n)                           │    ║
---- ║  │  ├─ REPL      c  Interactive zsh                                 │    ║
---- ║  │  └─ DOCS      h  Man page for word      s  Zsh documentation     │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Note: shfmt does NOT support Zsh syntax. No reliable Zsh                ║
---- ║  formatter exists. Formatting is left to manual style or editor          ║
---- ║  indentation commands.                                                   ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
 ---
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("zsh") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -53,15 +23,11 @@ local icons = require("core.icons")
 ---@type string
 local zsh_icon = (icons.lang.zsh or icons.lang.shell or icons.ui.Terminal or ""):gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("zsh", "Zsh", zsh_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@param filepath string
 ---@return boolean
@@ -74,9 +40,7 @@ local function has_shebang(filepath)
 	return first_line:match("^#!") ~= nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map("zsh", "n", "<leader>lr", function()
 	vim.cmd("silent! write")
@@ -92,9 +56,7 @@ keys.lang_map("zsh", "n", "<leader>lR", function()
 	vim.cmd.terminal("zsh -x " .. vim.fn.shellescape(file))
 end, { desc = zsh_icon .. " Run with trace (set -x)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — EXECUTE
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map("zsh", "n", "<leader>le", function()
 	local line = vim.api.nvim_get_current_line():gsub("^%s+", "")
@@ -115,18 +77,14 @@ keys.lang_map("zsh", "v", "<leader>le", function()
 	end
 end, { desc = zsh_icon .. " Execute selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map("zsh", "n", "<leader>lc", function()
 	vim.cmd.split()
 	vim.cmd.terminal("zsh")
 end, { desc = icons.ui.Terminal .. " REPL" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SYNTAX CHECK
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map("zsh", "n", "<leader>li", function()
 	vim.cmd("silent! write")
@@ -139,13 +97,11 @@ keys.lang_map("zsh", "n", "<leader>li", function()
 	end
 end, { desc = icons.diagnostics.Info .. " Syntax check (zsh -n)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FORMAT
 --
 -- Zsh has NO dedicated formatter (shfmt does not support Zsh).
 -- We provide a basic keyword-aware reindent that handles common
 -- shell constructs: if/fi, for/done, while/done, case/esac, {/}.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map("zsh", { "n", "v" }, "<leader>lf", function()
 	local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
@@ -236,9 +192,7 @@ keys.lang_map("zsh", { "n", "v" }, "<leader>lf", function()
 	vim.notify("Reindented (keyword-aware)", vim.log.levels.INFO, { title = "Zsh" })
 end, { desc = zsh_icon .. " Format (reindent)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map("zsh", "n", "<leader>lh", function()
 	local word = vim.fn.expand("<cword>")
@@ -279,9 +233,7 @@ keys.lang_map("zsh", "n", "<leader>ls", function()
 	)
 end, { desc = icons.ui.Note .. " Zsh docs" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -307,9 +259,7 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- RUNTIME SETUP — FILETYPE, TREESITTER, BUFFER OPTIONS, CHMOD
--- ═══════════════════════════════════════════════════════════════════════════
 
 -- ── 1. Filetype detection ────────────────────────────────────────────────
 -- Neovim detects most zsh files but misses some config files.
@@ -413,16 +363,13 @@ vim.api.nvim_create_autocmd("BufWritePost", {
 	end,
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[]
 return {
 	-- ── TREESITTER ─────────────────────────────────────────────────────────
 	-- bash parser provides partial zsh highlighting.
 	-- The language.register() above maps zsh → bash parser.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

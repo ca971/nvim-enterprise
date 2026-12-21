@@ -12,82 +12,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.docker             Docker language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/git.lua — Git filetypes support (commit, rebase, config)          ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("git") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (lazy-loaded per filetype):                           │    ║
---- ║  │  ├─ LSP          — (none, handled by Neovim built-ins)           │    ║
---- ║  │  ├─ Formatter    — (none)                                        │    ║
---- ║  │  ├─ Linter       — (none)                                        │    ║
---- ║  │  ├─ Treesitter   git_config · git_rebase · gitcommit ·           │    ║
---- ║  │  │               gitignore · gitattributes · diff parsers        │    ║
---- ║  │  ├─ DAP          — (not applicable)                              │    ║
---- ║  │  └─ Extras       conventional commits, rebase helpers, config    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Three distinct filetype groups with separate keymaps:           │    ║
---- ║  │                                                                  │    ║
---- ║  │  ┌─ GITCOMMIT (COMMIT_EDITMSG, MERGE_MSG, TAG_EDITMSG) ──────┐   │    ║
---- ║  │  │  <leader>l keymaps:                                       │   │    ║
---- ║  │  │  ├─ CONVENTIONAL  c  Commit prefix (type/scope picker)    │   │    ║
---- ║  │  │  ├─ TRAILERS      a  Co-authored-by   s  Signed-off-by    │   │    ║
---- ║  │  │  │                t  Issue reference   b  Breaking change │   │    ║
---- ║  │  │  ├─ INSPECT       d  Staged diff       i  Commit stats    │   │    ║
---- ║  │  │  ├─ EDIT          e  Commit template   r  Reset message   │   │    ║
---- ║  │  │  └─ DOCS          h  Conventional commits reference       │   │    ║
---- ║  │  └───────────────────────────────────────────────────────────┘   │    ║
---- ║  │                                                                  │    ║
---- ║  │  ┌─ GITREBASE (git-rebase-todo) ─────────────────────────────┐   │    ║
---- ║  │  │  <leader>l keymaps:                                       │   │    ║
---- ║  │  │  ├─ ACTIONS  p  pick   r  reword   e  edit                │   │    ║
---- ║  │  │  │           s  squash  f  fixup   d  drop                │   │    ║
---- ║  │  │  └─ DOCS     h  Rebase actions help                       │   │    ║
---- ║  │  └───────────────────────────────────────────────────────────┘   │    ║
---- ║  │                                                                  │    ║
---- ║  │  ┌─ GITCONFIG (.gitconfig, .git/config) ─────────────────────┐   │    ║
---- ║  │  │  <leader>l keymaps:                                       │   │    ║
---- ║  │  │  ├─ VIEW     s  Show all config    l  List (scoped)       │   │    ║
---- ║  │  │  ├─ EDIT     e  Edit global        E  Edit system         │   │    ║
---- ║  │  │  ├─ ALIAS    a  Add alias (interactive)                   │   │    ║
---- ║  │  │  ├─ INFO     u  User info          r  Show remotes        │   │    ║
---- ║  │  │  │           i  Config stats                              │   │    ║
---- ║  │  │  └─ DOCS     h  Git config reference                      │   │    ║
---- ║  │  └───────────────────────────────────────────────────────────┘   │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options:                                                         ║
---- ║  ┌─────────────────┬────────────────────────────────────────────────┐    ║
---- ║  │ gitcommit       │ wrap=true, linebreak, textwidth=72,            │    ║
---- ║  │                 │ colorcolumn="50,72", spell=true, 2-space indent│    ║
---- ║  ├─────────────────┼────────────────────────────────────────────────┤    ║
---- ║  │ gitrebase       │ number=true, relativenumber=false              │    ║
---- ║  ├─────────────────┼────────────────────────────────────────────────┤    ║
---- ║  │ gitconfig       │ tabstop=4, noexpandtab (real tabs),            │    ║
---- ║  │                 │ commentstring="# %s"                           │    ║
---- ║  └─────────────────┴────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • COMMIT_EDITMSG, MERGE_MSG, TAG_EDITMSG → gitcommit                    ║
---- ║  • git-rebase-todo → gitrebase                                           ║
---- ║  • .gitconfig, .gitmodules, .git/config → gitconfig                      ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Git filetype support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("git") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -95,24 +28,20 @@ local icons = require("core.icons")
 ---@type string Git Nerd Font icon (trailing whitespace stripped)
 local git_icon = icons.lang.git:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUPS
 --
 -- Registers the <leader>l group label for each Git filetype.
 -- Each group is buffer-local and only visible in its respective filetype.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("gitcommit", "Git Commit", git_icon)
 keys.lang_group("gitrebase", "Git Rebase", git_icon)
 keys.lang_group("gitconfig", "Git Config", git_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- FILETYPE DETECTION
 --
 -- Runs immediately on require to register Git-specific filetype mappings.
 -- These supplement Neovim's built-in detection with additional patterns
 -- for gitconfig files in non-standard locations.
--- ═══════════════════════════════════════════════════════════════════════════
 
 vim.filetype.add({
 	filename = {
@@ -132,12 +61,10 @@ vim.filetype.add({
 	},
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- BUFFER OPTIONS
 --
 -- Applied immediately via FileType autocmds for each Git filetype.
 -- Each filetype has distinct editing conventions.
--- ═══════════════════════════════════════════════════════════════════════════
 
 -- ── gitcommit: prose-oriented editing with spell checking ────────────────
 vim.api.nvim_create_autocmd("FileType", {
@@ -187,7 +114,6 @@ vim.api.nvim_create_autocmd("FileType", {
 	end,
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — GITCOMMIT: CONVENTIONAL COMMITS
 --
 -- Conventional commit message authoring tools: prefix insertion,
@@ -195,7 +121,6 @@ vim.api.nvim_create_autocmd("FileType", {
 --
 -- Follows the Conventional Commits v1.0.0 specification:
 -- https://www.conventionalcommits.org/en/v1.0.0/
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Insert a conventional commit prefix (type + optional scope).
 ---
@@ -469,13 +394,11 @@ keys.lang_map("gitcommit", "n", "<leader>lh", function()
 	vim.ui.open("https://www.conventionalcommits.org/en/v1.0.0/")
 end, { desc = icons.ui.Note .. " Conventional commits ref" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — GITREBASE: INTERACTIVE REBASE HELPERS
 --
 -- Quick action replacement for interactive rebase lines.
 -- Each keymap replaces the first word of the current line with the
 -- corresponding rebase action (pick, reword, edit, squash, fixup, drop).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Replace the rebase action on the current line.
 ---
@@ -531,12 +454,10 @@ keys.lang_map("gitrebase", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Rebase help" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — GITCONFIG: CONFIG FILE EDITING
 --
 -- Git configuration viewing, editing, and management tools.
 -- Supports global, local, system, and worktree scopes.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show all git config entries merged from all scopes.
 ---
@@ -783,23 +704,18 @@ keys.lang_map("gitconfig", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Git config reference" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
 -- base plugin configurations.
 --
 -- Loading strategy:
--- ┌────────────────────────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin                                 │ How it lazy-loads for Git                    │
--- ├────────────────────────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-treesitter                        │ opts merge (git parsers added)               │
--- └────────────────────────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: Git filetypes do not use LSP, formatter, linter, or DAP.
 -- All intelligence is provided by Neovim built-ins, treesitter parsers,
 -- and the buffer-local keymaps defined above.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Git filetypes
 return {
@@ -810,7 +726,6 @@ return {
 	-- gitignore:      syntax highlighting for .gitignore
 	-- gitattributes:  syntax highlighting for .gitattributes
 	-- diff:           syntax highlighting for diff/patch output
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

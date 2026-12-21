@@ -11,32 +11,12 @@
 ---@see core.icons               Shared icon definitions
 ---@see core.mini-align-registry Alignment preset registration
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/nushell.lua — Nushell language support (v3)                       ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  MODULE LEVEL (runs at lazy.nvim import):                        │    ║
---- ║  │  ├─ vim.filetype.add()        *.nu → filetype "nu"               │    ║
---- ║  │  ├─ vim.treesitter.language   Register parser ↔ filetype         │    ║
---- ║  │  ├─ FileType autocmd          Buffer opts + LSP + TS highlight   │    ║
---- ║  │  └─ :NushellCheck command     Diagnostics for troubleshooting    │    ║
---- ║  │                                                                  │    ║
---- ║  │  RETURN SPECS (merged by lazy.nvim):                             │    ║
---- ║  │  └─ nvim-treesitter           ensure_installed = { "nu" }        │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("nushell") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -44,15 +24,11 @@ local icons = require("core.icons")
 ---@type string
 local nu_icon = icons.lang.nushell:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("nu", "Nushell", nu_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return boolean
 ---@private
@@ -86,9 +62,7 @@ local function open_scratch(lines)
 	vim.api.nvim_win_set_buf(0, buf)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map("nu", "n", "<leader>lr", function()
 	local file = vim.fn.shellescape(vim.fn.expand("%:p"))
@@ -123,9 +97,7 @@ keys.lang_map("nu", "v", "<leader>le", function()
 	vim.cmd.terminal("nu -c " .. vim.fn.shellescape(code))
 end, { desc = nu_icon .. " Execute selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL / SOURCE
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map("nu", "n", "<leader>lc", function()
 	run_nu("nu -i")
@@ -139,9 +111,7 @@ keys.lang_map("nu", "n", "<leader>ls", function()
 	vim.cmd.terminal("nu -c 'source " .. file .. "'")
 end, { desc = nu_icon .. " Source file" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map("nu", "n", "<leader>lt", function()
 	if not check_nu() then return end
@@ -157,9 +127,7 @@ keys.lang_map("nu", "n", "<leader>lt", function()
 	end
 end, { desc = icons.dev.Test .. " Run tests" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — LINT
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map("nu", "n", "<leader>ll", function()
 	if not check_nu() then return end
@@ -173,7 +141,6 @@ keys.lang_map("nu", "n", "<leader>ll", function()
 	end
 end, { desc = nu_icon .. " Lint (--ide-check)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FORMAT
 --
 -- Nushell has no stable formatter:
@@ -183,7 +150,6 @@ end, { desc = nu_icon .. " Lint (--ide-check)" })
 --
 -- We provide basic indent-based formatting via Neovim's built-in
 -- gg=G (treesitter indentation) as a pragmatic fallback.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map("nu", { "n", "v" }, "<leader>lf", function()
 	-- 1. Try conform (in case user installs nufmt later)
@@ -209,9 +175,7 @@ keys.lang_map("nu", { "n", "v" }, "<leader>lf", function()
 	)
 end, { desc = nu_icon .. " Format (reindent)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — MODULE / OVERLAY
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map("nu", "n", "<leader>lm", function()
 	run_nu("nu -c 'help modules'")
@@ -221,9 +185,7 @@ keys.lang_map("nu", "n", "<leader>lp", function()
 	run_nu("nu -c 'overlay list'")
 end, { desc = nu_icon .. " Overlays" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map("nu", "n", "<leader>li", function()
 	if not check_nu() then return end
@@ -263,9 +225,7 @@ keys.lang_map("nu", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -289,12 +249,10 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- RUNTIME SETUP — FILETYPE DETECTION
 --
 -- Runs at MODULE IMPORT TIME (lazy.nvim loads all spec files at startup).
 -- Must execute BEFORE any FileType autocmd fires.
--- ═══════════════════════════════════════════════════════════════════════════
 
 vim.filetype.add({
 	extension = {
@@ -307,17 +265,14 @@ vim.filetype.add({
 	},
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- RUNTIME SETUP — TREESITTER LANGUAGE REGISTRATION
 --
 -- Tells Neovim: filetype "nu" → parser "nu".
 -- Without this, vim.treesitter.start() cannot resolve which parser
 -- to use for custom filetypes.
--- ═══════════════════════════════════════════════════════════════════════════
 
 pcall(vim.treesitter.language.register, "nu", "nu")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- RUNTIME SETUP — TREESITTER HIGHLIGHT WITH INSTALL + RETRY
 --
 -- When a .nu file is opened:
@@ -327,7 +282,6 @@ pcall(vim.treesitter.language.register, "nu", "nu")
 --   4. After successful install → start highlighting + notify user
 --
 -- This handles first-time setup gracefully (parser not yet compiled).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check if the treesitter parser for a language is fully usable.
 --- Uses get_string_parser which is the definitive test (actually creates a parser).
@@ -455,7 +409,6 @@ local function ensure_nu_highlighting(buf)
 	end, 500)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- RUNTIME SETUP — FILETYPE AUTOCMD
 --
 -- Single autocmd handles everything for nu buffers:
@@ -464,7 +417,6 @@ end
 --   • Treesitter highlighting (with auto-install)
 --
 -- No dependency on lspconfig or any plugin lifecycle.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local nu_augroup = vim.api.nvim_create_augroup("NushellLang", { clear = true })
 
@@ -505,12 +457,10 @@ vim.api.nvim_create_autocmd("FileType", {
 	end,
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- DEBUG COMMAND — :NushellCheck
 --
 -- Displays a diagnostic summary for troubleshooting Nushell setup.
 -- Run this command when highlighting or LSP doesn't work.
--- ═══════════════════════════════════════════════════════════════════════════
 
 vim.api.nvim_create_user_command("NushellCheck", function()
 	local lines = { nu_icon .. " Nushell Diagnostics", "" }
@@ -636,17 +586,12 @@ vim.api.nvim_create_user_command("NushellCheck", function()
 	vim.notify(table.concat(lines, "\n"), vim.log.levels.INFO, { title = "NushellCheck" })
 end, { desc = "Nushell: diagnostic check" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
--- ┌──────────────────────────┬────────────────────────────────────────────┐
 -- │ Plugin                   │ What it provides for Nushell               │
--- ├──────────────────────────┼────────────────────────────────────────────┤
 -- │ nushell/tree-sitter-nu   │ queries/nu/highlights.scm (coloring rules) │
 -- │ nvim-treesitter          │ Parser compilation + management            │
 -- │ conform.nvim             │ Formatting (nufmt → LSP fallback)          │
--- └──────────────────────────┴────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[]
 return {

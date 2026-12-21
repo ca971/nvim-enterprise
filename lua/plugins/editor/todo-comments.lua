@@ -10,51 +10,15 @@
 ---@see plugins.editor.telescope  Telescope picker for fuzzy TODO search
 ---@see https://github.com/folke/todo-comments.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/todo-comments.lua — TODO comment management              ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌─────────────────────────────────────────────────────────────────┐     ║
---- ║  │  todo-comments.nvim                                             │     ║
---- ║  │                                                                 │     ║
---- ║  │  • Highlight TODO, FIX, HACK, WARN, PERF, NOTE, TEST            │     ║
---- ║  │  • Sign column indicators per keyword category                  │     ║
---- ║  │  • Jump to next/prev with ]t / [t                               │     ║
---- ║  │  • Trouble integration for project-wide TODO list               │     ║
---- ║  │  • Telescope picker for fuzzy searching TODOs                   │     ║
---- ║  │  • Custom colors per keyword (theme-adaptive via hl groups)     │     ║
---- ║  │  • Alt keywords (FIXME → FIX, WARNING → WARN, etc.)             │     ║
---- ║  └─────────────────────────────────────────────────────────────────┘     ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • LazyFile event loading (BufReadPost + BufNewFile)                     ║
---- ║  • Direct function references (no pcall wrappers)                        ║
---- ║  • Icons from core/icons.lua (single source of truth, no fallbacks)      ║
---- ║  • ripgrep for fast project-wide search                                  ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║    ]t              Next TODO comment                          (n)        ║
---- ║    [t              Previous TODO comment                      (n)        ║
---- ║    <leader>xt      TODO list (Trouble)                        (n)        ║
---- ║    <leader>xT      TODO/FIX/FIXME only (Trouble)              (n)        ║
---- ║    <leader>st      Search TODOs (Telescope)                   (n)        ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("todo_comments") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 ---@type Icons
 local icons = require("core.icons")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
@@ -65,7 +29,6 @@ return {
 
 	dependencies = { "nvim-lua/plenary.nvim" },
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- KEYMAPS
 	--
 	-- ⚠ CONFLICT AUDIT (verified against global keymap registry):
@@ -74,7 +37,6 @@ return {
 	--   <leader>xt      → "TODOs (Trouble)"     ✅ no conflict
 	--   <leader>xT      → "TODO/FIX/FIXME"      ✅ no conflict
 	--   <leader>st      → "Search TODOs"         ✅ no conflict
-	-- ═══════════════════════════════════════════════════════════════════
 
 	-- stylua: ignore
 	keys = {
@@ -85,9 +47,7 @@ return {
 		{ "<leader>st",  "<Cmd>TodoTelescope<CR>",                            desc = icons.ui.Search .. " Search TODOs" },
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
-	-- ═══════════════════════════════════════════════════════════════════
 	opts = {
 		-- ── Signs ────────────────────────────────────────────────────
 		signs = true,

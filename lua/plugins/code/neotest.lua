@@ -11,60 +11,7 @@
 ---@see langs.rust       Rust adapter registration (neotest-rust)
 ---@see langs.lua        Lua adapter registration (neotest-plenary)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/code/neotest.lua — Test runner (core)                           ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  neotest (this file — core only)                                 │    ║
---- ║  │  ├─ UI configuration       (summary, output, floating, icons)    │    ║
---- ║  │  ├─ Keymaps                (<Space>n namespace)                  │    ║
---- ║  │  ├─ Status                 (virtual text, signs, diagnostics)    │    ║
---- ║  │  └─ Adapters = {}          (empty — populated by langs/*.lua)    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Adapter registration (in each lua/langs/*.lua file):            │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  {                                                       │    │    ║
---- ║  │  │    "nvim-neotest/neotest",                               │    │    ║
---- ║  │  │    optional = true,                                      │    │    ║
---- ║  │  │    dependencies = { "adapter-plugin" },                  │    │    ║
---- ║  │  │    opts = function(_, opts)                              │    │    ║
---- ║  │  │      opts.adapters = opts.adapters or {}                 │    │    ║
---- ║  │  │      table.insert(opts.adapters, require("adapter")({})) │    │    ║
---- ║  │  │    end,                                                  │    │    ║
---- ║  │  │  }                                                       │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps (<Space>n namespace):                                   │    ║
---- ║  │  ┌────────────┬──────────────────────────────────────────┐       │    ║
---- ║  │  │ Key        │ Action                                   │       │    ║
---- ║  │  ├────────────┼──────────────────────────────────────────┤       │    ║
---- ║  │  │ <Space>nr  │ Run nearest test                         │       │    ║
---- ║  │  │ <Space>nR  │ Run current file                         │       │    ║
---- ║  │  │ <Space>ns  │ Run test suite                           │       │    ║
---- ║  │  │ <Space>nl  │ Run last test                            │       │    ║
---- ║  │  │ <Space>nd  │ Debug nearest test (DAP)                 │       │    ║
---- ║  │  │ <Space>no  │ Toggle output                            │       │    ║
---- ║  │  │ <Space>nO  │ Toggle output panel                      │       │    ║
---- ║  │  │ <Space>np  │ Toggle summary panel                     │       │    ║
---- ║  │  │ <Space>nS  │ Stop running tests                       │       │    ║
---- ║  │  │ <Space>nw  │ Toggle watch mode                        │       │    ║
---- ║  │  │ [n / ]n    │ Prev / Next failed test                  │       │    ║
---- ║  │  └────────────┴──────────────────────────────────────────┘       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ Zero adapters in core (all from langs/ — hot-loaded)         │    ║
---- ║  │  ├─ Adapters only loaded when their filetype is opened           │    ║
---- ║  │  ├─ DAP strategy for debug: reuses existing nvim-dap config      │    ║
---- ║  │  ├─ Summary panel opens on the right (consistent with neo-tree)  │    ║
---- ║  │  ├─ Output in floating window (not split) for focus              │    ║
---- ║  │  └─ Watch mode auto-runs tests on file save                      │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("neotest") then return {} end
@@ -72,9 +19,7 @@ if not settings:is_plugin_enabled("neotest") then return {} end
 local icons = require("core.icons")
 local float_border = settings:get("ui.float_border", "rounded")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════════
 
 return {
 	"nvim-neotest/neotest",

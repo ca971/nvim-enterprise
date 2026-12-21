@@ -1,9 +1,3 @@
--- ╔══════════════════════════════════════════════════════════════════╗
--- ║  User keymaps: bly
--- ║                                                                  ║
--- ║  Applied AFTER default keymaps. Can override or extend them.     ║
--- ╚══════════════════════════════════════════════════════════════════╝
-
 local M = {}
 
 --- Set up user-specific key mappings.

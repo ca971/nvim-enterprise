@@ -13,67 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.prisma             Prisma language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/rego.lua — Rego (Open Policy Agent) language support              ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("rego") → {} if off         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "rego"):                     │    ║
---- ║  │  ├─ LSP          regols  (Rego Language Server, conditional)     │    ║
---- ║  │  ├─ Formatter    opa fmt (via conform.nvim, conditional)         │    ║
---- ║  │  ├─ Treesitter   rego parser (syntax + folding)                  │    ║
---- ║  │  └─ Extras       eval · test · check · REPL · bundle · info      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ EVAL      r  Eval file (opa eval)  R  Eval with input JSON   │    ║
---- ║  │  ├─ TEST      t  Run tests (opa test -v)                         │    ║
---- ║  │  ├─ CHECK     l  Strict check (opa check)                        │    ║
---- ║  │  │            p  Parse / syntax check (opa parse)                │    ║
---- ║  │  ├─ REPL      c  OPA REPL (opa run --watch)                      │    ║
---- ║  │  ├─ BUILD     b  Bundle build (opa build → bundle.tar.gz)        │    ║
---- ║  │  ├─ FORMAT    f  Format file (opa fmt -w)                        │    ║
---- ║  │  ├─ INFO      i  OPA version + tools availability                │    ║
---- ║  │  └─ DOCS      h  Documentation browser (OPA docs, Playground,    │    ║
---- ║  │                  Rego Reference, Styra Academy, GitHub)          │    ║
---- ║  │                                                                  │    ║
---- ║  │  OPA CLI resolution:                                             │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. opa  → system PATH executable check                  │    │    ║
---- ║  │  │  2. nil  → user notification with install instructions   │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType rego):                              ║
---- ║  • colorcolumn=100, textwidth=100  (OPA convention)                      ║
---- ║  • tabstop=4, shiftwidth=4         (4-width indentation)                 ║
---- ║  • expandtab=false                 (Rego uses tabs by default)           ║
---- ║  • commentstring="# %s"           (Rego uses # comments)                 ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .rego → rego                                                          ║
---- ║                                                                          ║
---- ║  Conditional loading:                                                    ║
---- ║  • LSP (regols) only configured when `regols` executable is in PATH      ║
---- ║  • Formatter (opa fmt) only configured when `opa` executable is in PATH  ║
---- ║  • Treesitter parser always installed (no runtime dependency)            ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Rego support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("rego") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -81,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Rego Nerd Font icon (trailing whitespace stripped)
 local rego_icon = icons.lang.rego:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Rego buffers.
 -- The group is buffer-local and only visible when filetype == "rego".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("rego", "Rego", rego_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the OPA CLI (`opa`) is available in PATH.
 ---
@@ -118,13 +62,11 @@ local function check_opa()
 	return true
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — EVAL / RUN
 --
 -- Policy evaluation using the OPA CLI.
 -- Supports evaluating against the file's own data or with external
 -- JSON input and custom queries.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Evaluate the current Rego file against its own data.
 ---
@@ -169,14 +111,12 @@ keys.lang_map("rego", "n", "<leader>lR", function()
 	end)
 end, { desc = icons.ui.Play .. " Eval with input" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST / CHECK
 --
 -- Policy testing and static analysis.
 -- Tests use OPA's built-in test runner which discovers `test_*` rules.
 -- Check and parse provide two levels of validation: semantic (strict)
 -- and syntactic (parse-only).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run OPA tests in the current directory.
 ---
@@ -228,13 +168,11 @@ keys.lang_map("rego", "n", "<leader>lp", function()
 	end
 end, { desc = rego_icon .. " Parse (syntax)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL / BUNDLE / FORMAT
 --
 -- Interactive REPL, policy bundle creation, and file formatting.
 -- The REPL runs OPA in watch mode for live policy evaluation.
 -- Bundle creates a distributable policy archive.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the OPA REPL in watch mode.
 ---
@@ -274,13 +212,11 @@ keys.lang_map("rego", "n", "<leader>lf", function()
 	vim.notify("Formatted", vim.log.levels.INFO, { title = "Rego" })
 end, { desc = rego_icon .. " Format file" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — INFO / DOCUMENTATION
 --
 -- OPA environment information and external documentation access.
 -- Info displays version and tool availability.
 -- Documentation links open in the system browser via `vim.ui.open()`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Display OPA environment information.
 ---
@@ -351,7 +287,6 @@ keys.lang_map("rego", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Rego-specific alignment presets for mini.align:
@@ -359,7 +294,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -391,7 +325,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -399,13 +332,10 @@ end
 -- parts (servers, formatters, parsers, filetype extensions, buffer options).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Rego                   │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts fn (regols added only if executable)   │
 -- │ conform.nvim       │ opts fn (opa_fmt added only if opa exists)  │
 -- │ nvim-treesitter    │ opts merge (rego parser always ensured)     │
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- Conditional loading:
 -- • LSP server (regols) only configured when `regols` executable is
@@ -416,7 +346,6 @@ end
 --   opa fmt reads from stdin.
 -- • Treesitter parser always installed (lightweight, no runtime
 --   dependency on OPA).
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Rego
 return {
@@ -424,7 +353,6 @@ return {
 	-- regols: Rego Language Server (completions, diagnostics, hover,
 	-- go-to-definition for rules and packages).
 	-- Only configured when regols is available in PATH.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = function(_, opts)
@@ -472,7 +400,6 @@ return {
 	-- opa fmt: OPA's built-in formatter via conform.nvim.
 	-- Custom formatter definition since opa fmt reads from stdin.
 	-- Only configured when opa is available in PATH.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -493,7 +420,6 @@ return {
 
 	-- ── TREESITTER PARSER ──────────────────────────────────────────────────
 	-- rego: syntax highlighting, folding, indentation
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

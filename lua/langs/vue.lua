@@ -13,72 +13,15 @@
 ---@see langs.typescript         TypeScript language support (shared DAP adapter)
 ---@see langs.python             Python language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/vue.lua — Vue.js language support                                 ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("vue") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "vue"):                      │    ║
---- ║  │  ├─ LSP          vue_ls       (vue-language-server, hybridMode)  │    ║
---- ║  │  ├─ Formatter    prettier     (opinionated code formatter)       │    ║
---- ║  │  ├─ Linter       eslint_d     (fast ESLint daemon)               │    ║
---- ║  │  ├─ Treesitter   vue parser                                      │    ║
---- ║  │  └─ DAP          js-debug-adapter (shared with TypeScript)       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ DEV       r  Dev server              R  Build                │    ║
---- ║  │  │            p  Preview                                         │    ║
---- ║  │  ├─ TEST      t  Test (vitest)                                   │    ║
---- ║  │  ├─ CHECK     s  Type check (vue-tsc)    l  Lint (eslint)        │    ║
---- ║  │  ├─ DEBUG     d  Debug (DAP continue)                            │    ║
---- ║  │  ├─ COMMANDS  c  Vue/Nuxt command picker                         │    ║
---- ║  │  │            n  Nuxt DevTools (browser)                         │    ║
---- ║  │  └─ DOCS      i  Package info            h  Documentation picker │    ║
---- ║  │                                                                  │    ║
---- ║  │  Nuxt detection:                                                 │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  is_nuxt() scans CWD for nuxt.config.{ts,js}             │    │    ║
---- ║  │  │  When detected:                                          │    │    ║
---- ║  │  │  • Type check uses `<pm> run typecheck` (Nuxt CLI)       │    │    ║
---- ║  │  │  • Command picker adds nuxi commands (generate, prepare, │    │    ║
---- ║  │  │    analyze, cleanup, upgrade, add module)                │    │    ║
---- ║  │  │  • <leader>ln opens Nuxt DevTools in browser             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Package manager auto-detection:                                 │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. bun.lockb        → bun                               │    │    ║
---- ║  │  │  2. pnpm-lock.yaml   → pnpm                              │    │    ║
---- ║  │  │  3. yarn.lock        → yarn                              │    │    ║
---- ║  │  │  4. fallback         → npm                               │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType vue):                               ║
---- ║  • colorcolumn=100, textwidth=100  (common Vue/TS project line length)   ║
---- ║  • tabstop=2, shiftwidth=2         (standard Vue/TS indentation)         ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .vue → vue                                                            ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Vue support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("vue") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -86,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Vue Nerd Font icon (trailing whitespace stripped)
 local vue_icon = icons.lang.vue:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Vue buffers.
 -- The group is buffer-local and only visible when filetype == "vue".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("vue", "Vue", vue_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the project's package manager from its lockfile.
 ---
@@ -163,12 +102,10 @@ local function is_nuxt()
 	return vim.fn.filereadable(cwd .. "/nuxt.config.ts") == 1 or vim.fn.filereadable(cwd .. "/nuxt.config.js") == 1
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEV / BUILD
 --
 -- Project development server, build, and preview commands.
 -- All keymaps open a terminal split for output.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start the Vue/Nuxt development server.
 ---
@@ -198,11 +135,9 @@ keys.lang_map("vue", "n", "<leader>lp", function()
 	vim.cmd.terminal(run_script("preview"))
 end, { desc = vue_icon .. " Preview" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via the project's configured test runner (vitest).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the full test suite.
 ---
@@ -215,12 +150,10 @@ keys.lang_map("vue", "n", "<leader>lt", function()
 	vim.cmd.terminal(run_script("test"))
 end, { desc = icons.dev.Test .. " Test" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CHECK & LINT
 --
 -- Static type-checking and linting commands.
 -- Type checking adapts to Nuxt vs plain Vue projects automatically.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run type-checking on the project.
 ---
@@ -251,7 +184,6 @@ keys.lang_map("vue", "n", "<leader>ll", function()
 	vim.cmd.terminal(run_script("lint"))
 end, { desc = vue_icon .. " Lint" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via nvim-dap and js-debug-adapter.
@@ -260,7 +192,6 @@ end, { desc = vue_icon .. " Lint" })
 -- (js-debug-adapter / pwa-node / pwa-chrome) is auto-configured by
 -- mason-nvim-dap. Shares the same adapter as langs/typescript.lua.
 -- Both <leader>ld (lang) and <leader>dc (core dap) work in Vue files.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start or continue a DAP debug session.
 ---
@@ -276,13 +207,11 @@ keys.lang_map("vue", "n", "<leader>ld", function()
 	dap.continue()
 end, { desc = icons.dev.Debug .. " Debug (js)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — COMMANDS
 --
 -- Command picker presenting all available Vue / Nuxt project commands
 -- in a unified `vim.ui.select()` menu. Nuxt-specific commands are
 -- appended dynamically when a Nuxt config file is detected.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a unified command picker for Vue / Nuxt operations.
 ---
@@ -372,12 +301,10 @@ keys.lang_map("vue", "n", "<leader>ln", function()
 	vim.ui.open("http://localhost:3000/__nuxt_devtools__/")
 end, { desc = vue_icon .. " Nuxt DevTools" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to Vue / Nuxt ecosystem documentation and project
 -- metadata without leaving the editor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show project information summary.
 ---
@@ -429,7 +356,6 @@ keys.lang_map("vue", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Vue-specific alignment presets for mini.align:
@@ -437,7 +363,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -469,7 +394,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -477,17 +401,13 @@ end
 -- parts (servers, formatters, linters, parsers, adapters).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Vue                     │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (vue_ls server added on require)  │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.vue)            │
 -- │ nvim-lint          │ opts merge (linters_by_ft.vue)               │
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
 -- │ mason-nvim-dap     │ opts merge (js adapter in ensure_installed)  │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Vue
 return {
@@ -496,7 +416,6 @@ return {
 	-- Provides completions, diagnostics, template type-checking, and
 	-- component prop validation. Runs in non-hybrid mode for full
 	-- standalone SFC support (no separate TS server needed).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -544,7 +463,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures vue-language-server, prettier, and eslint-lsp are
 	-- installed via Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -560,7 +478,6 @@ return {
 	-- Prettier: opinionated code formatter for Vue SFCs.
 	-- Formats <template>, <script>, and <style> blocks uniformly.
 	-- Respects project-local .prettierrc / prettier.config.js.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -575,7 +492,6 @@ return {
 	-- eslint_d: daemonized ESLint for near-instant linting feedback.
 	-- Works with eslint-plugin-vue for template and script linting.
 	-- Respects project-local .eslintrc / eslint.config.js (flat config).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -589,7 +505,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- vue: syntax highlighting, folding, and text objects for
 	--      Single File Components (<template>, <script>, <style>)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -605,7 +520,6 @@ return {
 	--
 	-- After loading, ALL core DAP keymaps work in Vue files:
 	--   <leader>dc, <leader>db, <leader>di, <leader>do, F5, F9, etc.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"jay-babu/mason-nvim-dap.nvim",
 		optional = true,

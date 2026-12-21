@@ -12,74 +12,13 @@
 ---@see core.platform Platform uses has_executable, path utilities
 ---@see core.icons Icons module accessed via icon() helper and cache system
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  core/utils.lua — General-purpose utility library                        ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Utils (module table — pure functions, no state, no side-effects)│    ║
---- ║  │                                                                  │    ║
---- ║  │  Categories (11 sections, ~80 functions):                        │    ║
---- ║  │  ├─ Compatibility      Shims for API differences across versions │    ║
---- ║  │  ├─ Table utilities    deep_merge, tbl_get/set/delete, filter,   │    ║
---- ║  │  │                     map, reduce, flatten, unique, slice, etc. │    ║
---- ║  │  ├─ String utilities   trim, starts/ends_with, capitalize,       │    ║
---- ║  │  │                     truncate, pad, split_lines, word_wrap     │    ║
---- ║  │  ├─ File I/O           read/write/append/copy, dir listing,      │    ║
---- ║  │  │                     recursive scan, existence checks          │    ║
---- ║  │  ├─ Module utilities   safe_require, module_exists, reload,      │    ║
---- ║  │  │                     cache clearing                            │    ║
---- ║  │  ├─ Async / Timer      debounce, throttle, defer, next_tick      │    ║
---- ║  │  ├─ Neovim utilities   augroup, get_root, is_filetype, notify    │    ║
---- ║  │  ├─ Icon utilities     icon(), icon_search, icon_find,           │    ║
---- ║  │  │                     icon_label, icon_categories               │    ║
---- ║  │  ├─ Validation         validate_type, validate_not_empty,        │    ║
---- ║  │  │                     validate_one_of                           │    ║
---- ║  │  ├─ Formatting         format_bytes, format_ms, format_date,     │    ║
---- ║  │  │                     format_relative_time                      │    ║
---- ║  │  └─ Performance        measure, memoize                          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ Module table (not OOP) — pure functions with no state        │    ║
---- ║  │  ├─ All functions are nil-safe: invalid inputs return sensible   │    ║
---- ║  │  │  defaults (empty string, empty table, false, nil) instead     │    ║
---- ║  │  │  of throwing errors                                           │    ║
---- ║  │  ├─ Table functions work on both lists and maps unless stated    │    ║
---- ║  │  ├─ File I/O uses vim.uv (libuv) for non-blocking operations     │    ║
---- ║  │  ├─ deep_merge() replaces lists (not element-merge) — this is    │    ║
---- ║  │  │  intentional for settings override semantics                  │    ║
---- ║  │  ├─ Icon utilities lazy-load core/icons.lua and cache the        │    ║
---- ║  │  │  result to avoid circular dependencies at require time        │    ║
---- ║  │  └─ No external dependencies — only vim.* and Lua stdlib         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Consumers (nearly every module in the config):                  │    ║
---- ║  │  ├─ core/settings.lua      deep_merge, tbl_get/set, file I/O     │    ║
---- ║  │  ├─ core/security.lua      file_exists, starts_with, tbl_get     │    ║
---- ║  │  ├─ core/secrets.lua       file I/O (complementary to vim.uv)    │    ║
---- ║  │  ├─ core/health.lua        has_executable, module_exists         │    ║
---- ║  │  ├─ config/*.lua           safe_require, deep_merge, notify      │    ║
---- ║  │  ├─ users/*.lua            validate_*, tbl_contains              │    ║
---- ║  │  └─ plugins/**/*.lua       icon(), notify, debounce, etc.        │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Pure functions — no state, no side-effects, fully cacheable           ║
---- ║  • vim.uv (libuv) for all file I/O — zero Vimscript overhead             ║
---- ║  • Icon cache: core/icons.lua loaded once on first icon() call           ║
---- ║  • is_list shim: uses native vim.islist when available                   ║
---- ║  • All table functions handle nil/non-table input gracefully             ║
---- ║  • Module cached by require() — loaded once at startup                   ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 ---@class Utils
 local M = {}
 
--- ═══════════════════════════════════════════════════════════════════════
 -- COMPATIBILITY SHIMS
 --
 -- Bridges API differences between Neovim versions. Uses the native
 -- implementation when available, falls back to a pure Lua polyfill.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Check if a table is a list (sequential integer keys starting at 1).
 ---
@@ -98,7 +37,6 @@ M.is_list = vim.islist
 		return true
 	end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- TABLE UTILITIES
 --
 -- Core table manipulation functions used throughout the config.
@@ -109,7 +47,6 @@ M.is_list = vim.islist
 -- element-merging them. This is intentional for settings override
 -- semantics — if a user specifies languages.enabled = {"python"},
 -- it should replace the default list, not append to it.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Deep-merge `override` into `base` (non-destructive).
 ---
@@ -420,13 +357,11 @@ function M.tbl_group_by(tbl, fn)
 	return groups
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- STRING UTILITIES
 --
 -- String manipulation functions used for display formatting, path
 -- operations, and input validation. All functions are nil-safe:
 -- passing non-string values returns an empty string.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Check if a command is available on the system PATH.
 ---
@@ -611,14 +546,12 @@ function M.word_wrap(text, width)
 	return lines
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- FILE I/O
 --
 -- File system operations using vim.uv (libuv) for non-blocking I/O.
 -- All read/write functions return (result, nil) on success or
 -- (nil, error_string) on failure — never throw.
 -- Write functions auto-create parent directories as needed.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Check if a file exists at the given path.
 ---
@@ -854,13 +787,11 @@ function M.file_basename(path)
 	return name:match("(.+)%.[^%.]+$") or name
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- MODULE UTILITIES
 --
 -- Safe wrappers around Lua's require() and package.loaded system.
 -- Enables graceful degradation when optional modules are missing
 -- and supports hot-reloading during development.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Safely require a Lua module (never throws).
 ---
@@ -942,13 +873,11 @@ function M.clear_module_cache(pattern)
 	return count
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- ASYNC / TIMER UTILITIES
 --
 -- Time-based function wrappers using vim.uv timers. Debounce and
 -- throttle are critical for performance-sensitive operations like
 -- search-as-you-type, buffer change handlers, and resize events.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Execute a function after a delay.
 ---
@@ -965,12 +894,10 @@ function M.next_tick(fn)
 	vim.schedule(fn)
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- NEOVIM UTILITIES
 --
 -- Neovim-specific helpers for autocommands, project root detection,
 -- filetype checks, visual selection, and notification wrappers.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Create an autocommand group with `clear = true`.
 ---
@@ -1071,14 +998,12 @@ function M.notify_warn(msg, title)
 	M.notify(msg, vim.log.levels.WARN, { title = title })
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- ICON UTILITIES
 --
 -- Convenience API for accessing icons from core/icons.lua.
 -- Uses lazy-loading with a module-level cache to avoid circular
 -- dependencies at require time (utils is loaded before icons in
 -- some code paths). The cache is invalidated via icon_cache_clear().
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Icon module cache (lazy-loaded on first `icon()` call).
 ---@type table|nil
@@ -1362,13 +1287,11 @@ function M.icon_cache_clear()
 	package.loaded["core.icons"] = nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- VALIDATION UTILITIES
 --
 -- Input validation functions that return (valid, error_string) tuples.
 -- Used by security, settings, and user management modules for
 -- consistent error reporting without throwing.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Validate a value against one or more expected types.
 ---
@@ -1432,13 +1355,11 @@ function M.validate_one_of(value, allowed, name)
 	return false, string.format("%s must be one of [%s], got '%s'", label, allowed_str, tostring(value))
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- FORMATTING UTILITIES
 --
 -- Human-readable formatting for bytes, durations, dates, and
 -- relative timestamps. Used in status displays, notifications,
 -- and :checkhealth output.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Format a byte count into human-readable form.
 ---
@@ -1520,12 +1441,10 @@ function M.format_relative_time(timestamp)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PERFORMANCE UTILITIES
 --
 -- Measurement and memoization tools for profiling and optimizing
 -- hot code paths during development.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Measure the execution time of a function.
 ---

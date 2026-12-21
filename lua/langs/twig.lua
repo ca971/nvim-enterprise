@@ -13,79 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.prisma             Prisma language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/twig.lua — Twig template engine support                           ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("twig") → {} if off         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "twig"):                     │    ║
---- ║  │  ├─ LSP          none (filetype detection + buffer options only) │    ║
---- ║  │  ├─ Formatter    djlint (via conform.nvim, --profile=jinja)      │    ║
---- ║  │  ├─ Linter       djlint (via nvim-lint, --profile=jinja)         │    ║
---- ║  │  ├─ Treesitter   twig · html parsers                             │    ║
---- ║  │  └─ Extras       block navigation · extends/includes browser ·   │    ║
---- ║  │                  wrap in block · Symfony integration · stats     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ LINT      l  Lint (djlint --profile=jinja)                   │    ║
---- ║  │  │            t  Lint (twigcs, Symfony-specific)                 │    ║
---- ║  │  ├─ FORMAT    f  Format (djlint --reformat)                      │    ║
---- ║  │  ├─ NAVIGATE  b  List blocks (jump to definition)                │    ║
---- ║  │  │            e  List extends/includes/embeds (jump to ref)      │    ║
---- ║  │  ├─ EDIT      w  Wrap line/selection in {% block %} (n + v)      │    ║
---- ║  │  ├─ SYMFONY   s  Symfony commands picker (5 actions)             │    ║
---- ║  │  ├─ STATS     i  Template statistics (blocks, includes, vars)    │    ║
---- ║  │  └─ DOCS      h  Documentation browser (Twig docs, tags,         │    ║
---- ║  │                  filters, functions, Symfony templates)          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Symfony console auto-detection:                                 │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. bin/console exists  → php bin/console (Symfony 3+)   │    │    ║
---- ║  │  │  2. app/console exists  → php app/console (Symfony 2)    │    │    ║
---- ║  │  │  3. nil                 → "Not a Symfony project"        │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Block navigation:                                               │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  Scans all lines for {% block <name> %} tags.            │    │    ║
---- ║  │  │  Presents block names with line numbers via vim.ui.select│    │    ║
---- ║  │  │  Selection jumps to the block definition and centers.    │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Template reference scanning:                                    │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  Scans for {% extends %}, {% include %}, {% embed %}     │    │    ║
---- ║  │  │  Presents references with type, name, and line number.   │    │    ║
---- ║  │  │  Selection jumps to the reference and centers.           │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType twig):                              ║
---- ║  • colorcolumn=120, textwidth=120  (template line length)                ║
---- ║  • tabstop=2, shiftwidth=2         (2-space indentation)                 ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • commentstring="{# %s #}"       (Twig comment syntax)                  ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .twig            → twig                                               ║
---- ║  • *.html.twig      → twig (Symfony convention)                          ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Twig support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("twig") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -93,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Twig Nerd Font icon (trailing whitespace stripped)
 local twig_icon = icons.lang.twig:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Twig buffers.
 -- The group is buffer-local and only visible when filetype == "twig".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("twig", "Twig", twig_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that djlint is available in PATH.
 ---
@@ -143,13 +75,11 @@ local function detect_symfony_console()
 	return nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — LINT / FORMAT
 --
 -- Template linting and formatting via djlint and twigcs.
 -- djlint uses `--profile=jinja` for Twig/Jinja2 compatibility.
 -- twigcs is a Symfony-specific Twig coding standards checker.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Lint the current Twig file with djlint.
 ---
@@ -199,13 +129,11 @@ keys.lang_map("twig", "n", "<leader>lt", function()
 	vim.cmd.terminal("twigcs " .. vim.fn.shellescape(file))
 end, { desc = twig_icon .. " Twigcs lint" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEMPLATE ANALYSIS
 --
 -- Template structure navigation: block listing and template reference
 -- scanning. Both use line-by-line pattern matching to find Twig tags
 -- and present results in a selection picker with jump-to-definition.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- List all blocks defined in the current template.
 ---
@@ -291,13 +219,11 @@ keys.lang_map("twig", "n", "<leader>le", function()
 	)
 end, { desc = twig_icon .. " Extends/includes" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — WRAP IN BLOCK
 --
 -- Wraps the current line (normal mode) or selection (visual mode)
 -- in a `{% block <name> %}` / `{% endblock %}` pair.
 -- Prompts for the block name before wrapping.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Wrap the current line in a Twig block (normal mode).
 ---
@@ -352,13 +278,11 @@ keys.lang_map("twig", "v", "<leader>lw", function()
 	end)
 end, { desc = twig_icon .. " Wrap in block" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SYMFONY
 --
 -- Symfony framework integration via the console binary.
 -- Auto-detects the console location (bin/console or app/console).
 -- Provides a picker with 5 common Symfony commands related to Twig.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Symfony commands picker.
 ---
@@ -400,13 +324,11 @@ keys.lang_map("twig", "n", "<leader>ls", function()
 	)
 end, { desc = twig_icon .. " Symfony commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — STATS / DOCUMENTATION
 --
 -- Template statistics and external documentation access.
 -- Stats are computed by parsing the buffer with pattern matching.
 -- Documentation links open in the system browser via `vim.ui.open()`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Display template statistics for the current Twig file.
 ---
@@ -499,7 +421,6 @@ keys.lang_map("twig", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Twig-specific alignment presets for mini.align:
@@ -507,7 +428,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -539,7 +459,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -547,28 +466,23 @@ end
 -- parts (filetype detection, formatters, linters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Twig                   │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ init only (filetype + buffer options)       │
 -- │ mason.nvim         │ opts merge (djlint ensured)                 │
 -- │ conform.nvim       │ opts merge (djlint with jinja profile)     │
 -- │ nvim-lint          │ opts merge (djlint for twig)               │
 -- │ nvim-treesitter    │ opts merge (twig + html parsers)            │
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- Notable omissions:
 -- • No Twig-specific LSP server is configured. The nvim-lspconfig spec
 --   provides filetype detection and buffer options only. Consider
 --   twiggy-language-server if a Twig LS becomes stable.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Twig
 return {
 	-- ── FILETYPE + BUFFER OPTIONS ──────────────────────────────────────────
 	-- nvim-lspconfig is used here ONLY for filetype registration and
 	-- buffer-local options. No Twig LSP server is configured.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		init = function()
@@ -610,7 +524,6 @@ return {
 	-- Ensures djlint is installed via Mason.
 	-- djlint serves as both linter and formatter for Twig templates.
 	-- NOTE: twigcs is NOT available via Mason — install via Composer.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -623,7 +536,6 @@ return {
 	-- ── FORMATTER ──────────────────────────────────────────────────────────
 	-- djlint as formatter with --profile=jinja for Twig/Jinja2 compat.
 	-- The --reformat flag is added via prepend_args.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -643,7 +555,6 @@ return {
 	-- djlint as linter via nvim-lint.
 	-- Checks for template syntax errors, best practices, and
 	-- accessibility issues.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -657,7 +568,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- twig: Twig template syntax (tags, filters, expressions)
 	-- html:  HTML structure within Twig templates
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

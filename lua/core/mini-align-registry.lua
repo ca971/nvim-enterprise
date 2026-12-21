@@ -10,70 +10,7 @@
 ---@see core.settings Settings provider (languages.enabled drives awareness)
 ---@see core.icons Icon provider (preset icons reference)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  core/mini-align-registry.lua — Dynamic alignment preset registry        ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  MiniAlignRegistry (singleton, stateful)                         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design Principles:                                              │    ║
---- ║  │  • Pure registry — NO hardcoded language presets                 │    ║
---- ║  │  • Generic presets registered by plugins/editor/mini-align.lua   │    ║
---- ║  │  • Language presets registered by each langs/<lang>.lua on       │    ║
---- ║  │    FileType event (lazy loading per filetype)                    │    ║
---- ║  │  • Aware of all enabled languages from settings but does NOT     │    ║
---- ║  │    load their presets until the filetype is actually opened      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Data Model:                                                     │    ║
---- ║  │  ┌────────────────────────────────────────────────────────┐      │    ║
---- ║  │  │  _presets        { name → MiniAlignPreset }            │      │    ║
---- ║  │  │  _ft_map         { filetype → default_preset_name }    │      │    ║
---- ║  │  │  _ft_presets     { filetype → [preset_name, ...] }     │      │    ║
---- ║  │  │  _enabled_langs  { lang_name → true }  (from settings) │      │    ║
---- ║  │  │  _loaded_langs   { lang_name → true }  (runtime state) │      │    ║
---- ║  │  └────────────────────────────────────────────────────────┘      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Lifecycle:                                                      │    ║
---- ║  │  ┌──────────┐    ┌─────────────┐    ┌──────────────────┐         │    ║
---- ║  │  │ Module   │───▶│ Read enabled│───▶│ _enabled_langs   │         │    ║
---- ║  │  │ require  │    │ from settings│    │ populated        │        │    ║
---- ║  │  └──────────┘    └─────────────┘    └──────────────────┘         │    ║
---- ║  │       │                                                          │    ║
---- ║  │       ▼                                                          │    ║
---- ║  │  ┌──────────┐    ┌─────────────┐    ┌──────────────────┐         │    ║
---- ║  │  │ mini-    │───▶│ register_   │───▶│ Generic presets  │         │    ║
---- ║  │  │ align.lua│    │ many()      │    │ available        │         │    ║
---- ║  │  └──────────┘    └─────────────┘    └──────────────────┘         │    ║
---- ║  │       │                                                          │    ║
---- ║  │       ▼                                                          │    ║
---- ║  │  ┌──────────┐    ┌─────────────┐    ┌──────────────────┐         │    ║
---- ║  │  │ FileType │───▶│ langs/      │───▶│ Lang presets     │         │    ║
---- ║  │  │ event    │    │ <lang>.lua  │    │ loaded on demand │         │    ║
---- ║  │  └──────────┘    └─────────────┘    └──────────────────┘         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Public API Groups:                                              │    ║
---- ║  │  ├─ Registration: register, register_many, unregister            │    ║
---- ║  │  ├─ Language awareness: is_language_enabled/loaded, get_*        │    ║
---- ║  │  ├─ Filetype mapping: set_ft_mapping(s), get_ft_default          │    ║
---- ║  │  ├─ Queries: get, get_all, get_by_category, get_for_filetype     │    ║
---- ║  │  ├─ Counting: count, count_generic, count_lang, count_by_cat     │    ║
---- ║  │  ├─ Hooks: on_register, on_language_loaded                       │    ║
---- ║  │  └─ Convenience: apply_preset, make_align_fn                     │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Enabled languages read once at module load (no repeated settings I/O) ║
---- ║  • Language presets loaded lazily on FileType (no eager loading)         ║
---- ║  • Filetype index (_ft_presets) avoids O(n) scans on every query         ║
---- ║  • Idempotent registration: re-registering is safe (no duplicates)       ║
---- ║  • Hook callbacks guarded with pcall (one bad hook won't break others)   ║
---- ║  • apply_preset uses feedkeys for seamless mini.align integration        ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- TYPES
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@class MiniAlignPreset
 ---@field description   string   Human-readable description
@@ -86,13 +23,11 @@
 ---@class MiniAlignRegistry
 local M = {}
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- INTERNAL STATE
 --
 -- All state is module-scoped (singleton pattern). The registry persists
 -- for the lifetime of the Neovim session. State is never serialized to
 -- disk — it is rebuilt on each startup from plugin specs and lang files.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- All registered presets (generic + loaded language presets).
 ---@type table<string, MiniAlignPreset>
@@ -134,13 +69,11 @@ M._on_register_callbacks = {}
 ---@private
 M._on_language_loaded_callbacks = {}
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- INITIALIZATION
 --
 -- Read enabled languages from settings exactly once at module load time.
 -- This avoids repeated settings I/O on every query. The set is immutable
 -- after initialization — adding/removing languages requires restarting.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local ok, settings = pcall(require, "core.settings")
@@ -152,7 +85,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LANGUAGE AWARENESS
 --
 -- These functions expose the registry's knowledge of which languages
@@ -161,7 +93,6 @@ end
 --   • UI indicators showing "pending" vs "ready" languages
 --   • Health checks validating that lang files call mark_language_loaded()
 --   • Lazy loading: presets are only loaded when the filetype is opened
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Get the full list of enabled languages from settings.
 ---@return string[] languages Sorted list of enabled language names
@@ -244,14 +175,12 @@ function M.mark_language_loaded(lang)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- REGISTRATION
 --
 -- Core registration API. Presets are validated on registration to catch
 -- schema errors early (missing description, pattern, etc.). The filetype
 -- index (_ft_presets) is maintained automatically during registration
 -- and cleanup during unregistration.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register a single alignment preset.
 ---
@@ -353,14 +282,12 @@ function M.unregister(name)
 	return true
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- FILETYPE MAPPING
 --
 -- Maps filetypes to their "default" alignment preset. This is separate
 -- from the _ft_presets index (which lists ALL applicable presets).
 -- The ft_map provides a single recommended preset per filetype for
 -- one-keypress alignment workflows.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Set the default preset for a given filetype.
 ---@param ft   string Neovim filetype (e.g. "lua", "rust")
@@ -386,14 +313,12 @@ function M.get_ft_default(ft)
 	return M._ft_map[ft]
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- QUERIES
 --
 -- Read-only accessors for the registry. All query functions return
 -- copies or computed results — they never expose mutable internal state.
 -- The filetype query (`get_for_filetype`) merges generic presets with
 -- filetype-specific ones, providing a complete menu for the user.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Get a preset by name.
 ---@param name string Preset identifier
@@ -513,13 +438,11 @@ function M.count_by_category()
 	return counts
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HOOKS
 --
 -- Event hooks allow external modules to react to registry changes
 -- without polling. Callbacks are guarded with pcall so one failing
 -- hook does not prevent others from running.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register a callback invoked after each preset registration.
 ---
@@ -544,7 +467,6 @@ function M.on_language_loaded(callback)
 	table.insert(M._on_language_loaded_callbacks, callback)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CONVENIENCE: ALIGNMENT EXECUTION
 --
 -- These functions bridge the registry with mini.align's input system.
@@ -552,7 +474,6 @@ end
 -- using feedkeys, which integrates naturally with mini.align's visual
 -- mode workflow. `make_align_fn` returns a closure suitable for keymap
 -- definitions.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Apply a named preset — sends the key sequence to mini.align.
 ---

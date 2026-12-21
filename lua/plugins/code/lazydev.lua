@@ -10,35 +10,11 @@
 ---@see types                   Global type definitions for lua_ls
 ---@see https://github.com/folke/lazydev.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/code/lazydev.lua — Lua development for Neovim config            ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌─────────────────────────────────────────────────────────────────┐     ║
---- ║  │  lazydev.nvim                                                   │     ║
---- ║  │                                                                 │     ║
---- ║  │  • Injects Neovim runtime + plugin type annotations into lua_ls │     ║
---- ║  │  • Enables autocompletion for vim.*, Snacks.*, LazyVim.*, etc.  │     ║
---- ║  │  • Adds luv (vim.uv) type definitions                           │     ║
---- ║  │  • Library entries loaded lazily (only when keyword detected)   │     ║
---- ║  │  • Zero runtime cost outside Lua files                          │     ║
---- ║  └─────────────────────────────────────────────────────────────────┘     ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • ft = "lua" (only loads for Lua files)                                 ║
---- ║  • Library entries use `words` filter (keyword-triggered)                ║
---- ║  • No keymaps — purely automatic behavior                                ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("lazydev") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {

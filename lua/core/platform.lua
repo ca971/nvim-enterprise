@@ -11,68 +11,10 @@
 ---@see core.settings Settings reads platform capabilities for feature toggling
 ---@see core.health Health checks use platform data for diagnostics
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  core/platform.lua — Cross-platform & environment detection              ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Platform (singleton, extends Class)                             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Detection layers (all run once at startup via :init()):         │    ║
---- ║  │  ├─ OS detection         mac | windows | linux | bsd | unknown   │    ║
---- ║  │  ├─ Architecture         x86_64 | arm64 | aarch64 | …            │    ║
---- ║  │  ├─ Environment          SSH | WSL | Docker | Proxmox | VPS      │    ║
---- ║  │  ├─ Multiplexers         Tmux | Zellij                           │    ║
---- ║  │  ├─ Terminal caps        TrueColor | Nerd Font | GUI client      │    ║
---- ║  │  ├─ Language runtimes    Node | Python | Ruby | Go | Rust | Lua  │    ║
---- ║  │  └─ Path utilities       path_sep | config/data/cache/state dirs │    ║
---- ║  │                                                                  │    ║
---- ║  │  Detection strategies:                                           │    ║
---- ║  │  ├─ OS:       vim.uv.os_uname().sysname pattern matching         │    ║
---- ║  │  ├─ WSL:      vim.fn.has("wsl") + /proc/version "microsoft"      │    ║
---- ║  │  ├─ SSH:      SSH_TTY / SSH_CLIENT / SSH_CONNECTION env vars     │    ║
---- ║  │  ├─ Docker:   /.dockerenv file + /proc/1/cgroup parsing          │    ║
---- ║  │  ├─ Proxmox:  pveversion executable + /etc/pve directory         │    ║
---- ║  │  ├─ VPS:      /sys/hypervisor/type + DMI product_name heuristic  │    ║
---- ║  │  ├─ GUI:      neovide / nvui / fvim globals + gui_running        │    ║
---- ║  │  ├─ Color:    COLORTERM + TERM_PROGRAM + TERM pattern matching   │    ║
---- ║  │  └─ Runtimes: Declarative registry + vim.fn.executable() loop    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Registries (declarative, single source of truth):               │    ║
---- ║  │  ├─ RUNTIME_EXECUTABLES  runtime name → executable(s)            │    ║
---- ║  │  └─ STDPATH_DIRS         stdpath names → self.{name}_dir fields  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Singleton pattern:                                              │    ║
---- ║  │  ├─ get_instance() creates Platform once, caches in _instance    │    ║
---- ║  │  ├─ Module returns the instance directly (not the class)         │    ║
---- ║  │  └─ require("core.platform") always returns the same object      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Consumers:                                                      │    ║
---- ║  │  ├─ core/settings.lua    Feature toggling based on capabilities  │    ║
---- ║  │  ├─ core/options.lua     Clipboard, shell, path settings         │    ║
---- ║  │  ├─ core/health.lua      :checkhealth diagnostics                │    ║
---- ║  │  ├─ plugins/ui/          Colorscheme & font decisions            │    ║
---- ║  │  └─ plugins/tools/       Terminal integration (tmux, etc.)       │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • All detection runs exactly once in :init(), cached on the instance    ║
---- ║  • No shell-out except for runtime detection (vim.fn.executable)         ║
---- ║  • File reads use pcall() to gracefully handle permission errors         ║
---- ║  • Singleton pattern: require() returns the same object every time       ║
---- ║  • Icons loaded once from core/icons.lua (single source of truth)        ║
---- ║  • Runtimes & paths declared in registry tables — no repetitive code     ║
---- ║                                                                          ║
---- ║  User command:                                                           ║
---- ║    :SystemInfo    Show platform info in a centered floating window       ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local Class = require("core.class")
 local icons = require("core.icons")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CLASS DEFINITION
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@class Platform : Class
 ---@field os string Detected operating system: `"mac"` | `"windows"` | `"linux"` | `"bsd"` | `"unknown"`
@@ -99,7 +41,6 @@ local icons = require("core.icons")
 ---@field state_dir string Neovim state directory (`vim.fn.stdpath("state")`)
 local Platform = Class:extend("Platform") --[[@as Platform]]
 
--- ═══════════════════════════════════════════════════════════════════════
 -- RUNTIME REGISTRY
 --
 -- Declarative mapping: runtime name → executable name(s).
@@ -109,7 +50,6 @@ local Platform = Class:extend("Platform") --[[@as Platform]]
 -- To add a new runtime, just add one line here — no other code to touch.
 -- Example:   deno = "deno",
 -- Example:   dotnet = { "dotnet", "dotnet-sdk" },
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type table<string, string|string[]>
 local RUNTIME_EXECUTABLES = {
@@ -142,18 +82,14 @@ local RUNTIME_EXECUTABLES = {
 	zsh = "zsh",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- EXPOSE REGISTRY
 --
 -- Registry as property of Platform Class
--- ═══════════════════════════════════════════════════════════════════════
 Platform.RUNTIME_EXECUTABLES = RUNTIME_EXECUTABLES
 
--- ═══════════════════════════════════════════════════════════════════════
 -- RESOLVE EXECUTABLE RUNTIME
 --
 -- Method to resolve executable runtime
--- ═══════════════════════════════════════════════════════════════════════
 --- Resolve the first available executable for a named runtime.
 ---
 --- Uses the RUNTIME_EXECUTABLES registry. For entries with multiple
@@ -172,7 +108,6 @@ function Platform:get_runtime_executable(name)
 	return nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- STDPATH REGISTRY
 --
 -- Declarative list of vim.fn.stdpath() directories to cache.
@@ -181,18 +116,15 @@ end
 -- To expose a new stdpath, just add one string here.
 -- Example:   "log"   →  self.log_dir = vim.fn.stdpath("log")
 -- Example:   "run"   →  self.run_dir = vim.fn.stdpath("run")
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type string[]
 local STDPATH_DIRS = { "config", "data", "cache", "state" }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- OS DETECTION
 --
 -- Uses vim.uv.os_uname() for reliable cross-platform detection.
 -- Pattern matching on sysname handles edge cases (MinGW, BSD variants).
 -- Returns multiple values to set all OS flags in a single call.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Detect the current operating system from uname sysname.
 ---
@@ -222,13 +154,11 @@ local function detect_os()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- ENVIRONMENT DETECTION
 --
 -- Each detector returns a boolean and uses the cheapest check first
 -- (env vars → file existence → file content parsing).
 -- All file reads are wrapped in pcall() for robustness.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Detect WSL (Windows Subsystem for Linux).
 ---
@@ -318,12 +248,10 @@ local function detect_vps()
 	return false
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- TERMINAL & GUI DETECTION
 --
 -- Determines rendering capabilities to inform colorscheme selection,
 -- icon usage, and clipboard integration strategy.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Detect GUI client (Neovide, nvui, fvim, etc.).
 ---
@@ -357,13 +285,11 @@ local function detect_true_color()
 		or (vim.env.TERM or ""):find("256color") ~= nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- RUNTIME DETECTION HELPER
 --
 -- Probes one or more executables for a single runtime entry.
 -- Supports both a plain string ("node") and a fallback list
 -- ({"python3", "python"}) where the first match wins.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Probe executables for a single runtime entry.
 ---
@@ -382,13 +308,11 @@ local function probe_runtime(self, executables)
 	return false
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CONSTRUCTOR
 --
 -- Runs all detection exactly once. The singleton pattern at the
 -- bottom of this file ensures :init() is never called twice.
 -- Detection order matters: OS must come first (WSL depends on is_linux).
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Initialize the Platform singleton — runs all detection layers.
 ---
@@ -436,9 +360,7 @@ function Platform:init()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PUBLIC API — UTILITIES
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Get the Nerd Font icon for the current operating system.
 ---
@@ -483,12 +405,10 @@ function Platform:has_executable(cmd)
 	return vim.fn.executable(cmd) == 1
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PUBLIC API — SUMMARY / DIAGNOSTICS
 --
 -- Human-readable summaries used by :SystemInfo, :checkhealth,
 -- and lualine integrations.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Get a one-line summary of environment flags only.
 ---
@@ -539,13 +459,11 @@ function Platform:summary()
 	)
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SYSTEM INFO COMMAND
 --
 -- :SystemInfo displays a centered floating window with all detected
 -- platform information. Uses icons from core/icons.lua for consistent
 -- visual language across the configuration.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Display platform information in a centered floating window.
 ---
@@ -602,13 +520,11 @@ function Platform:show_info()
 	vim.keymap.set("n", "<Esc>", "<cmd>close<cr>", { buffer = buf, silent = true })
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SINGLETON
 --
 -- Platform detection is expensive (file I/O, env checks) and must
 -- only run once. The singleton is created on first require() and
 -- cached in the module-local _instance variable.
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type Platform|nil
 ---@private
@@ -629,9 +545,7 @@ local function get_instance()
 	return _instance
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- USER COMMAND REGISTRATION
--- ═══════════════════════════════════════════════════════════════════════
 
 vim.api.nvim_create_user_command("SystemInfo", function()
 	get_instance():show_info()

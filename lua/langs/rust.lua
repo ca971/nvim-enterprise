@@ -13,80 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.docker             Docker language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/rust.lua — Rust language support                                  ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("rust") → {} if off         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "rust"):                     │    ║
---- ║  │  ├─ LSP          rust-analyzer (via rustaceanvim, NOT lspconfig) │    ║
---- ║  │  ├─ Formatter    rustfmt (via conform.nvim / cargo fmt)          │    ║
---- ║  │  ├─ Linter       clippy (via rust-analyzer checkOnSave)          │    ║
---- ║  │  ├─ Treesitter   rust · toml parsers                             │    ║
---- ║  │  ├─ DAP          codelldb (via Mason + rustaceanvim debuggables) │    ║
---- ║  │  └─ Extras       crates.nvim (Cargo.toml intelligence)           │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  cargo run             R  cargo run --release    │    ║
---- ║  │  ├─ BUILD     b  cargo build           B  cargo build --release  │    ║
---- ║  │  │            c  cargo check                                     │    ║
---- ║  │  ├─ TEST      t  cargo test            T  Test under cursor      │    ║
---- ║  │  │            p  cargo bench                                     │    ║
---- ║  │  ├─ DEBUG     d  Debug (rustaceanvim debuggables / DAP)          │    ║
---- ║  │  ├─ TOOLS     x  Clippy fix            e  Expand macro           │    ║
---- ║  │  │            a  cargo add (dependency) o  Open Cargo.toml       │    ║
---- ║  │  │            v  Explain error          j  Join lines            │    ║
---- ║  │  │            s  Switch test ↔ source                            │    ║
---- ║  │  └─ DOCS      h  Docs.rs               i  Crate info (crates.io) │    ║
---- ║  │                                                                  │    ║
---- ║  │  DAP integration flow:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. mason-nvim-dap ensures "codelldb" adapter installed  │    │    ║
---- ║  │  │  2. rustaceanvim configures dap.adapters for codelldb    │    │    ║
---- ║  │  │  3. <leader>ld → :RustLsp debuggables (if available)     │    │    ║
---- ║  │  │     OR dap.continue() as fallback                        │    │    ║
---- ║  │  │  4. All core DAP keymaps become active:                  │    │    ║
---- ║  │  │     <leader>dc · <leader>db · F5 · F9 · etc.             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  rustaceanvim features:                                          │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  • Replaces nvim-lspconfig for Rust (manages its own     │    │    ║
---- ║  │  │    rust-analyzer lifecycle)                              │    │    ║
---- ║  │  │  • :RustLsp expandMacro — inline macro expansion         │    │    ║
---- ║  │  │  • :RustLsp explainError — detailed error explanations   │    │    ║
---- ║  │  │  • :RustLsp joinLines — smart line joining               │    │    ║
---- ║  │  │  • :RustLsp debuggables — DAP launch config picker       │    │    ║
---- ║  │  │  • Inlay hints (lifetime elision, type hints)            │    │    ║
---- ║  │  │  • checkOnSave with clippy                               │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied via rustaceanvim ft = "rust"):                  ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ║  • clippy checkOnSave             (diagnostics on every save)            ║
---- ║  • All features enabled           (cargo.allFeatures = true)             ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .rs → rust (handled by Neovim built-in)                               ║
---- ║  • Cargo.toml → toml (crates.nvim intelligence)                          ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Rust support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("rust") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -94,22 +29,18 @@ local icons = require("core.icons")
 ---@type string Rust Nerd Font icon (trailing whitespace stripped)
 local rs_icon = icons.lang.rust:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Rust buffers.
 -- The group is buffer-local and only visible when filetype == "rust".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("rust", "Rust", rs_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN / BUILD
 --
 -- Cargo execution and build commands.
 -- All keymaps save the buffer before execution.
 -- Supports both debug and release profiles.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the project with `cargo run` (debug profile).
 ---
@@ -159,13 +90,11 @@ keys.lang_map("rust", "n", "<leader>lc", function()
 	vim.cmd.terminal("cargo check")
 end, { desc = rs_icon .. " Cargo check" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via `cargo test`. Supports full-suite, single-function,
 -- and benchmark testing. Uses treesitter to detect the function name
 -- under cursor for targeted test runs.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run all tests with `cargo test`.
 ---
@@ -217,7 +146,6 @@ keys.lang_map("rust", "n", "<leader>lp", function()
 	vim.cmd.terminal("cargo bench")
 end, { desc = icons.dev.Benchmark .. " Benchmark" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via rustaceanvim and codelldb.
@@ -226,7 +154,6 @@ end, { desc = icons.dev.Benchmark .. " Benchmark" })
 -- presents a picker of all debuggable targets (binaries, tests,
 -- examples). Falls back to raw dap.continue() if rustaceanvim
 -- is not loaded.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start a debug session for the current Rust project.
 ---
@@ -249,12 +176,10 @@ keys.lang_map("rust", "n", "<leader>ld", function()
 	dap.continue()
 end, { desc = icons.dev.Debug .. " Debug (DAP)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- Rust-specific development tools: clippy auto-fix, macro expansion,
 -- dependency management, error explanations, and file navigation.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run clippy with auto-fix on the project.
 ---
@@ -351,12 +276,10 @@ keys.lang_map("rust", "n", "<leader>ls", function()
 	end
 end, { desc = rs_icon .. " Switch test ↔ source" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to Rust documentation and crate search
 -- via the system browser. Contextual search based on word under cursor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open docs.rs documentation in the system browser.
 ---
@@ -384,7 +307,6 @@ keys.lang_map("rust", "n", "<leader>li", function()
 	end
 end, { desc = icons.diagnostics.Info .. " Crate info" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Rust-specific alignment presets for mini.align:
@@ -393,7 +315,6 @@ end, { desc = icons.diagnostics.Info .. " Crate info" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -436,7 +357,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -444,22 +364,18 @@ end
 -- parts (rustaceanvim, formatters, parsers, adapters).
 --
 -- Loading strategy:
--- ┌────────────────────────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin                                 │ How it lazy-loads for Rust                   │
--- ├────────────────────────────────────────┼──────────────────────────────────────────────┤
 -- │ rustaceanvim                            │ ft = "rust" (manages its own rust-analyzer)  │
 -- │ mason.nvim                             │ opts merge (codelldb added to ensure_installed│
 -- │ conform.nvim                           │ opts merge (rustfmt for ft rust)             │
 -- │ nvim-treesitter                        │ opts merge (rust/toml parsers added)         │
 -- │ crates.nvim                            │ event = BufRead Cargo.toml (Cargo.toml intel)│
 -- │ mason-nvim-dap                         │ opts merge (codelldb adapter)                │
--- └────────────────────────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: Rust does NOT use nvim-lspconfig. rustaceanvim manages its own
 -- rust-analyzer instance, providing tighter integration with DAP, macro
 -- expansion, and other Rust-specific features. Do not add rust-analyzer
 -- to any lspconfig server configuration.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type string Diagnostics provider: "rust-analyzer" (default) or "bacon"
 local diagnostics = vim.g.nvimenterprise_rust_diagnostics or "rust-analyzer"
@@ -483,7 +399,6 @@ return {
 	-- • procMacro.enable = true       — expand procedural macros
 	-- • inlayHints.lifetimeElisionHints = "always" — show elided lifetimes
 	-- • files.watcher = "client"      — avoid Roots Scanned hanging
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mrcjkb/rustaceanvim",
 		version = "^5",
@@ -534,7 +449,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures codelldb is installed via Mason for DAP debugging.
 	-- rust-analyzer itself is managed by rustaceanvim (not Mason).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -547,7 +461,6 @@ return {
 	-- ── FORMATTER ──────────────────────────────────────────────────────────
 	-- rustfmt: the official Rust formatter. Enforces the style defined
 	-- in rustfmt.toml or .rustfmt.toml (or defaults if none exists).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -561,7 +474,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- rust: syntax highlighting, folding, text objects for Rust source
 	-- toml:  Cargo.toml, rustfmt.toml, clippy.toml configuration files
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -578,7 +490,6 @@ return {
 	-- • Version hints (latest, compatible, yanked)
 	-- • Completion for crate names and features
 	-- • LSP hover and code actions for dependency management
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"Saecki/crates.nvim",
 		event = { "BufRead Cargo.toml" },
@@ -602,7 +513,6 @@ return {
 	-- mason-nvim-dap ensures the codelldb adapter is managed by Mason.
 	-- rustaceanvim automatically configures the DAP adapter and provides
 	-- the `:RustLsp debuggables` command for target selection.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"jay-babu/mason-nvim-dap.nvim",
 		optional = true,

@@ -7,46 +7,11 @@
 ---@see https://github.com/L3MON4D3/LuaSnip
 ---@see https://github.com/rafamadriz/friendly-snippets
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/code/luasnip.lua — Snippet engine                               ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  LuaSnip                                                         │    ║
---- ║  │  ├─ VSCode loader     (friendly-snippets collection)             │    ║
---- ║  │  ├─ VSCode loader     (custom: ~/.config/nvim/snippets/)         │    ║
---- ║  │  ├─ Lua loader        (custom: ~/.config/nvim/lua/snippets/)     │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Consumed by:                                                    │    ║
---- ║  │  └─ blink.cmp         (opts.snippets.expand/active/jump)         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Snippet navigation:                                             │    ║
---- ║  │  ┌────────────┬──────────────────────────────────────────┐       │    ║
---- ║  │  │ Key        │ Action                                   │       │    ║
---- ║  │  ├────────────┼──────────────────────────────────────────┤       │    ║
---- ║  │  │ <Tab>      │ Accept/jump forward (blink handles)      │       │    ║
---- ║  │  │ <S-Tab>    │ Jump backward (blink handles)            │       │    ║
---- ║  │  │ <M-l>      │ Expand or jump forward (LuaSnip direct)  │       │    ║
---- ║  │  │ <M-h>      │ Jump backward (LuaSnip direct)           │       │    ║
---- ║  │  │ <M-n>      │ Cycle choice node                        │       │    ║
---- ║  │  └────────────┴──────────────────────────────────────────┘       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ history=true: can re-enter recently exited snippets          │    ║
---- ║  │  ├─ delete_check_events: cleans up deleted snippet nodes         │    ║
---- ║  │  ├─ region_check_events: auto-exit when cursor leaves snippet    │    ║
---- ║  │  ├─ Keymaps use <M-*> to avoid conflicts with blink/windows      │    ║
---- ║  │  ├─ Keymaps only active when snippet is jumpable (safe)          │    ║
---- ║  │  └─ lazy=true: loaded on demand by blink.cmp dependency          │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("cmp") then return {} end
 
 local uv = vim.uv or vim.loop
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CUSTOM SNIPPET PATHS
 --
 -- LuaSnip supports two loader formats:
@@ -57,7 +22,6 @@ local uv = vim.uv or vim.loop
 --
 -- Both paths are checked at startup. Missing directories are silently
 -- ignored (no error, no empty load).
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Base path for custom VSCode-format snippets.
 ---@type string
@@ -79,9 +43,7 @@ local function dir_exists(path)
 	return stat ~= nil and stat.type == "directory"
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════
 
 return {
 	"L3MON4D3/LuaSnip",

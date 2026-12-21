@@ -13,72 +13,15 @@
 ---@see langs.elixir             Elixir language support (same BEAM ecosystem)
 ---@see langs.python             Python language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/erlang.lua — Erlang language support                              ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("erlang") → {} if off       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "erlang"):                   │    ║
---- ║  │  ├─ LSP          erlangls (ErlangLS — completions, diagnostics)  │    ║
---- ║  │  ├─ Formatter    erlfmt (if available, via conform.nvim)         │    ║
---- ║  │  ├─ Linter       dialyzer (via rebar3 or standalone)             │    ║
---- ║  │  ├─ Treesitter   erlang parser                                   │    ║
---- ║  │  ├─ DAP          — (not configured)                              │    ║
---- ║  │  └─ Extras       rebar3 integration (build, test, deps, release) │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Compile & run file    R  Run with arguments     │    ║
---- ║  │  ├─ SHELL     c  Erlang shell (erl)    s  Rebar3 shell           │    ║
---- ║  │  ├─ BUILD     b  Rebar3 compile                                  │    ║
---- ║  │  ├─ TEST      t  EUnit tests           T  Common test (ct)       │    ║
---- ║  │  ├─ ANALYSIS  d  Dialyzer (rebar3 or standalone)                 │    ║
---- ║  │  ├─ DEPS      p  Deps management (picker)                        │    ║
---- ║  │  ├─ RELEASE   l  Rebar3 release                                  │    ║
---- ║  │  ├─ COMMANDS  m  Rebar3 commands (comprehensive picker)          │    ║
---- ║  │  └─ DOCS      i  Module info (OTP version, tools)                │    ║
---- ║  │               h  Documentation (browser)                         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Dialyzer resolution:                                            │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. rebar3 available → rebar3 dialyzer (project PLT)     │    │    ║
---- ║  │  │  2. standalone dialyzer → dialyzer <file> (single file)  │    │    ║
---- ║  │  │  3. neither → notification with install instructions     │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType erlang):                            ║
---- ║  • colorcolumn=100, textwidth=100 (Erlang convention)                    ║
---- ║  • tabstop=4, shiftwidth=4        (Erlang standard indentation)          ║
---- ║  • expandtab=true                 (spaces, never tabs)                   ║
---- ║  • commentstring="%% %s"          (Erlang comments)                      ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .erl, .hrl → erlang (source + headers)                                ║
---- ║  • .app, .escript → erlang                                               ║
---- ║  • rebar.config, rebar.config.script, rebar.lock → erlang                ║
---- ║  • sys.config, vm.args → erlang                                          ║
---- ║                                                                          ║
---- ║  NOTE: erlangls and erlfmt are conditionally configured based on         ║
---- ║  rebar3/erlfmt availability. In a pure OTP environment without           ║
---- ║  rebar3, only the standalone erlc/erl keymaps are fully functional.      ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Erlang support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("erlang") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -86,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Erlang Nerd Font icon (trailing whitespace stripped)
 local erl_icon = icons.lang.erlang:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Erlang buffers.
 -- The group is buffer-local and only visible when filetype == "erlang".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("erlang", "Erlang", erl_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that rebar3 is available in PATH.
 ---
@@ -131,13 +70,11 @@ local function notify_no_rebar3()
 	vim.notify("rebar3 not found", vim.log.levels.WARN, { title = "Erlang" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN / COMPILE
 --
 -- File compilation and execution via erlc and erl.
 -- Supports both simple module execution and custom function calls
 -- with arguments.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Compile and run the current Erlang file.
 ---
@@ -200,12 +137,10 @@ keys.lang_map("erlang", "n", "<leader>lR", function()
 	end)
 end, { desc = icons.ui.Play .. " Run with arguments" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SHELL
 --
 -- Interactive Erlang shells for REPL-driven development.
 -- Supports both bare erl and rebar3 shell (project-aware).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a bare Erlang shell.
 ---
@@ -234,12 +169,10 @@ keys.lang_map("erlang", "n", "<leader>ls", function()
 	vim.cmd.terminal("rebar3 shell")
 end, { desc = erl_icon .. " Rebar3 shell" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — BUILD / TEST
 --
 -- Rebar3 build and test commands. Supports EUnit (unit tests),
 -- Common Test (integration tests), and Dialyzer (type analysis).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Compile the project with `rebar3 compile`.
 ---
@@ -303,12 +236,10 @@ keys.lang_map("erlang", "n", "<leader>ld", function()
 	vim.cmd.terminal("dialyzer " .. vim.fn.shellescape(vim.fn.expand("%:p")))
 end, { desc = erl_icon .. " Dialyzer" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEPS / RELEASE / COMMANDS
 --
 -- Rebar3 dependency management, release building, and comprehensive
 -- command picker for all rebar3 tasks.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a rebar3 dependency management picker.
 ---
@@ -413,12 +344,10 @@ keys.lang_map("erlang", "n", "<leader>lm", function()
 	)
 end, { desc = erl_icon .. " Rebar3 commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Erlang/OTP information and quick access to documentation
 -- via the system browser.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show Erlang/OTP information and tool availability.
 ---
@@ -475,7 +404,6 @@ keys.lang_map("erlang", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Erlang-specific alignment presets for mini.align:
@@ -483,7 +411,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -515,7 +442,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -523,20 +449,16 @@ end
 -- parts (servers, formatters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin                                 │ How it lazy-loads for Erlang                 │
--- ├────────────────────────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig                         │ opts fn merge (erlangls if rebar3 available) │
 -- │ mason.nvim                             │ opts fn merge (erlang-ls if rebar3 available)│
 -- │ conform.nvim                           │ opts fn merge (erlfmt if available)          │
 -- │ nvim-treesitter                        │ opts merge (erlang parser added)             │
--- └────────────────────────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: erlangls and erlfmt are conditionally configured based on
 -- rebar3/erlfmt availability. In a pure OTP environment without rebar3,
 -- the LSP and formatter may not be active. Consider installing rebar3
 -- for the full toolchain experience.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Erlang
 return {
@@ -544,7 +466,6 @@ return {
 	-- erlangls: ErlangLS language server providing completions, diagnostics,
 	-- go-to-definition, find-references, and refactoring support.
 	-- Only configured if rebar3 is available (required for project analysis).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = function(_, opts)
@@ -597,7 +518,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures erlang-ls is installed via Mason.
 	-- Only extends ensure_installed if rebar3 is available.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = function(_, opts)
@@ -610,7 +530,6 @@ return {
 	-- erlfmt: the official Erlang formatter from WhatsApp/Meta.
 	-- Only configured if erlfmt is available in PATH.
 	-- An alternative is the built-in `erl_tidy` module.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -625,7 +544,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- erlang: syntax highlighting, folding, text objects and indentation
 	--         for Erlang source files (.erl, .hrl).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

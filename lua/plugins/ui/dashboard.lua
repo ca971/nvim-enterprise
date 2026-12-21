@@ -11,71 +11,7 @@
 ---@see core.utils      Icon helper, file utilities
 ---@see core.icons      Centralized icon definitions (app icons for runtimes)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/ui/dashboard.lua — Enterprise Dashboard                         ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌─────────────────────────────────────────────────────────────────┐     ║
---- ║  │  nvim-enterprise-dashboard (local plugin)                       │     ║
---- ║  │                                                                 │     ║
---- ║  │  • Custom ASCII art with rainbow gradient                       │     ║
---- ║  │  • Two-column action layout (left: files, right: tools)         │     ║
---- ║  │  • System info bar (OS, env, runtimes, AI provider)             │     ║
---- ║  │  • Dynamic runtime display from core/platform runtimes          │     ║
---- ║  │  • Lazy.nvim stats in footer                                    │     ║
---- ║  │  • Segment-based line builder with highlight tracking           │     ║
---- ║  │  • Float/picker-aware keymap execution                          │     ║
---- ║  │  • Replaces snacks.nvim dashboard (explicitly disabled)         │     ║
---- ║  └─────────────────────────────────────────────────────────────────┘     ║
---- ║                                                                          ║
---- ║  Runtime display integration:                                            ║
---- ║  ┌─────────────────────────────────────────────────────────────────┐     ║
---- ║  │  core/platform.lua           core/icons.lua       dashboard     │     ║
---- ║  │  ┌────────────────────┐      ┌─────────────┐    ┌───────────┐   │     ║
---- ║  │  │ RUNTIME_EXECUTABLES│      │ icons.app   │    │ get_runt- │   │     ║
---- ║  │  │ go = "go"          │      │ Go = ""     │    │ imes()    │   │     ║
---- ║  │  │ python = {py3,py}  │      │ Python = "" │    │           │   │     ║
---- ║  │  │ rust = "rustc"     │      │ Rust = ""   │    │ Iterates  │   │     ║
---- ║  │  │ zig = "zig"        │  ──► │ Zig = ""    │ ──►│ runtimes, │   │     ║
---- ║  │  │ gcc = "gcc"        │      │ Gcc = nil   │    │ matches   │   │     ║
---- ║  │  │ ...                │      │ ...         │    │ icons.app │   │     ║
---- ║  │  └────────────────────┘      └─────────────┘    └───────────┘   │     ║
---- ║  │                                                                 │     ║
---- ║  │  Result: " Go  Python  Rust  Zig Gcc"                           │     ║
---- ║  │          (Gcc shown without icon — no icons.app["Gcc"] entry)   │     ║
---- ║  │                                                                 │     ║
---- ║  │  Adding a new runtime: only modify core/platform.lua            │     ║
---- ║  │  Adding its icon: only modify core/icons.lua                    │     ║
---- ║  │  Dashboard picks up both automatically — zero changes here.     │     ║
---- ║  └─────────────────────────────────────────────────────────────────┘     ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Deferred render via vim.schedule (never blocks UI)                    ║
---- ║  • Lazy stats read only after plugins loaded                             ║
---- ║  • Cached platform/settings reads (no repeated calls)                    ║
---- ║  • Minimal highlight setup (batch vim.api calls)                         ║
---- ║  • No require() calls in hot render path                                 ║
---- ║  • Reusable namespace across re-renders                                  ║
---- ║  • Efficient UTF-8 iteration for gradient                                ║
---- ║  • Single autocmd group for all dashboard events                         ║
---- ║  • Does NOT trigger treesitter loading                                   ║
---- ║  • Extmark-based highlighting (replaces deprecated buf_add_highlight)    ║
---- ║                                                                          ║
---- ║  Dashboard keymaps (buffer-local, inside dashboard only):                ║
---- ║    f   Find File          n   New File           g   Grep Search         ║
---- ║    r   Recent Files       s   Restore Session    S   Last Session        ║
---- ║    t   Settings           E   Edit Config        l   Lazy                ║
---- ║    M   Mason              h   Health Check       L   LSP Info            ║
---- ║    i   Nvim Info          x   LazyVim Extras     a   Languages           ║
---- ║    c   All Commands       P   Performance        u   Switch User         ║
---- ║    R   Restart Nvim       G   Git Protocol       V   View Log            ║
---- ║    C   Clear Log          v   Neovim Version     q   Quit                ║
---- ║    <Esc>  Close dashboard                                                ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- CONSTANTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- French day names, indexed by `os.date("*t").wday` (1 = Sunday).
 ---@type string[]
@@ -179,9 +115,7 @@ local FLOAT_COMMANDS = {
 ---@private
 local PICKER_PREFIXES = { "Telescope", "lua Snacks" }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPECS
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec[]
 return {
@@ -202,13 +136,11 @@ return {
 			local settings = require("core.settings")
 			if not settings:is_plugin_enabled("dashboard") then return end
 
-			-- ══════════════════════════════════════════════════════
 			-- CACHED IMPORTS
 			--
 			-- All require() calls done once at config time, not per
 			-- render. Locals are faster than table lookups in the
 			-- hot render path.
-			-- ══════════════════════════════════════════════════════
 
 			local utils = require("core.utils")
 			local platform = require("core.platform")
@@ -229,14 +161,12 @@ return {
 			---@type integer
 			local TOTAL_W = LAYOUT.col_w * 2 + LAYOUT.gap_w
 
-			-- ══════════════════════════════════════════════════════
 			-- EXTMARK-BASED HIGHLIGHT HELPER
 			--
 			-- Replaces deprecated nvim_buf_add_highlight with
 			-- nvim_buf_set_extmark. Signature is intentionally
 			-- identical for drop-in compatibility with all callers
 			-- (grad_line, B:seg highlights, B:hl_line).
-			-- ══════════════════════════════════════════════════════
 
 			---@type integer
 			local ns = api.nvim_create_namespace("nvim_dash")
@@ -265,12 +195,10 @@ return {
 				pcall(api.nvim_buf_set_extmark, buffer, ns_id, line, col_start, opts)
 			end
 
-			-- ══════════════════════════════════════════════════════
 			-- HIGHLIGHTS
 			--
 			-- All highlight groups are created once, then refreshed
 			-- on ColorScheme change to persist across theme switches.
-			-- ══════════════════════════════════════════════════════
 
 			---@type integer
 			local group = augroup("Dashboard")
@@ -310,13 +238,11 @@ return {
 			setup_hl()
 			api.nvim_create_autocmd("ColorScheme", { group = group, callback = setup_hl })
 
-			-- ══════════════════════════════════════════════════════
 			-- CACHED SYSTEM INFO
 			--
 			-- Each getter caches its result on first call. The cache
 			-- is never invalidated — system info doesn't change
 			-- during a single Neovim session.
-			-- ══════════════════════════════════════════════════════
 
 			---@type string|nil Cached OS display string with icon
 			---@private
@@ -564,13 +490,11 @@ return {
 				return cached_runtimes
 			end
 
-			-- ══════════════════════════════════════════════════════
 			-- TEXT HELPERS
 			--
 			-- Utility functions for string padding and centering.
 			-- Used by the segment-based line builder and action
 			-- item rendering.
-			-- ══════════════════════════════════════════════════════
 
 			--- Right-pad a string to a target display width.
 			---
@@ -600,14 +524,12 @@ return {
 				return cur >= w and s or (rep(" ", math.floor((w - cur) / 2)) .. s)
 			end
 
-			-- ══════════════════════════════════════════════════════
 			-- GRADIENT ENGINE
 			--
 			-- Applies per-character rainbow gradient highlighting
 			-- to ASCII art lines. Uses efficient UTF-8 byte iteration
 			-- to find non-space character positions, then maps each
 			-- position to a gradient color index.
-			-- ══════════════════════════════════════════════════════
 
 			--- Apply rainbow gradient highlighting to a single buffer line.
 			---
@@ -638,13 +560,11 @@ return {
 				end
 			end
 
-			-- ══════════════════════════════════════════════════════
 			-- COMMAND DETECTION
 			--
 			-- Helpers to determine command behavior for dashboard
 			-- buffer management: float commands keep the dashboard
 			-- open, picker commands defer dashboard cleanup.
-			-- ══════════════════════════════════════════════════════
 
 			--- Check if a command opens a floating window.
 			---
@@ -668,14 +588,12 @@ return {
 				return false
 			end
 
-			-- ══════════════════════════════════════════════════════
 			-- SEGMENT-BASED LINE BUILDER
 			--
 			-- A builder pattern for constructing dashboard content.
 			-- Tracks lines, highlight regions, gradient lines, and
 			-- keymap bindings in a single pass. The built data is
 			-- applied to a buffer in the render function.
-			-- ══════════════════════════════════════════════════════
 
 			---@class DashBuilder
 			---@field lines string[] Collected line strings
@@ -761,13 +679,11 @@ return {
 				self.hls[#self.hls + 1] = { #self.lines - 1, hl_group, 0, -1 }
 			end
 
-			-- ══════════════════════════════════════════════════════
 			-- ACTION ITEM HELPERS
 			--
 			-- Functions to build segment lists for category headers,
 			-- action items (icon + desc + key), and empty column
 			-- placeholders. Used by the two-column layout builder.
-			-- ══════════════════════════════════════════════════════
 
 			--- Build segments for a single action item (icon + description + key).
 			---
@@ -804,13 +720,11 @@ return {
 				return { { rep(" ", col_w), nil } }
 			end
 
-			-- ══════════════════════════════════════════════════════
 			-- ACTIONS
 			--
 			-- Static action definitions built once and reused across
 			-- re-renders. Split into left column (files & config)
 			-- and right column (enterprise tools & utilities).
-			-- ══════════════════════════════════════════════════════
 
 			--- Build the two-column action definitions.
 			---
@@ -875,14 +789,12 @@ return {
 				-- stylua: ignore end
 			end
 
-			-- ══════════════════════════════════════════════════════
 			-- MAIN RENDER
 			--
 			-- Builds the complete dashboard content using the segment
 			-- builder, creates a scratch buffer, applies highlights
 			-- and gradient, sets buffer/window options, and registers
 			-- buffer-local keymaps and lifecycle autocmds.
-			-- ══════════════════════════════════════════════════════
 
 			--- Render the dashboard into a new scratch buffer.
 			---
@@ -1165,14 +1077,12 @@ return {
 				})
 			end
 
-			-- ══════════════════════════════════════════════════════
 			-- ENTRY POINT
 			--
 			-- VimEnter autocmd that triggers the dashboard render
 			-- when Neovim starts with no file arguments. Also
 			-- registers the :Dashboard user command for manual
 			-- invocation.
-			-- ══════════════════════════════════════════════════════
 
 			api.nvim_create_autocmd("VimEnter", {
 				group = group,

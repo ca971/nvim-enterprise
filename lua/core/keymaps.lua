@@ -18,86 +18,7 @@
 ---@see plugins.code.lsp LSP attach keymaps registered via M.on_lsp_attach()
 ---@see langs All langs/*.lua modules register via M.lang_map() and M.lang_group()
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  core/keymaps.lua — Centralized keymap management system                 ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Keymaps (module table — registry + setup + audit)               │    ║
---- ║  │                                                                  │    ║
---- ║  │  Components:                                                     │    ║
---- ║  │  ├─ Which-key group definitions (M.groups)                       │    ║
---- ║  │  │  Single source of truth for every <leader> prefix group       │    ║
---- ║  │  │  with semantic icon colors (blue=data, green=nav, etc.)       │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Conflict detection registry (M._registry)                    │    ║
---- ║  │  │  Tracks "mode|lhs" → {desc, source, mode} for every global    │    ║
---- ║  │  │  keymap. Warns via vim.notify on cross-module conflicts.      │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ General keymaps (_register_general)                          │    ║
---- ║  │  │  Better defaults, window/buffer/tab mgmt, diagnostics,        │    ║
---- ║  │  │  movement, search, clipboard, undo breakpoints                │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Plugin keymaps (_register_plugin_keymaps)                    │    ║
---- ║  │  │  Telescope, BufferLine, Noice, Flash, Trouble                 │    ║
---- ║  │  │  Uses lazy require() for deferred plugin loading              │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Language keymaps (lang_map / lang_group)                     │    ║
---- ║  │  │  Per-filetype buffer-local keymaps applied via FileType       │    ║
---- ║  │  │  autocmd. langs/*.lua modules register into M._lang_maps.     │    ║
---- ║  │  │  Which-key <leader>l label overrides per filetype.            │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ LSP attach keymaps (on_lsp_attach)                           │    ║
---- ║  │  │  Buffer-local keymaps added on LspAttach event.               │    ║
---- ║  │  │  Capability-gated: inlay hints, code lens.                    │    ║
---- ║  │  │                                                               │    ║
---- ║  │  └─ Audit & health-check (audit / check_health)                  │    ║
---- ║  │     Registry dump to scratch buffer, prefix conflict detection.  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Color strategy for which-key icons:                             │    ║
---- ║  │  ├─ Blue     Buffer, Windows, LSP          (data / layout)       │    ║
---- ║  │  ├─ Green    Explorer, Search               (navigation)         │    ║
---- ║  │  ├─ Red      Debug, Diagnostics, Profiler   (errors / warnings)  │    ║
---- ║  │  ├─ Orange   Code, Git, Hunks, Noice        (actions / VCS)      │    ║
---- ║  │  ├─ Purple   Lang, UI, Tabs                 (language / settings)│    ║
---- ║  │  ├─ Cyan     Find, Terminal, Prev/Next      (discovery / shell)  │    ║
---- ║  │  ├─ Yellow   Notifications, Surround        (alerts)             │    ║
---- ║  │  └─ Azure    Session                        (persistence)        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ M.map() wraps vim.keymap.set() with conflict detection       │    ║
---- ║  │  │  and source tracking — drop-in replacement                    │    ║
---- ║  │  ├─ Buffer-local and <Plug> keymaps skip registry tracking       │    ║
---- ║  │  │  (no conflict risk — scoped or internal)                      │    ║
---- ║  │  ├─ detect_source() uses debug.getinfo(3) for auto-tagging       │    ║
---- ║  │  ├─ Lang keymaps are deferred (stored, then applied on FT)       │    ║
---- ║  │  │  so langs/*.lua can be loaded at any time during startup      │    ║
---- ║  │  ├─ Retroactive FT application handles `nvim file.py` case       │    ║
---- ║  │  │  where FileType fires before VeryLazy/setup()                 │    ║
---- ║  │  └─ setup() is idempotent via _initialized guard                 │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Conflict detection is O(modes) per map() call (constant for most)     ║
---- ║  • Plugin keymaps use lazy require() — plugins load on first keypress    ║
---- ║  • Lang keymaps are buffer-local — no global namespace pollution         ║
---- ║  • normalize_lhs() uses pattern replacement (single gsub call)           ║
---- ║  • check_health() uses nvim_replace_termcodes for accurate comparison    ║
---- ║                                                                          ║
---- ║  Public API:                                                             ║
---- ║    M.map(mode, lhs, rhs, opts, source)     Register with conflict detect ║
---- ║    M.lang_group(ft, label, icon)           Register FT which-key label   ║
---- ║    M.lang_map(lang, mode, lhs, rhs, opts)  Register FT buffer-local map  ║
---- ║    M.on_lsp_attach(bufnr, client)          LSP buffer-local keymaps      ║
---- ║    M.setup()                               Initialize the keymap system  ║
---- ║    M.audit()                               Dump registry to scratch buf  ║
---- ║    M.check_health()                        Detect prefix conflicts       ║
---- ║    M.get_lang_groups()                     Get registered lang groups    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════
 -- TYPE DEFINITIONS
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Entry stored in the internal conflict-detection registry.
 ---@class core.keymaps.RegistryEntry
@@ -129,9 +50,7 @@
 ---@field icon core.keymaps.WhichKeyIcon Icon with color
 ---@field buffer? integer Optional buffer number for buffer-local groups
 
--- ═══════════════════════════════════════════════════════════════════════
 -- MODULE DEFINITION
--- ═══════════════════════════════════════════════════════════════════════
 
 --- The keymap system module.
 ---
@@ -164,7 +83,6 @@ local icons = require("core.icons")
 ---@type core.keymaps
 local M = {}
 
--- ═══════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP DEFINITIONS
 --
 -- Single source of truth for every <leader> prefix group.
@@ -173,7 +91,6 @@ local M = {}
 --
 -- Color assignments follow a semantic strategy documented in the
 -- architecture header above.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Which-key v3 group specifications.
 ---
@@ -217,12 +134,10 @@ M.groups = {
 	{ "z", group = "Folds / Spelling", icon = { icon = icons.ui.WordWrap, color = "grey" } },
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- INTERNAL STATE
 --
 -- Registry for conflict detection, per-filetype keymap storage,
 -- per-filetype which-key label overrides, and initialization guard.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Internal registry mapping `"mode|lhs"` to entry metadata.
 --- Used for conflict detection when registering global keymaps.
@@ -244,13 +159,11 @@ M._lang_groups = {}
 ---@type boolean
 M._initialized = false
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PRIVATE HELPERS
 --
 -- Normalization and utility functions for the keymap registry.
 -- These handle mode expansion, leader-key normalization, registry
 -- key construction, and automatic source detection from the call stack.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Normalize a mode argument into a flat list of single-character mode strings.
 ---
@@ -312,13 +225,11 @@ local function detect_source()
 	return "unknown"
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PUBLIC API — map()
 --
 -- Drop-in replacement for vim.keymap.set() that adds conflict
 -- detection and source tracking. Every global keymap registered
 -- through map() is tracked in M._registry for audit and health.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Register a keymap with automatic conflict detection.
 ---
@@ -437,7 +348,6 @@ function M._apply_window_navigation()
 	)
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PUBLIC API — LANGUAGE KEYMAPS
 --
 -- Two-part system for filetype-specific keymaps:
@@ -447,7 +357,6 @@ end
 -- Both are consumed by the FileType autocmd created in setup().
 -- The deferred pattern allows langs/*.lua to be loaded at any time
 -- during startup without depending on setup() order.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Register a which-key group label override for `<leader>l` (filetype-specific).
 ---
@@ -537,7 +446,6 @@ function M._apply_lang_maps(bufnr, filetype)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PUBLIC API — LSP ATTACH KEYMAPS
 --
 -- Buffer-local keymaps added when an LSP client attaches.
@@ -545,7 +453,6 @@ end
 -- defaults (grn, grr, gra, gri, gO, CTRL-S are already provided).
 -- Capability-dependent mappings (inlay hints, code lens) are
 -- conditionally registered only when the client supports them.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Create standard LSP buffer-local keymaps on LspAttach.
 ---
@@ -598,7 +505,6 @@ function M.on_lsp_attach(bufnr, client)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- GENERAL KEYMAPS
 --
 -- All non-plugin keymaps: better defaults, cursor movement, search,
@@ -608,7 +514,6 @@ end
 --
 -- All registered through M.map() with source "general" for
 -- conflict detection.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Register all general-purpose (non-plugin) keymaps.
 ---
@@ -779,14 +684,12 @@ function M._register_general()
 	map({ "n", "v" }, "<leader>P", '"+P', { desc = "Paste before from clipboard" }, "general")
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PLUGIN-SPECIFIC KEYMAPS
 --
 -- Keymaps for plugins not managed via lazy.nvim `keys = {}`.
 -- Each plugin section uses lazy require() so the plugin is only
 -- loaded when the keymap is first triggered. All keymaps registered
 -- through M.map() with explicit source names for conflict detection.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Register keymaps for plugins not managed via lazy.nvim `keys = {}`.
 ---@private
@@ -1001,7 +904,6 @@ function M._register_plugin_keymaps()
 	end, { desc = "LSP defs/refs (Trouble)" }, "trouble")
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SETUP
 --
 -- Initializes the full keymap system in order:
@@ -1012,7 +914,6 @@ end
 -- 5. Retroactive application to already-loaded buffers
 --
 -- Idempotent via _initialized guard.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Initialize the keymap system.
 ---
@@ -1074,14 +975,12 @@ function M.setup()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- AUDIT & DEBUGGING
 --
 -- Tools for reviewing the full keymap landscape:
 -- • audit(): dumps registry to a scratch buffer, grouped by source
 -- • check_health(): detects prefix conflicts using termcode comparison
 -- • get_lang_groups(): returns registered language groups for display
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Print all registered keymaps to a scratch buffer, grouped by source module.
 ---

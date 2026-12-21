@@ -45,6 +45,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   markdown, python, sh, vim, yaml, zsh); the other 50 modules remain opt-in.
   Plugin count 119 → 93, startup-loaded plugins 9 → 8, warm headless startup
   median 66.5 → 56.2 ms (7 runs). Pruned `lazy-lock.json` from 118 to 92 entries.
+- Remove 11,617 lines of decorative ASCII banners and separator comments across
+  155 Lua files. Comment lines: 35,952 → 24,489; comment ratio: 43.9% → 34.9%.
 
 ### Removed
 - Trim the default colorscheme registry from 31 to 5 curated themes

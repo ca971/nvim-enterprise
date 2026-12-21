@@ -13,65 +13,15 @@
 ---@see langs.typescript           TypeScript support (shared tooling: prettier, eslint)
 ---@see langs.angular              Angular support (same web framework architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/astro.lua — Astro web framework integration                       ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("astro") → {} if off        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Detection layers:                                               │    ║
---- ║  │  ├─ Filetype    astro (extension-based: *.astro)                 │    ║
---- ║  │  └─ Pkg runner  pnpm > yarn > bun > npm (lock file heuristic)    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (lazy-loaded on ft = "astro"):                        │    ║
---- ║  │  ├─ LSP         astro-ls (Astro Language Server)                 │    ║
---- ║  │  ├─ Formatter   prettier + prettier-plugin-astro (conform.nvim)  │    ║
---- ║  │  ├─ Linter      eslint_d (nvim-lint, conditional)                │    ║
---- ║  │  ├─ Treesitter  astro parser                                     │    ║
---- ║  │  └─ DAP         js adapter (via mason-nvim-dap)                  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps (buffer-local, <leader>l group, 9 bindings):            │    ║
---- ║  │  ├─ DEV/BUILD   r  Dev server           R  Build                 │    ║
---- ║  │  │              p  Preview                                       │    ║
---- ║  │  ├─ QUALITY     t  Astro check           l  Lint (eslint)        │    ║
---- ║  │  ├─ DEBUG       d  Debug (js adapter)                            │    ║
---- ║  │  ├─ CLI         c  Command palette (9 commands)                  │    ║
---- ║  │  └─ DOCS        i  Project info          h  Documentation        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Command palette (9 actions):                                    │    ║
---- ║  │  ├─ dev · build · preview · check · lint · format                │    ║
---- ║  │  ├─ <runner> install · <runner> update                           │    ║
---- ║  │  └─ astro add… (interactive integration installer)               │    ║
---- ║  │                                                                  │    ║
---- ║  │  Mini.align integration:                                         │    ║
---- ║  │  ├─ Preset: astro_bindings (align on '=')                        │    ║
---- ║  │  └─ <leader>aL  Align Astro template bindings                    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (set on FileType astro):                                 ║
---- ║  • 2 spaces, expandtab        (Astro / web convention)                   ║
---- ║  • colorcolumn=100             (Astro style guide line length)           ║
---- ║  • treesitter foldexpr         (foldmethod=expr, foldlevel=99)           ║
---- ║                                                                          ║
---- ║  Documentation references (4):                                           ║
---- ║  ├─ Astro Docs · API Reference                                           ║
---- ║  └─ Integrations · GitHub                                                ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Astro support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("astro") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -79,16 +29,13 @@ local icons = require("core.icons")
 ---@type string Astro Nerd Font icon (trailing whitespace stripped)
 local astro_icon = icons.lang.astro:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group as " Astro" in which-key for
 -- astro buffers. All lang_map() calls below bind into this group.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("astro", "Astro", astro_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS — PACKAGE RUNNER
 --
 -- Astro projects use npm scripts for dev/build/preview workflows.
@@ -99,7 +46,6 @@ keys.lang_group("astro", "Astro", astro_icon)
 -- ├─ yarn.lock      → yarn
 -- ├─ bun.lockb      → bun
 -- └─ (fallback)     → npm
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the package runner for the current project.
 ---
@@ -137,7 +83,6 @@ local function run_script(script)
 	return pkg_runner() .. " run " .. script
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEV / BUILD
 --
 -- Development server, production build, and preview commands.
@@ -147,7 +92,6 @@ end
 -- ├─ dev:     start Vite dev server with HMR (port 4321 by default)
 -- ├─ build:   generate static site to dist/ (or SSR output)
 -- └─ preview: serve the built output locally for inspection
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start the Astro development server.
 ---
@@ -178,13 +122,11 @@ keys.lang_map("astro", "n", "<leader>lp", function()
 	vim.cmd.terminal(run_script("preview"))
 end, { desc = astro_icon .. " Preview" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — QUALITY (CHECK / LINT)
 --
 -- Code quality tools: Astro type checker and ESLint integration.
 -- Astro check validates .astro files for TypeScript errors and
 -- component prop mismatches.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run `astro check` for type validation.
 ---
@@ -218,12 +160,10 @@ keys.lang_map("astro", "n", "<leader>ll", function()
 	vim.cmd.terminal(run_script("lint"))
 end, { desc = astro_icon .. " Lint" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via the JavaScript debug adapter.
 -- Uses the same js adapter as other web framework modules.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start or continue a DAP debug session.
 ---
@@ -240,7 +180,6 @@ keys.lang_map("astro", "n", "<leader>ld", function()
 	dap.continue()
 end, { desc = icons.dev.Debug .. " Debug (js)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CLI COMMAND PALETTE
 --
 -- Centralized command palette with 9 pre-configured Astro CLI and
@@ -252,7 +191,6 @@ end, { desc = icons.dev.Debug .. " Debug (js)" })
 -- ├─ Quality:  check, lint, format
 -- ├─ Package:  install, update
 -- └─ Extend:   astro add… (interactive integration installer)
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Astro CLI command palette.
 ---
@@ -298,11 +236,9 @@ keys.lang_map("astro", "n", "<leader>lc", function()
 	)
 end, { desc = astro_icon .. " Commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — INFO / DOCUMENTATION
 --
 -- Project introspection and external documentation access.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show basic Astro project information.
 ---
@@ -345,7 +281,6 @@ keys.lang_map("astro", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Astro-specific alignment presets when mini.align is
@@ -353,7 +288,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Preset: astro_bindings — align Astro template attribute bindings
 -- on the '=' character (e.g. `class="..."`, `client:load`, `set:html`).
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -385,7 +319,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -393,17 +326,13 @@ end
 -- parts (servers, formatters, linters, parsers, adapters).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Astro                  │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (astro added to servers)          │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.astro)          │
 -- │ nvim-lint          │ opts fn (conditional eslint_d registration)  │
 -- │ nvim-treesitter    │ opts merge (astro parser to ensure_installed)│
 -- │ mason-nvim-dap     │ opts merge (js adapter to ensure_installed)  │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Astro
 return {
@@ -411,7 +340,6 @@ return {
 	-- astro-ls: Astro Language Server providing completions, diagnostics,
 	-- go-to-definition, and type checking for .astro files. Handles
 	-- frontmatter (TypeScript), template expressions, and component props.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -463,7 +391,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────
 	-- Ensures Astro Language Server and Prettier are installed
 	-- and managed by Mason.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -479,7 +406,6 @@ return {
 	-- installed in the project (`npm i -D prettier-plugin-astro`).
 	-- Prettier auto-detects the plugin and handles .astro syntax
 	-- including frontmatter, template expressions, and style blocks.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -499,7 +425,6 @@ return {
 	--
 	-- NOTE: Uses opts function (not table) to conditionally merge,
 	-- unlike most other lang modules that use static opts tables.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -515,7 +440,6 @@ return {
 	-- astro: syntax highlighting, folding, and indentation for .astro
 	-- files including frontmatter fences, template expressions,
 	-- and embedded CSS/JS/TS blocks.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -529,7 +453,6 @@ return {
 	-- Ensures the JavaScript debug adapter (js-debug-adapter) is
 	-- installed via Mason for debugging Astro server-side code
 	-- and API routes.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"jay-babu/mason-nvim-dap.nvim",
 		optional = true,

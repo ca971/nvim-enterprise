@@ -11,49 +11,14 @@
 ---@see core.settings    Settings for float_border, lazyvim_extras
 ---@see https://github.com/folke/which-key.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/which-key.lua — Pro-grade keymap discovery               ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌─────────────────────────────────────────────────────────────────┐     ║
---- ║  │  which-key.nvim                                                 │     ║
---- ║  │                                                                 │     ║
---- ║  │  • Modern preset with custom layout and centered title          │     ║
---- ║  │  • Theme-adaptive highlights with ColorScheme autocmd           │     ║
---- ║  │  • 9-color icon tint palette (azure..yellow)                    │     ║
---- ║  │  • 70+ custom icon rules for auto-matching descriptions         │     ║
---- ║  │  • Inline spec decorations for root shortcuts                   │     ║
---- ║  │  • Pretty key labels and description cleanup patterns           │     ║
---- ║  │  • Plugin integration (marks, registers, spelling, presets)     │     ║
---- ║  │  • Extensible spec via lazy.nvim opts_extend                    │     ║
---- ║  │  • LazyVim <leader>l conflict resolution                        │     ║
---- ║  └─────────────────────────────────────────────────────────────────┘     ║
---- ║                                                                          ║
---- ║  Changelog:                                                              ║
---- ║  • 1.1.0 — Added icon rules for neotest, yanky, luasnip                  ║
---- ║            Added spec decorations for yank ring cycling                  ║
---- ║            Added neotest group spec with test icon                       ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • VeryLazy event loading                                                ║
---- ║  • Highlight colors derived from active colorscheme (theme-adaptive)     ║
---- ║  • Icon rules ordered most-specific → least-specific                     ║
---- ║  • Groups registered from core.keymaps (single source of truth)          ║
---- ║  • Centralized hl_color() helper (shared pattern with neo-tree)          ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 local settings = require("core.settings")
 ---@type Icons
 local icons = require("core.icons")
 ---@type fun(name: string): integer
 local augroup = require("core.utils").augroup
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS: Color Extraction
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Extract a color component from an existing highlight group.
 --- Resolves through highlight links to find the actual color.
@@ -67,9 +32,7 @@ local function hl_color(name, component)
 	return nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HIGHLIGHTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Apply custom highlight groups for a polished which-key appearance.
 ---
@@ -122,7 +85,6 @@ local function apply_highlights()
 	hl(0, "WhichKeyIconYellow", { fg = fg("DiagnosticWarn") or "#e0af68" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- ICON RULES
 --
 -- Custom icon-matching rules for which-key v3.
@@ -130,7 +92,6 @@ end
 -- First match wins — ordered most-specific to least-specific.
 -- These supplement which-key's built-in rules with patterns specific
 -- to plugins and actions used in this configuration.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type table[] -- which-key IconRule type
 local icon_rules = {
@@ -247,9 +208,7 @@ local icon_rules = {
 	-- stylua: ignore end
 }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
@@ -431,9 +390,7 @@ return {
 		debug = false,
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- CONFIG
-	-- ═══════════════════════════════════════════════════════════════════
 	---@param _ table Plugin spec (unused)
 	---@param opts wk.Opts Resolved options
 	config = function(_, opts)

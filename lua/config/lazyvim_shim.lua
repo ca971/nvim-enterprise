@@ -12,96 +12,10 @@
 ---@see core.logger Structured logging (shim initialization log)
 ---@see plugins.code.formatting.conform Formatting engine (LV.format fallback)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  config/lazyvim_shim.lua — LazyVim global API compatibility shim         ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  LazyVim Shim (global _G.LazyVim)                                │    ║
---- ║  │                                                                  │    ║
---- ║  │  Purpose:                                                        │    ║
---- ║  │  • Allow LazyVim extras to work without the full LazyVim         │    ║
---- ║  │    distribution installed                                        │    ║
---- ║  │  • Must be loaded BEFORE lazy.setup() so extras can reference    │    ║
---- ║  │    the global LazyVim table during spec processing               │    ║
---- ║  │  • Provides a minimal but complete API surface that LazyVim      │    ║
---- ║  │    extras expect to find on _G.LazyVim                           │    ║
---- ║  │                                                                  │    ║
---- ║  │  API Groups:                                                     │    ║
---- ║  │  ├─ Plugin Queries                                               │    ║
---- ║  │  │  ├─ LV.has(plugin)         Check if plugin is configured      │    ║
---- ║  │  │  ├─ LV.get_plugin(name)    Get plugin spec from lazy.nvim     │    ║
---- ║  │  │  ├─ LV.is_loaded(name)     Check if plugin is loaded          │    ║
---- ║  │  │  └─ LV.opts(name)          Get resolved plugin options        │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Lifecycle                                                    │    ║
---- ║  │  │  └─ LV.on_load(name, fn)   Execute callback when loaded       │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ LSP                                                          │    ║
---- ║  │  │  ├─ LV.on_attach(fn, name) LspAttach callback helper          │    ║
---- ║  │  │  └─ LV.lsp.get_clients()   Wrapper for vim.lsp.get_clients    │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Format                                                       │    ║
---- ║  │  │  └─ LV.format(opts)        conform → LSP fallback             │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Toggle                                                       │    ║
---- ║  │  │  ├─ LV.toggle(opts)        Generic toggle factory             │    ║
---- ║  │  │  ├─ LV.toggle.option()     vim.opt_local toggle               │    ║
---- ║  │  │  ├─ LV.toggle.format()     Auto-format toggle                 │    ║
---- ║  │  │  ├─ LV.toggle.inlay_hints() Inlay hints toggle                │    ║
---- ║  │  │  └─ LV.toggle.diagnostics() Diagnostics toggle                │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ UI                                                           │    ║
---- ║  │  │  └─ LV.ui.fg(name)         Extract fg color from highlight    │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Pick (Telescope)                                             │    ║
---- ║  │  │  ├─ LV.pick(kind, opts)    Telescope picker factory           │    ║
---- ║  │  │  ├─ LV.pick.open()         Direct picker call                 │    ║
---- ║  │  │  └─ LV.pick.wrap()         Wrapped picker for keymaps         │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Notifications                                                │    ║
---- ║  │  │  ├─ LV.notify(msg, level)  vim.notify with "LazyVim" title    │    ║
---- ║  │  │  ├─ LV.info/warn/error()   Convenience wrappers               │    ║
---- ║  │  │  └─ LV.lazy_notify()       No-op (LazyVim deferred notify)    │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Root                                                         │    ║
---- ║  │  │  ├─ LV.root()              Returns cwd                        │    ║
---- ║  │  │  └─ LV.root.cwd()          Same (callable + method)           │    ║
---- ║  │  │                                                               │    ║
---- ║  │  └─ Misc                                                         │    ║
---- ║  │     ├─ LV.safe_keymap_set()   vim.keymap.set with defaults       │    ║
---- ║  │     ├─ LV.has_extra(extra)    Check enabled LazyVim extras       │    ║
---- ║  │     ├─ LV.extend(tbl,k,vals)  Safe list_extend helper            │    ║
---- ║  │     ├─ LV.get_pkg_path()      Mason package path resolver        │    ║
---- ║  │     ├─ LV.config.icons        core.icons reference               │    ║
---- ║  │     └─ LV.cmp.actions         No-op metatable (safe fallback)    │    ║
---- ║  │                                                                  │    ║
---- ║  │  LazyFile Event:                                                 │    ║
---- ║  │  • Custom event used by LazyVim extras as deferred BufRead       │    ║
---- ║  │  • Mapped to: BufReadPost, BufNewFile, BufWritePre               │    ║
---- ║  │  • Registered via lazy.core.handler.event.mappings               │    ║
---- ║  │  • Bootstrap-safe: retries after LazyInstall if not available    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Bootstrap handling:                                                     ║
---- ║  • On first launch, LazyVim plugin directory doesn't exist yet           ║
---- ║  • is_bootstrap() detects this by checking for the LazyVim path          ║
---- ║  • LazyFile event registration retries after LazyInstall completes       ║
---- ║  • All API functions gracefully handle missing lazy.core modules         ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Early return if lazyvim_extras.enabled is false (zero cost)           ║
---- ║  • Idempotent: skips if _G.LazyVim already exists                        ║
---- ║  • All lazy.core requires wrapped in pcall (bootstrap-safe)              ║
---- ║  • LV.cmp.actions uses __index metatable (infinite safe no-ops)          ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 ---@class LazyVimShimModule
 local M = {}
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- BOOTSTRAP DETECTION
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check if we are in a bootstrap scenario (first launch).
 ---
@@ -114,14 +28,12 @@ function M.is_bootstrap()
 	return not vim.uv.fs_stat(lazyvim_path)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SETUP
 --
 -- Creates the global _G.LazyVim table with all API functions that
 -- LazyVim extras expect. Must be called BEFORE lazy.setup() so that
 -- extras can reference LazyVim.has(), LazyVim.opts(), etc. during
 -- spec processing.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Initialize the LazyVim compatibility shim.
 ---
@@ -144,13 +56,11 @@ function M.setup()
 	_G.LazyVim = {}
 	local LV = _G.LazyVim
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- PLUGIN QUERIES
 	--
 	-- These functions query lazy.nvim's internal plugin registry.
 	-- All calls to lazy.core are wrapped in pcall because during
 	-- bootstrap or early startup, these modules may not be available.
-	-- ═══════════════════════════════════════════════════════════════════
 
 	--- Check if a plugin is configured (present in lazy.nvim's spec).
 	---@param plugin string Plugin name
@@ -190,9 +100,7 @@ function M.setup()
 		return {}
 	end
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- LIFECYCLE
-	-- ═══════════════════════════════════════════════════════════════════
 
 	--- Execute a callback when a plugin is loaded.
 	---
@@ -220,9 +128,7 @@ function M.setup()
 		})
 	end
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- LSP
-	-- ═══════════════════════════════════════════════════════════════════
 
 	--- Register a callback for LspAttach, optionally filtered by server name.
 	---@param fn fun(client: vim.lsp.Client, buffer: integer) Callback
@@ -249,9 +155,7 @@ function M.setup()
 		return vim.lsp.get_clients(opts or {})
 	end
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- FORMAT
-	-- ═══════════════════════════════════════════════════════════════════
 
 	--- Format the current buffer using conform (with LSP fallback).
 	---@param opts? table Options: bufnr, async
@@ -270,14 +174,12 @@ function M.setup()
 		end
 	end
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- TOGGLE
 	--
 	-- Generic toggle system used by LazyVim extras for boolean options.
 	-- Toggle.new() creates a toggle with get/set functions.
 	-- Toggle:map() binds a keymap that toggles and notifies.
 	-- Convenience factories: option, format, inlay_hints, diagnostics.
-	-- ═══════════════════════════════════════════════════════════════════
 
 	---@class LazyVimToggle
 	---@field name string Toggle display name
@@ -381,9 +283,7 @@ function M.setup()
 		})
 	end
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- UI
-	-- ═══════════════════════════════════════════════════════════════════
 
 	--- UI utilities namespace.
 	---@type table
@@ -398,12 +298,10 @@ function M.setup()
 		return fg and { fg = string.format("#%06x", fg) } or nil
 	end
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- PICK (Telescope wrapper)
 	--
 	-- LazyVim extras use LV.pick() as an abstraction over Telescope.
 	-- This shim maps directly to telescope.builtin calls.
-	-- ═══════════════════════════════════════════════════════════════════
 
 	--- Telescope picker factory (callable as `LV.pick(kind, opts)`).
 	--- Returns a zero-argument function that opens the picker.
@@ -440,9 +338,7 @@ function M.setup()
 		end
 	end
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- NOTIFICATIONS
-	-- ═══════════════════════════════════════════════════════════════════
 
 	--- Send a notification with the "LazyVim" title.
 	---@param msg string Message body
@@ -477,13 +373,11 @@ function M.setup()
 	---@return nil
 	LV.lazy_notify = function() end
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- ROOT
 	--
 	-- LazyVim uses LV.root() to determine the project root.
 	-- This shim simply returns cwd. The metatable allows both
 	-- LV.root() (callable) and LV.root.cwd() (method) syntax.
-	-- ═══════════════════════════════════════════════════════════════════
 
 	--- Root directory resolver (returns cwd).
 	--- Supports both `LV.root()` and `LV.root.cwd()` calling conventions.
@@ -501,9 +395,7 @@ function M.setup()
 	})
 	LV.root.get = LV.root
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- MISC UTILITIES
-	-- ═══════════════════════════════════════════════════════════════════
 
 	--- Set a keymap with sensible defaults (silent = true).
 	---@param mode string|string[] Mode(s)
@@ -571,7 +463,6 @@ function M.setup()
 		end,
 	})
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- LAZYFILE EVENT
 	--
 	-- LazyVim extras use "LazyFile" as a custom event that maps to
@@ -581,7 +472,6 @@ function M.setup()
 	-- During bootstrap, lazy.core.handler.event may not be available
 	-- yet (lazy.nvim was just cloned). We protect with pcall and
 	-- retry after the LazyInstall event fires.
-	-- ═══════════════════════════════════════════════════════════════════
 
 	--- Register the LazyFile → BufReadPost/BufNewFile/BufWritePre mapping.
 	---@return boolean success Whether registration succeeded

@@ -13,90 +13,15 @@
 ---@see langs.typescript           TypeScript support (shared tooling: prettier, eslint)
 ---@see langs.python               Python support (same architecture pattern)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/angular.lua — Angular framework integration                       ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("angular") → {} if off      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Detection layers:                                               │    ║
---- ║  │  ├─ Project     angular.json or .angular-cli.json in cwd         │    ║
---- ║  │  ├─ Filetype    htmlangular (Neovim 0.10+ native detection)      │    ║
---- ║  │  ├─ Pattern     *.component.html, *.template.html → htmlangular  │    ║
---- ║  │  └─ Pkg runner  pnpm > yarn > bun > npm (lock file heuristic)    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (lazy-loaded on ft = "htmlangular"):                  │    ║
---- ║  │  ├─ LSP         angularls (Angular Language Service)             │    ║
---- ║  │  ├─ Formatter   prettier (conform.nvim)                          │    ║
---- ║  │  ├─ Linter      eslint_d (nvim-lint)                             │    ║
---- ║  │  └─ Treesitter  angular · html · typescript · css · scss         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps (buffer-local, <leader>l group, 15 bindings):           │    ║
---- ║  │  ├─ SERVE       r  ng serve --open                               │    ║
---- ║  │  │              R  Build (dev/prod config selection)             │    ║
---- ║  │  ├─ TEST        t  Unit tests (karma/jest)                       │    ║
---- ║  │  │              T  E2E tests                                     │    ║
---- ║  │  ├─ GENERATE    g  Generate schematic (13 types, interactive)    │    ║
---- ║  │  │              d  Destroy info (no CLI command exists)          │    ║
---- ║  │  ├─ QUALITY     l  ng lint                                       │    ║
---- ║  │  │              s  Type check (tsc --noEmit)                     │    ║
---- ║  │  │              a  Analyze bundle (3 analysis tools)             │    ║
---- ║  │  ├─ DEPS        u  Update (4 update strategies)                  │    ║
---- ║  │  │              p  Install package (runner-aware)                │    ║
---- ║  │  ├─ NAV         w  Switch component part (TS/HTML/CSS/spec)      │    ║
---- ║  │  ├─ CLI         c  Full command palette (16 commands)            │    ║
---- ║  │  └─ DOCS        i  Project info       h  Documentation browser   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Generate schematics (13 types):                                 │    ║
---- ║  │  ├─ component (c)   service (s)     module (m)                   │    ║
---- ║  │  ├─ directive (d)   pipe (p)        guard (g)                    │    ║
---- ║  │  ├─ interceptor     resolver        interface (i)                │    ║
---- ║  │  ├─ class (cl)      enum (e)        library (lib)                │    ║
---- ║  │  └─ application                                                  │    ║
---- ║  │  Component options: Standalone · Inline template/style · Skip    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Component part switching:                                       │    ║
---- ║  │  ├─ .component.ts    ↔  TypeScript logic                         │    ║
---- ║  │  ├─ .component.html  ↔  Template                                 │    ║
---- ║  │  ├─ .component.scss  ↔  Styles (SCSS / CSS / Less)               │    ║
---- ║  │  └─ .spec.ts         ↔  Tests                                    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Mini.align integration:                                         │    ║
---- ║  │  ├─ Preset: angular_bindings (align on '=')                      │    ║
---- ║  │  └─ <leader>aL  Align Angular template bindings                  │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Project info detection:                                                 ║
---- ║  ├─ @angular/core version from package.json                              ║
---- ║  ├─ Features: PWA (ngsw-config.json), E2E (e2e/), SSR, i18n              ║
---- ║  └─ Tools: ng, tsc, prettier, eslint (executable checks)                 ║
---- ║                                                                          ║
---- ║  Documentation references (7):                                           ║
---- ║  ├─ Angular Docs · API Reference · CLI Reference                         ║
---- ║  ├─ RxJS Docs · NgRx (State Management)                                  ║
---- ║  └─ Angular Material · Angular Update Guide                              ║
---- ║                                                                          ║
---- ║  Buffer options (set on FileType htmlangular):                           ║
---- ║  • 2 spaces, expandtab       (Angular template convention)               ║
---- ║  • colorcolumn=120            (Angular style guide line length)          ║
---- ║  • treesitter foldexpr        (foldmethod=expr, foldlevel=99)            ║
---- ║  • commentstring="<!-- %s -->" (HTML comment syntax)                     ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Angular support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("angular") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -104,16 +29,13 @@ local icons = require("core.icons")
 ---@type string Angular Nerd Font icon (trailing whitespace stripped)
 local ng_icon = icons.lang.angular:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group as " Angular" in which-key for
 -- htmlangular buffers. All lang_map() calls below bind into this group.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("htmlangular", "Angular", ng_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS — DETECTION
 --
 -- Project detection, package runner resolution, and Angular CLI location.
@@ -124,7 +46,6 @@ keys.lang_group("htmlangular", "Angular", ng_icon)
 -- ├─ Project:  angular.json (v6+) or .angular-cli.json (v5)
 -- ├─ Runner:   pnpm-lock.yaml > yarn.lock > bun.lockb > npm (fallback)
 -- └─ CLI:      local node_modules/.bin/ng > global ng > npx ng
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect if the current working directory is an Angular project.
 ---
@@ -199,12 +120,10 @@ local function check_ng()
 	return ng_cmd()
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SERVE / BUILD
 --
 -- Development server and production build commands.
 -- Both use the Angular CLI resolved by check_ng().
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start the Angular development server with auto-open.
 ---
@@ -235,13 +154,11 @@ keys.lang_map("htmlangular", "n", "<leader>lR", function()
 	end)
 end, { desc = icons.dev.Build .. " Build" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Unit and end-to-end test execution.
 -- Unit tests use the configured test runner (Karma or Jest).
 -- E2E tests use the configured e2e framework (Protractor, Cypress, etc.).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run unit tests via `ng test`.
 ---
@@ -267,7 +184,6 @@ keys.lang_map("htmlangular", "n", "<leader>lT", function()
 	vim.cmd.terminal(cmd .. " e2e")
 end, { desc = icons.dev.Test .. " E2E test" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — GENERATE
 --
 -- Interactive schematic generator supporting 13 Angular schematic types.
@@ -279,7 +195,6 @@ end, { desc = icons.dev.Test .. " E2E test" })
 -- ├─ pipe (p)        guard (g)       interceptor    resolver
 -- ├─ interface (i)   class (cl)      enum (e)       library (lib)
 -- └─ application
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Generate an Angular schematic via interactive multi-step UI.
 ---
@@ -364,12 +279,10 @@ keys.lang_map("htmlangular", "n", "<leader>ld", function()
 	)
 end, { desc = ng_icon .. " Destroy (info)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — QUALITY (LINT / TYPE CHECK / ANALYZE)
 --
 -- Code quality tools: Angular linter, TypeScript type checking,
 -- and bundle size analysis with multiple tool options.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the Angular linter via `ng lint`.
 ---
@@ -446,12 +359,10 @@ keys.lang_map("htmlangular", "n", "<leader>la", function()
 	)
 end, { desc = ng_icon .. " Analyze bundle" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEPENDENCIES (UPDATE / INSTALL)
 --
 -- Dependency management: update Angular packages and install new ones.
 -- All commands are package-runner-aware (npm / pnpm / yarn / bun).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Update Angular packages with interactive strategy selection.
 ---
@@ -516,7 +427,6 @@ keys.lang_map("htmlangular", "n", "<leader>lp", function()
 	end)
 end, { desc = icons.ui.Package .. " Install package" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — NAVIGATION (COMPONENT PART SWITCHING)
 --
 -- Angular components consist of multiple co-located files sharing a
@@ -530,7 +440,6 @@ end, { desc = icons.ui.Package .. " Install package" })
 -- ├─ .component.css   → Styles (CSS)
 -- ├─ .component.less  → Styles (Less)
 -- └─ .spec.ts         → Unit tests
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Switch between component-related files.
 ---
@@ -589,7 +498,6 @@ keys.lang_map("htmlangular", "n", "<leader>lw", function()
 	)
 end, { desc = ng_icon .. " Switch component part" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CLI COMMAND PALETTE
 --
 -- Full command palette with 16 pre-configured Angular CLI and package
@@ -605,7 +513,6 @@ end, { desc = ng_icon .. " Switch component part" })
 -- ├─ Deploy:   deploy
 -- ├─ Info:     config list, version
 -- └─ Package:  install, outdated, audit
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Angular CLI command palette.
 ---
@@ -657,13 +564,11 @@ keys.lang_map("htmlangular", "n", "<leader>lc", function()
 	)
 end, { desc = ng_icon .. " CLI commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — INFO / DOCUMENTATION
 --
 -- Project introspection and external documentation access.
 -- Info detects: Angular version, project features (PWA, SSR, i18n, E2E),
 -- and tool availability (ng, tsc, prettier, eslint).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show detailed Angular project information.
 ---
@@ -758,7 +663,6 @@ keys.lang_map("htmlangular", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Angular-specific alignment presets when mini.align is
@@ -766,7 +670,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Preset: angular_bindings — align Angular template attribute bindings
 -- on the '=' character (e.g. `[ngClass]="..."`, `(click)="..."`).
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -798,7 +701,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -806,16 +708,12 @@ end
 -- parts (servers, formatters, linters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Angular                │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (angularls added to servers)      │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.htmlangular)    │
 -- │ nvim-lint          │ opts merge (linters_by_ft.htmlangular)       │
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Angular
 return {
@@ -823,7 +721,6 @@ return {
 	-- angularls: Angular Language Service providing completions,
 	-- diagnostics, go-to-definition, and template type checking
 	-- for Angular templates and TypeScript files.
-	-- ──────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -880,7 +777,6 @@ return {
 	-- ── MASON TOOLS ───────────────────────────────────────────────────
 	-- Ensures Angular Language Server, Prettier, and ESLint LSP are
 	-- installed and managed by Mason.
-	-- ──────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -896,7 +792,6 @@ return {
 	-- Prettier for Angular templates (htmlangular filetype).
 	-- Prettier auto-detects Angular template syntax and handles
 	-- interpolation brackets, structural directives, and pipes.
-	-- ──────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -911,7 +806,6 @@ return {
 	-- eslint_d (daemon mode) for fast Angular template linting.
 	-- Requires @angular-eslint to be configured in the project's
 	-- .eslintrc or eslint.config.js.
-	-- ──────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -927,7 +821,6 @@ return {
 	-- html:       Base HTML parsing (inherited by angular parser)
 	-- typescript: Component class files
 	-- css/scss:   Component styles
-	-- ──────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

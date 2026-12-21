@@ -14,121 +14,18 @@
 ---@see plugins.lsp                LSP hover, signature, progress rendered through Noice
 ---@see plugins.completion.cmp     Documentation popup override via Noice
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/ui/noice.lua — Command line & notification system               ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  noice.nvim (folke/noice.nvim)                                   │    ║
---- ║  │                                                                  │    ║
---- ║  │  UI Overrides:                                                   │    ║
---- ║  │  ├─ Cmdline → floating popup (command palette style)             │    ║
---- ║  │  │  ├─ :command   → ChevronRight icon, vim lang                  │    ║
---- ║  │  │  ├─ /search ↓  → Search + ArrowDown, regex lang               │    ║
---- ║  │  │  ├─ ?search ↑  → Search + ArrowUp, regex lang                 │    ║
---- ║  │  │  ├─ :!shell    → Terminal icon, bash lang                     │    ║
---- ║  │  │  ├─ :lua       → Lua icon, lua lang                           │    ║
---- ║  │  │  ├─ :help      → Note icon                                    │    ║
---- ║  │  │  ├─ :%s/       → Pencil icon, regex lang                      │    ║
---- ║  │  │  └─ input      → Pencil icon, text lang                       │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Messages → notify (default), mini (transient), split (long)  │    ║
---- ║  │  ├─ Popupmenu → nui backend with kind icons                      │    ║
---- ║  │  └─ Notifications → replace + merge for dedup                    │    ║
---- ║  │                                                                  │    ║
---- ║  │  LSP Integration:                                                │    ║
---- ║  │  ├─ Hover documentation (bordered, scrollable)                   │    ║
---- ║  │  ├─ Signature help (auto-open with luasnip, throttled)           │    ║
---- ║  │  ├─ Progress (mini view, 30fps throttle, replace+merge)          │    ║
---- ║  │  ├─ Messages → notify view                                       │    ║
---- ║  │  └─ Markdown overrides (stylize, convert, cmp docs)              │    ║
---- ║  │                                                                  │    ║
---- ║  │  Views (8 custom configurations):                                │    ║
---- ║  │  ├─ cmdline_popup    — centered 40%, width 70                    │    ║
---- ║  │  ├─ cmdline_popupmenu — centered 50%, max 15 items               │    ║
---- ║  │  ├─ mini             — bottom-right, 3s timeout, winblend 15     │    ║
---- ║  │  ├─ hover            — offset (2,2), max 80×20, word wrap        │    ║
---- ║  │  ├─ split            — 40% height, q/Esc to close                │    ║
---- ║  │  ├─ popup            — centered 80%×60%, editor-relative         │    ║
---- ║  │  ├─ confirm          — centered, auto-size, zindex 210           │    ║
---- ║  │  └─ notify           — fallback to mini, replace+merge           │    ║
---- ║  │                                                                  │    ║
---- ║  │  Smart Routes (20 rules):                                        │    ║
---- ║  │  ├─ Skip: written, fewer/more lines, yanked, search_count        │    ║
---- ║  │  │       Already at, search hit, No information, query,          │    ║
---- ║  │  │       No matching autocommands                                │    ║
---- ║  │  ├─ Mini: E486 (not found), wmsg, lsp progress, return_prompt    │    ║
---- ║  │  ├─ Split: messages > 15 lines (enter = true)                    │    ║
---- ║  │  ├─ Notify: macro recording (replace+merge, 2s timeout)          │    ║
---- ║  │  └─ Notify: error messages (level = ERROR)                       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Format Templates (8):                                           │    ║
---- ║  │  ├─ default, notify, details, telescope, telescope_preview       │    ║
---- ║  │  ├─ lsp_progress, lsp_progress_done, fidget                      │    ║
---- ║  │  └─ Done marker: ✓ icon from core.icons                          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Presets:                                                        │    ║
---- ║  │  ├─ command_palette     — cmdline as centered popup              │    ║
---- ║  │  ├─ bottom_search       — search at bottom of screen             │    ║
---- ║  │  ├─ long_message_to_split — auto-split long outputs              │    ║
---- ║  │  ├─ inc_rename          — incremental rename UI                  │    ║
---- ║  │  └─ lsp_doc_border      — bordered LSP documentation             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Visual Layer (33 custom highlight groups):                      │    ║
---- ║  │  ├─ Cmdline:  Popup, Border, Title, Icon (5 variants)            │    ║
---- ║  │  ├─ Mini:     italic comment style on CursorLine bg              │    ║
---- ║  │  ├─ Hover:    NormalFloat bg with DiagnosticInfo border          │    ║
---- ║  │  ├─ Split:    Normal bg with Comment border                      │    ║
---- ║  │  ├─ Popup:    NormalFloat bg with Function border                │    ║
---- ║  │  ├─ Popupmenu: Pmenu bg, Special match highlight                 │    ║
---- ║  │  ├─ Confirm:  NormalFloat bg with DiagnosticWarn border          │    ║
---- ║  │  ├─ Format:   Title, Date, Event, Kind, Progress                 │    ║
---- ║  │  ├─ LSP:      Spinner, Title, Client                             │    ║
---- ║  │  └─ Misc:     Scrollbar, VirtualText                             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps (12 bindings):                                          │    ║
---- ║  │  ├─ <S-Enter>     Redirect cmdline output to split               │    ║
---- ║  │  ├─ <leader>snl   Last message                                   │    ║
---- ║  │  ├─ <leader>snh   Message history                                │    ║
---- ║  │  ├─ <leader>sna   All messages                                   │    ║
---- ║  │  ├─ <leader>snd   Dismiss all notifications                      │    ║
---- ║  │  ├─ <leader>snt   Noice Telescope picker                         │    ║
---- ║  │  ├─ <leader>snp   LSP progress (filtered history)                │    ║
---- ║  │  ├─ <leader>sne   Errors only                                    │    ║
---- ║  │  ├─ <leader>sns   Noice stats / debug info                       │    ║
---- ║  │  ├─ <leader>snf   Filter messages by level (interactive)         │    ║
---- ║  │  ├─ <C-f>         Scroll LSP docs forward (4 lines)              │    ║
---- ║  │  └─ <C-b>         Scroll LSP docs backward (4 lines)             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Autocmds:                                                       │    ║
---- ║  │  └─ ColorScheme → re-apply all 33 highlight groups               │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Defensive Design:                                                       ║
---- ║  • All highlight extractions via pcall + cached per apply cycle          ║
---- ║  • Tokyo Night palette as ultimate color fallback                        ║
---- ║  • Telescope loaded lazily on first :Telescope noice call                ║
---- ║  • noice.lsp.scroll returns false to pass through to default C-f/C-b     ║
---- ║  • Notification replace+merge prevents flooding on rapid events          ║
---- ║  • Smart routes skip 10+ noise patterns to keep UI clean                 ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("noice") then return {} end
 
 local icons = require("core.icons")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
 --
 -- Loaded on VeryLazy. Dependencies:
 -- • nui.nvim:      required — popup/popupmenu backend
 -- • telescope.nvim: optional — loaded on demand for message picker
--- ═══════════════════════════════════════════════════════════════════════════
 
 return {
 	"folke/noice.nvim",
@@ -139,7 +36,6 @@ return {
 		{ "nvim-telescope/telescope.nvim", optional = true },
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- KEYMAPS
 	--
 	-- 12 bindings organized by function:
@@ -147,7 +43,6 @@ return {
 	-- • History:     last, all, filtered, errors, stats
 	-- • Integration: Telescope picker, LSP progress
 	-- • Navigation:  scroll LSP docs (C-f / C-b)
-	-- ═══════════════════════════════════════════════════════════════════
 
 	keys = {
 		-- ── Cmdline redirect ──────────────────────────────────────────
@@ -264,12 +159,10 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
 	--
 	-- Evaluated lazily at VeryLazy via function (not static table)
 	-- because border_style depends on runtime settings:get().
-	-- ═══════════════════════════════════════════════════════════════════
 
 	---@return table opts Noice configuration table
 	opts = function()
@@ -598,14 +491,12 @@ return {
 		}
 	end,
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- CONFIG
 	--
 	-- Post-setup pipeline:
 	-- 1. Initialize noice.nvim with merged options
 	-- 2. Apply theme-adaptive highlights (33 groups, cached)
 	-- 3. Register ColorScheme autocmd for highlight refresh
-	-- ═══════════════════════════════════════════════════════════════════
 
 	config = function(_, opts)
 		-- ── Step 1: Initialize noice.nvim ─────────────────────────────

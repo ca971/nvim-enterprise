@@ -12,86 +12,12 @@
 ---@see plugins.ai.avante Avante reads API keys from vim.env
 ---@see plugins.ai.codecompanion CodeCompanion reads API keys from vim.env
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  core/secrets.lua — Secure API key management with dotenv support        ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Secrets (module table, NOT a class — stateless utilities)       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Initialization pipeline (Secrets.init()):                       │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  1. Scan DEFAULT_PATHS for .env files                      │  │    ║
---- ║  │  │     ~/.config/nvim/.env → project .env                     │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  2. Permission check (Unix only)                           │  │    ║
---- ║  │  │     Warn if .env is not chmod 600 or 400                   │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  3. Parse dotenv with Lua string patterns                  │  │    ║
---- ║  │  │     KEY=value → vim.env.KEY = value                        │  │    ║
---- ║  │  │     Handles quotes, inline comments, whitespace            │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  4. Register user commands (:AIStatus, :AIReload)          │  │    ║
---- ║  │  │     Deferred via commands_registered guard                 │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Supported AI providers:                                         │    ║
---- ║  │  ├─ ANTHROPIC_API_KEY   → Claude                                 │    ║
---- ║  │  ├─ OPENAI_API_KEY      → GPT-5                                  │    ║
---- ║  │  ├─ GEMINI_API_KEY      → Gemini                                 │    ║
---- ║  │  ├─ DEEPSEEK_API_KEY    → DeepSeek                               │    ║
---- ║  │  ├─ DASHSCOPE_API_KEY   → Qwen                                   │    ║
---- ║  │  ├─ GLM_API_KEY         → GLM-5                                  │    ║
---- ║  │  ├─ MOONSHOT_API_KEY    → Kimi                                   │    ║
---- ║  │  └─ Ollama              → (no key — local inference)             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Dotenv parser features:                                         │    ║
---- ║  │  ├─ Single/double quoted values: KEY="value" or KEY='value'      │    ║
---- ║  │  ├─ Unquoted values with inline comment stripping: KEY=val #cmt  │    ║
---- ║  │  ├─ Comment lines (# ...) and empty lines skipped                │    ║
---- ║  │  ├─ Leading/trailing whitespace trimmed on keys and values       │    ║
---- ║  │  ├─ Shell env vars take precedence (unless override=true)        │    ║
---- ║  │  └─ Byte-level fast path: first byte check for # (ASCII 35)      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Security:                                                       │    ║
---- ║  │  ├─ Permission check: warns if .env is not 600 or 400 (Unix)     │    ║
---- ║  │  ├─ Masked display: shows first/last chars + *** for secrets     │    ║
---- ║  │  ├─ No secrets in logs — only masked output in :AIStatus         │    ║
---- ║  │  └─ Windows: permission check skipped (NTFS ACLs not checked)    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ Module table (not OOP) — secrets are stateless utilities     │    ║
---- ║  │  ├─ vim.uv (libuv) for file I/O — zero-copy, non-blocking        │    ║
---- ║  │  ├─ Lua string patterns (not regex) — fastest parsing option     │    ║
---- ║  │  ├─ Shell env vars preserved by default (no override) so         │    ║
---- ║  │  │  export KEY=val in shell always wins over .env                │    ║
---- ║  │  ├─ Cached references (uv, env, notify, fmt) to avoid            │    ║
---- ║  │  │  repeated global lookups in hot paths                         │    ║
---- ║  │  └─ commands_registered guard prevents double registration       │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • libuv fs_read for zero-copy file reading (no Vimscript overhead)      ║
---- ║  • Byte-level fast skip for comment lines (first byte == 35)             ║
---- ║  • Pre-computed SAFE_PERMS lookup table (no string comparison in loop)   ║
---- ║  • Pre-allocated lines table in status() (no repeated concatenation)     ║
---- ║  • Cached module-level references (uv, env, notify, fmt, rep)            ║
---- ║  • loaded_files tracked to avoid re-parsing same file                    ║
---- ║                                                                          ║
---- ║  User commands:                                                          ║
---- ║    :AIStatus     Show AI API keys status (masked) in a notification      ║
---- ║    :AISecrets    Alias for :AIStatus                                     ║
---- ║    :AIReload     Reload secrets from .env files and show status          ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local M = {}
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CACHED REFERENCES
 --
 -- Module-level locals for frequently accessed globals. Avoids
 -- repeated table lookups in hot paths (dotenv parser loop).
--- ═══════════════════════════════════════════════════════════════════════
 
 local uv = vim.uv or vim.loop
 local env = vim.env
@@ -99,13 +25,11 @@ local notify = vim.notify
 local fmt = string.format
 local rep = string.rep
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CONSTANTS
 --
 -- AI_KEYS defines the known AI providers and their environment
 -- variable names. DEFAULT_PATHS lists the .env file locations
 -- to scan (config dir first, then project root).
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Known AI provider API key definitions.
 ---
@@ -146,12 +70,10 @@ local SAFE_PERMS = { ["600"] = true, ["400"] = true }
 ---@private
 local IS_WINDOWS = vim.fn.has("win32") == 1
 
--- ═══════════════════════════════════════════════════════════════════════
 -- INTERNAL STATE
 --
 -- Tracks loaded file paths (for status display) and command
 -- registration guard (prevents double registration).
--- ═══════════════════════════════════════════════════════════════════════
 
 --- List of .env file paths that were successfully loaded (display paths).
 ---@type string[]
@@ -163,13 +85,11 @@ local loaded_files = {}
 ---@private
 local commands_registered = false
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PERMISSION CHECK
 --
 -- Unix-only security check. Warns if .env file permissions are
 -- too permissive (readable by group or others). Skipped entirely
 -- on Windows where NTFS ACLs are not inspected.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Check if a file has secure Unix permissions (600 or 400).
 ---
@@ -190,7 +110,6 @@ local function check_permissions(path)
 	return SAFE_PERMS[perms] == true, perms
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- DOTENV PARSER
 --
 -- Fast .env file parser using libuv for file I/O and Lua string
@@ -202,7 +121,6 @@ end
 --
 -- Performance: byte-level fast path skips comment lines by checking
 -- the first byte (ASCII 35 = '#') before any pattern matching.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Parse and load a .env file into `vim.env`.
 ---
@@ -293,12 +211,10 @@ function M.load_dotenv(path, opts)
 	return true, count
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- BULK LOADER
 --
 -- Scans all DEFAULT_PATHS and loads each .env file found.
 -- Aggregates the total count of variables set across all files.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Load secrets from all default .env file paths.
 ---
@@ -330,13 +246,11 @@ function M.load_all(opts)
 	return total
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- KEY VALIDATION
 --
 -- Utilities for checking key availability and counting configured
 -- providers. Used by :AIStatus and by AI plugins to determine
 -- which providers are available at runtime.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Check if an API key environment variable is set and non-empty.
 ---
@@ -360,13 +274,11 @@ function M.count_keys()
 	return available, #keys
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- MASKED DISPLAY
 --
 -- Security-conscious display of API keys. Shows enough characters
 -- for identification (first 7 + last 3) while hiding the rest.
 -- Short keys (≤10 chars) show only the first 3 characters.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Get a masked representation of an API key for safe display.
 ---
@@ -385,14 +297,12 @@ function M.masked(env_var)
 	return val:sub(1, 7) .. "***…" .. val:sub(-3)
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- STATUS DISPLAY
 --
 -- Renders a formatted notification showing all known AI providers,
 -- their API key status (set/unset), masked key values, and the
 -- list of .env files that were loaded. Uses pre-allocated table
 -- building for performance.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Display a formatted status notification for all AI API keys.
 ---
@@ -442,13 +352,11 @@ function M.status()
 	notify(table.concat(lines, "\n"), vim.log.levels.INFO, { title = "AI Secrets" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- USER COMMANDS
 --
 -- Registered lazily via setup_commands(). The commands_registered
 -- guard prevents double registration when init() is called
 -- multiple times (e.g., during reload).
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Register user commands for secrets management.
 ---
@@ -488,12 +396,10 @@ function M.setup_commands()
 	end, { desc = "🔐 Reload AI secrets from .env files" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- INITIALIZATION
 --
 -- Single entry point called from core/bootstrap.lua.
 -- Loads all .env files and registers user commands.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Initialize the secrets module — load .env files and register commands.
 ---

@@ -14,80 +14,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.prisma             Prisma language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/r.lua — R language support                                        ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("r") → {} if off            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "r" / "rmd"):                │    ║
---- ║  │  ├─ LSP          r_language_server (completions, diagnostics,    │    ║
---- ║  │  │               rich documentation, code actions)               │    ║
---- ║  │  ├─ Formatter    styler (via LSP or CLI)                         │    ║
---- ║  │  ├─ Linter       lintr (via LSP diagnostics + CLI keymap)        │    ║
---- ║  │  ├─ Treesitter   r · rnoweb parsers                              │    ║
---- ║  │  └─ Extras       renv management · Rmarkdown/Quarto rendering    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run file (Rscript)   R  Run with arguments      │    ║
---- ║  │  │            e  Execute line/selection                          │    ║
---- ║  │  ├─ REPL      c  R console (--no-save)                           │    ║
---- ║  │  │            s  Source file into R session                      │    ║
---- ║  │  ├─ TEST      t  Run tests (testthat::test_local)                │    ║
---- ║  │  ├─ PACKAGES  p  Install CRAN packages (prompted)                │    ║
---- ║  │  ├─ RENV      d  Renv commands picker (6 actions)                │    ║
---- ║  │  │               init · snapshot · restore · status · update ·   │    ║
---- ║  │  │               clean                                           │    ║
---- ║  │  ├─ RENDER    k  Render Rmarkdown/Quarto document                │    ║
---- ║  │  ├─ LINT      l  Run lintr on current file                       │    ║
---- ║  │  ├─ INFO      i  R session info (sessionInfo)                    │    ║
---- ║  │  └─ DOCS      h  Documentation browser (rdocumentation, CRAN,    │    ║
---- ║  │                  Tidyverse, R4DS, cheatsheets + word search)     │    ║
---- ║  │                                                                  │    ║
---- ║  │  R CLI resolution:                                               │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. Rscript / R  → system PATH executable check          │    │    ║
---- ║  │  │  2. nil           → user notification with error         │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Render pipeline:                                                │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. .qmd + quarto available → quarto render              │    │    ║
---- ║  │  │  2. .Rmd / fallback         → rmarkdown::render()        │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType r / rmd):                           ║
---- ║  • colorcolumn=80, textwidth=80    (Tidyverse style guide)               ║
---- ║  • tabstop=2, shiftwidth=2         (2-space indentation)                 ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • commentstring="# %s"            (R uses # comments)                   ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .r, .R          → r                                                   ║
---- ║  • .rmd, .Rmd, .qmd → rmd                                                ║
---- ║  • .Rprofile, .Renviron → r                                              ║
---- ║                                                                          ║
---- ║  Conditional loading:                                                    ║
---- ║  • LSP + Mason install only when `R` executable is found in PATH         ║
---- ║  • Treesitter parsers always installed (no runtime dependency)           ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if R support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("r") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local has_executable = require("core.utils").has_executable
 local keys = require("core.keymaps")
@@ -99,22 +34,18 @@ local r_icon = icons.lang.r:gsub("%s+$", "")
 ---@type string[] Filetypes covered by this module (R + R Markdown)
 local r_fts = { "r", "rmd" }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUPS
 --
 -- Registers the <leader>l group label for R and R Markdown buffers.
 -- Both filetypes share the same icon and keymap prefix.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("r", "R", r_icon)
 keys.lang_group("rmd", "R Markdown", r_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the R runtime (`Rscript`) is available in PATH.
 ---
@@ -153,12 +84,10 @@ local function escape_r_string(str)
 	return str:gsub('"', '\\"')
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
 --
 -- File execution and line/selection evaluation via Rscript.
 -- All keymaps open a terminal split for output.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current R file with Rscript in a terminal split.
 ---
@@ -214,13 +143,11 @@ keys.lang_map(r_fts, "v", "<leader>le", function()
 	vim.cmd.terminal("Rscript -e " .. vim.fn.shellescape(code))
 end, { desc = r_icon .. " Execute selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL / SOURCE
 --
 -- Interactive R console and file sourcing.
 -- The console runs R with `--no-save` to avoid polluting the workspace.
 -- Source uses R's `source()` function for proper evaluation context.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open an interactive R console in a terminal split.
 ---
@@ -246,13 +173,11 @@ keys.lang_map(r_fts, "n", "<leader>ls", function()
 	vim.cmd.terminal("Rscript -e 'source(\"" .. escape_r_string(file) .. "\")'")
 end, { desc = r_icon .. " Source file" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via testthat. Runs the full local test suite.
 -- Uses `testthat::test_local()` which auto-discovers test files
 -- in the `tests/testthat/` directory.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the local test suite with testthat.
 ---
@@ -266,13 +191,11 @@ keys.lang_map(r_fts, "n", "<leader>lt", function()
 	vim.cmd.terminal("Rscript -e 'testthat::test_local()'")
 end, { desc = icons.dev.Test .. " Test (testthat)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — PACKAGES / RENV
 --
 -- CRAN package installation and renv environment management.
 -- Package install supports multiple comma/space-separated names.
 -- Renv provides a picker with 6 common operations.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Install CRAN packages by name.
 ---
@@ -335,13 +258,11 @@ keys.lang_map(r_fts, "n", "<leader>ld", function()
 	)
 end, { desc = r_icon .. " Renv" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RENDER / LINT
 --
 -- Document rendering (Rmarkdown / Quarto) and static analysis.
 -- Render auto-detects the document type and selects the appropriate
 -- pipeline (quarto for .qmd, rmarkdown::render for .Rmd).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Render the current Rmarkdown or Quarto document.
 ---
@@ -378,13 +299,11 @@ keys.lang_map(r_fts, "n", "<leader>ll", function()
 	vim.cmd.terminal("Rscript -e 'lintr::lint(\"" .. escape_r_string(file) .. "\")'")
 end, { desc = r_icon .. " Lint (lintr)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — INFO / DOCUMENTATION
 --
 -- R session information and external documentation access.
 -- Session info displays R version, loaded packages, and platform.
 -- Documentation links open in the system browser via `vim.ui.open()`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Display R session information.
 ---
@@ -444,7 +363,6 @@ keys.lang_map(r_fts, "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers R-specific alignment presets for mini.align:
@@ -452,7 +370,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -484,7 +401,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -492,13 +408,10 @@ end
 -- parts (servers, parsers, filetype extensions, buffer options).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for R                      │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts fn (server added only if R executable) │
 -- │ mason.nvim         │ opts fn (tool added only if R executable)   │
 -- │ nvim-treesitter    │ opts merge (parsers always ensured)         │
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- Conditional loading:
 -- • LSP server and Mason tool are only configured when the `R`
@@ -506,7 +419,6 @@ end
 --   where R is not installed but the language is enabled in settings.
 -- • Treesitter parsers are always installed (lightweight, no runtime
 --   dependency on R).
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for R
 return {
@@ -514,7 +426,6 @@ return {
 	-- r_language_server: completions, diagnostics, rich documentation,
 	-- code actions, and formatting via the languageserver R package.
 	-- Only configured when R is available in PATH.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = function(_, opts)
@@ -581,7 +492,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures r-languageserver is installed via Mason, but only when
 	-- the R executable is available (avoids install errors).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = function(_, opts)
@@ -594,7 +504,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- r:      syntax highlighting, folding, text objects
 	-- rnoweb: Sweave (.Rnw) document support
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

@@ -13,81 +13,15 @@
 ---@see langs.rust               Rust language support (same systems-level architecture)
 ---@see langs.c                  C language support (shared DAP adapter: codelldb)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/zig.lua — Zig language support                                    ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("zig") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "zig"):                      │    ║
---- ║  │  ├─ LSP          zls          (Zig Language Server)              │    ║
---- ║  │  ├─ Formatter    zigfmt       (zig fmt, built-in via zls)        │    ║
---- ║  │  ├─ Linter       zls          (via LSP diagnostics + warn_style) │    ║
---- ║  │  ├─ Treesitter   zig parser                                      │    ║
---- ║  │  └─ DAP          codelldb / lldb-vscode (native debugger)        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run (build run / zig run)  R  Run with args     │    ║
---- ║  │  │            c  Quick run (single file)                         │    ║
---- ║  │  ├─ BUILD     b  Build (build / build-exe)                       │    ║
---- ║  │  ├─ TEST      t  Test (build test / zig test) T  Test at cursor  │    ║
---- ║  │  ├─ DEBUG     d  Debug (codelldb / lldb / gdb fallback)          │    ║
---- ║  │  ├─ EMIT      e  Emit assembly               a  Emit LLVM IR     │    ║
---- ║  │  ├─ DEPS      p  Fetch dependencies           s  Build steps     │    ║
---- ║  │  ├─ FORMAT    f  Format (zig fmt)                                │    ║
---- ║  │  └─ DOCS      i  Zig info                    h  Documentation    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Build system detection:                                         │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  has_build_zig() checks CWD for build.zig                │    │    ║
---- ║  │  │  When detected (project mode):                           │    │    ║
---- ║  │  │  • Run    → zig build run [-- args]                      │    │    ║
---- ║  │  │  • Build  → zig build                                    │    │    ║
---- ║  │  │  • Test   → zig build test                               │    │    ║
---- ║  │  │  • Debug  → zig build + launch zig-out/bin/*             │    │    ║
---- ║  │  │  When absent (single-file mode):                         │    │    ║
---- ║  │  │  • Run    → zig run <file> [-- args]                     │    │    ║
---- ║  │  │  • Build  → zig build-exe <file>                         │    │    ║
---- ║  │  │  • Test   → zig test <file>                              │    │    ║
---- ║  │  │  • Debug  → zig build-exe <file> + lldb/gdb              │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  DAP integration flow:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. Try nvim-dap with codelldb (Mason) or lldb-vscode    │    │    ║
---- ║  │  │  2. If nvim-dap unavailable → fallback to terminal       │    │    ║
---- ║  │  │     lldb or gdb with debug-info binary                   │    │    ║
---- ║  │  │  3. All core DAP keymaps become active when dap loads:   │    │    ║
---- ║  │  │     <leader>dc · <leader>db · F5 · F9 · etc.             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType zig):                               ║
---- ║  • colorcolumn=100, textwidth=100  (Zig community convention)            ║
---- ║  • tabstop=4, shiftwidth=4         (Zig standard: 4-space indent)        ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • commentstring=// %s             (Zig line comment format)             ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .zig, .zon → zig                                                      ║
---- ║  • build.zig, build.zig.zon → zig                                        ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Zig support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("zig") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -95,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Zig Nerd Font icon (trailing whitespace stripped)
 local zig_icon = icons.lang.zig:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Zig buffers.
 -- The group is buffer-local and only visible when filetype == "zig".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("zig", "Zig", zig_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the `zig` compiler is available on the system.
 ---
@@ -160,13 +90,11 @@ local function notify_no_build_zig()
 	vim.notify("No build.zig found", vim.log.levels.INFO, { title = "Zig" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN / BUILD
 --
 -- File execution and project build commands.
 -- Automatically switches between project mode (build.zig) and
 -- single-file mode based on `has_build_zig()`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current Zig project or file.
 ---
@@ -235,12 +163,10 @@ keys.lang_map("zig", "n", "<leader>lc", function()
 	vim.cmd.terminal("zig run " .. vim.fn.shellescape(vim.fn.expand("%:p")))
 end, { desc = icons.ui.Terminal .. " Quick run" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via the Zig build system or single-file test runner.
 -- Supports test filtering by name extracted from the current line.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the full test suite.
 ---
@@ -285,7 +211,6 @@ keys.lang_map("zig", "n", "<leader>lT", function()
 	vim.cmd.terminal("zig test " .. vim.fn.shellescape(file) .. " --test-filter " .. vim.fn.shellescape(test_name))
 end, { desc = icons.dev.Test .. " Test under cursor" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via codelldb (Mason) or lldb-vscode, with a terminal
@@ -294,7 +219,6 @@ end, { desc = icons.dev.Test .. " Test under cursor" })
 -- Build system detection determines how the debug binary is produced:
 -- - Project mode:    `zig build` → launch `zig-out/bin/*`
 -- - Single-file:     `zig build-exe <file>` → launch `<file_stem>`
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start a debug session for the current project or file.
 ---
@@ -350,12 +274,10 @@ keys.lang_map("zig", "n", "<leader>ld", function()
 	end
 end, { desc = icons.dev.Debug .. " Debug" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — EMIT / INSPECT
 --
 -- Low-level compiler output inspection: assembly and LLVM IR.
 -- Useful for performance analysis and understanding code generation.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Emit x86-64 assembly for the current file.
 ---
@@ -382,12 +304,10 @@ keys.lang_map("zig", "n", "<leader>la", function()
 	vim.cmd.terminal("zig build-exe " .. vim.fn.shellescape(file) .. " -femit-llvm-ir -fno-emit-bin 2>&1 | head -200")
 end, { desc = zig_icon .. " Emit LLVM IR" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEPENDENCIES / BUILD STEPS
 --
 -- Build system utilities: dependency fetching and build step listing.
 -- Both require a `build.zig` file in the current working directory.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Fetch project dependencies via `zig build --fetch`.
 ---
@@ -417,12 +337,10 @@ keys.lang_map("zig", "n", "<leader>ls", function()
 	vim.cmd.terminal("zig build --help")
 end, { desc = zig_icon .. " Build steps" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FORMAT
 --
 -- Manual formatting via `zig fmt`. Also available automatically
 -- through conform.nvim (configured in the specs below).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Format the current file with `zig fmt`.
 ---
@@ -438,11 +356,9 @@ keys.lang_map("zig", "n", "<leader>lf", function()
 	vim.notify("Formatted", vim.log.levels.INFO, { title = "Zig" })
 end, { desc = zig_icon .. " Format" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Zig toolchain info display and external documentation browser access.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show Zig toolchain information.
 ---
@@ -522,7 +438,6 @@ keys.lang_map("zig", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Zig-specific alignment presets for mini.align:
@@ -531,7 +446,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -574,7 +488,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -582,20 +495,16 @@ end
 -- parts (servers, formatters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Zig                     │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (zls server added on require)     │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.zig)            │
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: No separate linter spec — zls provides real-time diagnostics
 -- via LSP (including warn_style for style violations).
 -- NOTE: DAP adapter (codelldb) is expected to be installed via Mason
 -- by the C/C++ or Rust lang module, or manually.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Zig
 return {
@@ -603,7 +512,6 @@ return {
 	-- zls: Zig Language Server
 	-- Provides completions, diagnostics, hover, go-to-definition,
 	-- format-on-save, import detection, and style warnings.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -660,7 +568,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures zls is installed via Mason. The zig compiler itself must
 	-- be installed system-wide (zigup, brew, or manual download).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -674,7 +581,6 @@ return {
 	-- zigfmt: the canonical Zig formatter (`zig fmt`), enforces the
 	-- single official code style. Also available via the <leader>lf
 	-- keymap and zls format-on-save.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -688,7 +594,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- zig: syntax highlighting, folding, text objects, and AST-based
 	--      navigation for Zig source files
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

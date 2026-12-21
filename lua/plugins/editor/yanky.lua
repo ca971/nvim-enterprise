@@ -5,50 +5,10 @@
 ---@since 2026-03
 ---@see https://github.com/gbprod/yanky.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/yanky.lua — Yank ring & enhanced put                     ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  yanky.nvim                                                      │    ║
---- ║  │  ├─ Ring storage         (sqlite or memory-backed)               │    ║
---- ║  │  ├─ Enhanced put         (p/P with highlight feedback)           │    ║
---- ║  │  ├─ Yank history cycle   ([y / ]y after paste)                   │    ║
---- ║  │  ├─ System clipboard     (synced with ring)                      │    ║
---- ║  │  └─ Telescope picker     (<Space>sy — search yank history)       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps:                                                        │    ║
---- ║  │  ┌────────────┬──────────────────────────────────────────┐       │    ║
---- ║  │  │ Key        │ Action                                   │       │    ║
---- ║  │  ├────────────┼──────────────────────────────────────────┤       │    ║
---- ║  │  │ p          │ Yanky put after (replaces default)       │       │    ║
---- ║  │  │ P          │ Yanky put before (replaces default)      │       │    ║
---- ║  │  │ gp         │ Yanky gput after (cursor after text)     │       │    ║
---- ║  │  │ gP         │ Yanky gput before (cursor after text)    │       │    ║
---- ║  │  │ [y         │ Cycle yank ring backward                 │       │    ║
---- ║  │  │ ]y         │ Cycle yank ring forward                  │       │    ║
---- ║  │  │ <Space>sy  │ Telescope: yank history                  │       │    ║
---- ║  │  └────────────┴──────────────────────────────────────────┘       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Note: Visual mode p retains the "_dP behavior via remap.        │    ║
---- ║  │  The <Space>p / <Space>P clipboard keymaps are preserved         │    ║
---- ║  │  (yanky handles the default p/P only).                           │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ Ring stored in shada (persists across sessions)              │    ║
---- ║  │  ├─ Highlight on put (brief flash confirms paste location)       │    ║
---- ║  │  ├─ System clipboard synced to ring (no lost clipboard)          │    ║
---- ║  │  ├─ Telescope integration for browsing full history              │    ║
---- ║  │  └─ Visual mode p still uses "_dP (no overwrite of yanked)       │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("yanky") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CONSTANTS
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Number of entries to keep in the yank ring.
 ---@type integer
@@ -60,9 +20,7 @@ local RING_SIZE = 100
 ---@private
 local HIGHLIGHT_DURATION = 200
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════
 
 return {
 	"gbprod/yanky.nvim",

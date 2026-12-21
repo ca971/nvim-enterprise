@@ -1,15 +1,6 @@
--- ╔══════════════════════════════════════════════════════════════════╗
--- ║  User settings: bly
--- ║                                                                  ║
--- ║  These values are deep-merged over the root settings.lua.        ║
--- ║  Only include keys you want to override.                         ║
--- ╚══════════════════════════════════════════════════════════════════╝
-
 ---@type NvimEnterpriseSettings
 return {
-	-- ┌──────────────────────────────────────────────────────────────┐
 	-- │ Example overrides (uncomment and modify as needed):         │
-	-- └──────────────────────────────────────────────────────────────┘
 
 	-- ui = {
 	--   colorscheme = "tokyonight",

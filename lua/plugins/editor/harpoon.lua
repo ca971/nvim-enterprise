@@ -13,96 +13,23 @@
 ---
 ---@see https://github.com/ThePrimeagen/harpoon/tree/harpoon2
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/harpoon.lua — Quick file switcher                        ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  harpoon2                                                        │    ║
---- ║  │                                                                  │    ║
---- ║  │  • Persistent file marks (survive nvim restarts)                 │    ║
---- ║  │  • Per-project mark lists (tied to git root / cwd)               │    ║
---- ║  │  • Quick menu for reordering / removing marks                    │    ║
---- ║  │  • Instant jump to marked files (1–5)                            │    ║
---- ║  │  • Circular next/prev navigation (]H / [H)                       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Project key resolution:                                         │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. Search upward for root markers:                      │    │    ║
---- ║  │  │     .git, Makefile, package.json, Cargo.toml, go.mod     │    │    ║
---- ║  │  │  2. Fallback to vim.uv.cwd()                             │    │    ║
---- ║  │  │  3. Each unique key → separate harpoon mark list         │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Quick menu UI:                                                  │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │            ╭───── 󰃀 Harpoon ─────╮                       │    │    ║
---- ║  │  │            │ 1  lua/init.lua     │                       │    │    ║
---- ║  │  │            │ 2  lua/settings.lua │                       │    │    ║
---- ║  │  │            │ 3  lua/keymaps.lua  │                       │    │    ║
---- ║  │  │            ╰─────────────────────╯                       │    │    ║
---- ║  │  │  • Rounded borders from core/icons.lua                   │    │    ║
---- ║  │  │  • Line numbers ON, cursorline ON                        │    │    ║
---- ║  │  │  • Drag to reorder, dd to remove, q to close             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Complements (does NOT replace):                                 │    ║
---- ║  │  ├─ <M-1>–<M-9>  Bufferline positional jump (volatile, resets)   │    ║
---- ║  │  ├─ <Space>sm     Vim marks (snacks picker)                      │    ║
---- ║  │  ├─ <Space>bj     Buffer pick (bufferline — visual pick)         │    ║
---- ║  │  └─ <Space>fb     Buffer list (telescope — fuzzy search)         │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Keys-only loading (zero startup cost until first keymap)              ║
---- ║  • Harpoon list cached in closure (no repeated require)                  ║
---- ║  • No autocmds (pure on-demand architecture)                             ║
---- ║  • save_on_toggle + sync_on_ui_close (crash-safe persistence)            ║
---- ║  • Borders from core/icons.lua (single source of truth)                  ║
---- ║  • Icons from core/icons.lua (single source of truth)                    ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║  ┌─────────────────────────────────────────────────────────────────────┐ ║
---- ║  │  KEY          MODE   ACTION                     CONFLICT STATUS     │ ║
---- ║  │  <leader>ha   n      Add file to harpoon list   ✓ safe (h* owned)   │ ║
---- ║  │  <leader>hd   n      Remove file from list      ✓ safe              │ ║
---- ║  │  <leader>hh   n      Toggle quick menu          ✓ safe              │ ║
---- ║  │  <leader>h1   n      Jump to mark 1             ✓ safe              │ ║
---- ║  │  <leader>h2   n      Jump to mark 2             ✓ safe              │ ║
---- ║  │  <leader>h3   n      Jump to mark 3             ✓ safe              │ ║
---- ║  │  <leader>h4   n      Jump to mark 4             ✓ safe              │ ║
---- ║  │  <leader>h5   n      Jump to mark 5             ✓ safe              │ ║
---- ║  │  ]H           n      Next harpoon mark          ✓ safe              │ ║
---- ║  │  [H           n      Prev harpoon mark          ✓ safe              │ ║
---- ║  │                                                                     │ ║
---- ║  │  ⚠ NOTE: ]h/[h are reserved for gitsigns hunk navigation.           │ ║
---- ║  │  Harpoon uses ]H/[H (uppercase) to avoid the conflict.              │ ║
---- ║  └─────────────────────────────────────────────────────────────────────┘ ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Harpoon plugin is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("harpoon") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type Icons
 local icons = require("core.icons")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Get the harpoon list for the current project.
 ---
@@ -139,18 +66,13 @@ local function harpoon_notify(action)
 	vim.notify(action .. ": " .. vim.fn.expand("%:t"), vim.log.levels.INFO, { title = "Harpoon" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPEC
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Trigger            │ Details                                      │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ keys               │ <leader>h{a,d,h,1-5}, ]H, [H (10 bindings) │
 -- │ dependencies       │ plenary.nvim (async utilities)               │
 -- │ branch             │ harpoon2 (v2 API with :list() methods)       │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
@@ -159,13 +81,11 @@ return {
 	version = false,
 	dependencies = { "nvim-lua/plenary.nvim" },
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- LAZY LOADING STRATEGY
 	--
 	-- Keys-only loading: harpoon has no events, no autocmds, no
 	-- background processes. It only needs to load when the user
 	-- explicitly interacts with it. Pure on-demand = zero startup cost.
-	-- ═══════════════════════════════════════════════════════════════════
 	keys = {
 		-- ── Add / Remove ─────────────────────────────────────────────
 		{
@@ -258,14 +178,12 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
 	--
 	-- Settings control persistence and project scoping.
 	-- ├─ save_on_toggle     Persist on menu close (crash-safe)
 	-- ├─ sync_on_ui_close   Apply reordering/deletions immediately
 	-- └─ key                Per-project function (git root / cwd)
-	-- ═══════════════════════════════════════════════════════════════════
 	opts = {
 		settings = {
 			-- ── Persistence ─────────────────────────────────────────
@@ -297,7 +215,6 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- CONFIG
 	--
 	-- Post-setup hook: customizes the quick menu floating window to
@@ -306,7 +223,6 @@ return {
 	-- • Centered title with harpoon icon
 	-- • Optimal width/height based on terminal dimensions
 	-- • Line numbers ON, cursorline ON, signcolumn OFF
-	-- ═══════════════════════════════════════════════════════════════════
 	config = function(_, opts)
 		local harpoon = require("harpoon")
 		harpoon:setup(opts)

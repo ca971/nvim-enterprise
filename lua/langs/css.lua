@@ -13,83 +13,15 @@
 ---@see langs.html                 HTML support (shared colorizer, ccc.nvim)
 ---@see langs.tailwind             Tailwind CSS support (complementary styling)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/css.lua — CSS / SCSS / Less language support                      ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("css") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Multi-filetype module:                                          │    ║
---- ║  │  ├─ css   — standard CSS stylesheets                             │    ║
---- ║  │  ├─ scss  — Sass (SCSS syntax)                                   │    ║
---- ║  │  └─ less  — Less CSS preprocessor                                │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (lazy-loaded on ft = "css" | "scss" | "less"):        │    ║
---- ║  │  ├─ LSP         cssls (css, scss, less validation + completion)  │    ║
---- ║  │  ├─ Formatter   prettier (conform.nvim)                          │    ║
---- ║  │  ├─ Linter      stylelint (nvim-lint)                            │    ║
---- ║  │  ├─ Treesitter  css · scss parsers                               │    ║
---- ║  │  ├─ Colorizer   nvim-colorizer.lua (inline color preview)        │    ║
---- ║  │  └─ Color picker ccc.nvim (inline HSL/RGB/Hex picker)            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps (buffer-local, <leader>l group, 8 bindings):            │    ║
---- ║  │  ├─ COLOR       c  Color picker (ccc.nvim / fallback)            │    ║
---- ║  │  ├─ ORGANIZE    s  Sort properties alphabetically                │    ║
---- ║  │  ├─ PREVIEW     p  Preview HTML in browser                       │    ║
---- ║  │  ├─ TOOLS       e  Minify (csso / clean-css)                     │    ║
---- ║  │  │              r  Insert CSS reset snippet (3 options)          │    ║
---- ║  │  └─ DOCS        h  MDN docs for property                         │    ║
---- ║  │                 i  CSS specificity calculator                    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Property sorting algorithm:                                     │    ║
---- ║  │  ├─ 1. Find enclosing { } block from cursor position             │    ║
---- ║  │  ├─ 2. Extract non-empty lines between braces                    │    ║
---- ║  │  ├─ 3. Sort by property name (alphabetical)                      │    ║
---- ║  │  └─ 4. Replace lines in-place                                    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Specificity calculator (heuristic):                             │    ║
---- ║  │  ├─ IDs:      #foo → (1, 0, 0)                                   │    ║
---- ║  │  ├─ Classes:  .bar, [attr], :pseudo → (0, 1, 0)                  │    ║
---- ║  │  └─ Elements: div, span → (0, 0, 1)                              │    ║
---- ║  │                                                                  │    ║
---- ║  │  Minification tools (priority order):                            │    ║
---- ║  │  ├─ csso     — CSS Structure Optimizer (most effective)          │    ║
---- ║  │  └─ cleancss — clean-css CLI (fallback)                          │    ║
---- ║  │                                                                  │    ║
---- ║  │  CSS reset snippets (3 options):                                 │    ║
---- ║  │  ├─ Modern Reset   — box-sizing, margin, padding                 │    ║
---- ║  │  ├─ Body Reset     — min-height, line-height, font-smoothing     │    ║
---- ║  │  └─ Media Reset    — img/video block display, max-width          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Mini.align integration:                                         │    ║
---- ║  │  ├─ Preset: css_properties (align on ':')                        │    ║
---- ║  │  └─ <leader>aL  Align CSS / SCSS properties                      │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (set on FileType css, scss, less):                       ║
---- ║  • 2 spaces, expandtab        (web convention)                           ║
---- ║  • colorcolumn=80              (CSS convention)                          ║
---- ║  • treesitter foldexpr         (foldmethod=expr, foldlevel=99)           ║
---- ║                                                                          ║
---- ║  LSP settings (all three languages share unknownAtRules = "ignore"):     ║
---- ║  • Ignores @tailwind, @apply, and other framework-specific at-rules      ║
---- ║  • Validation enabled for property names and values                      ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if CSS support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("css") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -100,24 +32,20 @@ local css_icon = icons.lang.css:gsub("%s+$", "")
 ---@type string[] All CSS-family filetypes that share keymaps and tooling
 local css_ft = { "css", "scss", "less" }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUPS
 --
 -- Registers the <leader>l group for all three CSS-family filetypes.
 -- Each filetype gets its own label but shares the same icon and keymaps.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("css", "CSS", css_icon)
 keys.lang_group("scss", "SCSS", css_icon)
 keys.lang_group("less", "Less", css_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — COLOR
 --
 -- Color manipulation tools. Prefers ccc.nvim's inline picker which
 -- supports HSL, RGB, and Hex formats with live preview. Falls back
 -- to basic hex color detection on the current line.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open color picker for the color value under cursor.
 ---
@@ -146,13 +74,11 @@ keys.lang_map(css_ft, "n", "<leader>lc", function()
 	end
 end, { desc = icons.ui.Art .. " Color picker" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SORTING
 --
 -- Alphabetical property sorting within CSS rule blocks.
 -- This is a common code style convention that makes properties
 -- easier to find and reduces merge conflicts.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Sort CSS properties alphabetically within the current rule block.
 ---
@@ -218,11 +144,9 @@ keys.lang_map(css_ft, "n", "<leader>ls", function()
 	vim.notify(string.format("Sorted %d properties", #props), vim.log.levels.INFO, { title = "CSS" })
 end, { desc = css_icon .. " Sort properties" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — PREVIEW & TOOLS
 --
 -- Browser preview, CSS minification, and reset snippet insertion.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Preview the associated HTML file in the default browser.
 ---
@@ -353,11 +277,9 @@ keys.lang_map(css_ft, "n", "<leader>lr", function()
 	)
 end, { desc = css_icon .. " CSS reset snippet" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- MDN documentation access and CSS specificity analysis.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open MDN documentation for the CSS property under cursor.
 ---
@@ -438,7 +360,6 @@ keys.lang_map(css_ft, "n", "<leader>li", function()
 	)
 end, { desc = icons.diagnostics.Info .. " Specificity info" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers CSS-specific alignment presets when mini.align is available.
@@ -451,7 +372,6 @@ end, { desc = icons.diagnostics.Info .. " Specificity info" })
 --   color       : red;
 --   font-size   : 16px;
 --   line-height : 1.5;
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -484,7 +404,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -492,9 +411,7 @@ end
 -- parts (servers, formatters, linters, parsers, color tools).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for CSS                    │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (cssls added to servers)          │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters for css/scss/less)    │
@@ -502,8 +419,6 @@ end
 -- │ nvim-treesitter    │ opts merge (css/scss to ensure_installed)    │
 -- │ nvim-colorizer     │ ft = css/scss/less/html/js/ts (lazy load)   │
 -- │ ccc.nvim           │ ft = css/scss/less/html + cmd (lazy load)   │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for CSS
 return {
@@ -515,7 +430,6 @@ return {
 	-- • validate: true — enable syntax and property validation
 	-- • unknownAtRules: "ignore" — suppress warnings for framework
 	--   at-rules (@tailwind, @apply, @screen, etc.)
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -572,7 +486,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────
 	-- Ensures CSS Language Server, Prettier, and Stylelint are
 	-- installed and managed by Mason.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -588,7 +501,6 @@ return {
 	-- Prettier for CSS, SCSS, and Less files. Prettier auto-detects
 	-- the CSS dialect and handles vendor prefixes, nesting (SCSS),
 	-- and mixins appropriately.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -608,7 +520,6 @@ return {
 	--
 	-- Requires a `.stylelintrc` or `stylelint.config.js` configuration
 	-- file in the project root.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -624,7 +535,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────
 	-- css:  syntax highlighting, folding, selector text objects
 	-- scss: SCSS-specific syntax (nesting, variables, mixins, @use)
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -643,7 +553,6 @@ return {
 	--
 	-- NOTE: tailwind mode is disabled here — see langs/tailwind.lua
 	-- for Tailwind-specific color highlighting.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"NvChad/nvim-colorizer.lua",
 		ft = { "css", "scss", "less", "html", "javascript", "typescript" },
@@ -668,7 +577,6 @@ return {
 	-- • :CccConvert — convert between color formats
 	-- • :CccHighlighterToggle — toggle inline color highlighting
 	-- • LSP integration for editor.colorProvider capability
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"uga-rosa/ccc.nvim",
 		ft = { "css", "scss", "less", "html" },

@@ -13,103 +13,15 @@
 ---@see langs.javascript         JavaScript language support (web ecosystem peer)
 ---@see langs.python             Python language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/php.lua — PHP language support                                    ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("php") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "php" / "blade"):            │    ║
---- ║  │  ├─ LSP          intelephense (PHP 8.3, auto-import, telemetry)  │    ║
---- ║  │  │               Completions, diagnostics, refactoring, hover    │    ║
---- ║  │  ├─ Formatter    pint (Laravel) / php-cs-fixer (generic)         │    ║
---- ║  │  │               blade-formatter (Blade templates)               │    ║
---- ║  │  ├─ Linter       phpstan (nvim-lint)                             │    ║
---- ║  │  ├─ Treesitter   php · phpdoc · blade parsers                    │    ║
---- ║  │  ├─ DAP          php-debug-adapter (Xdebug integration)          │    ║
---- ║  │  └─ Extras       laravel.nvim · neotest-pest · neotest-phpunit   │    ║
---- ║  │                  vim-blade · vim-dotenv                          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run file              R  Run with arguments     │    ║
---- ║  │  │            e  Execute line/selection                          │    ║
---- ║  │  ├─ TEST      t  Run tests (PHPUnit/Pest)                        │    ║
---- ║  │  │            T  Test method under cursor                        │    ║
---- ║  │  ├─ DEBUG     d  Debug (DAP/Xdebug)                              │    ║
---- ║  │  ├─ REPL      c  REPL (tinker/psysh/php -a)                      │    ║
---- ║  │  ├─ SERVER    s  PHP built-in dev server                         │    ║
---- ║  │  ├─ TOOLS     x  Clear OPcache          v  PHP version info      │    ║
---- ║  │  ├─ DOCS      i  Class info (hover)     h  PHP docs (browser)    │    ║
---- ║  │  ├─ COMPOSER  m  → Composer sub-group                            │    ║
---- ║  │  │              mi  Install             mu  Update               │    ║
---- ║  │  │              mr  Require package      md  Dump autoload       │    ║
---- ║  │  └─ ARTISAN   a  → Artisan sub-group (Laravel only)              │    ║
---- ║  │                 as  Serve               am  Make (model/ctrl/…)  │    ║
---- ║  │                 ag  Migrate              ar  Route list          │    ║
---- ║  │                 ac  Cache clear           at  Tinker             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Test runner detection:                                          │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. vendor/bin/pest    → Pest (Laravel-native)           │    │    ║
---- ║  │  │  2. vendor/bin/phpunit → PHPUnit (classic)               │    │    ║
---- ║  │  │  3. sail test          → Laravel Sail (Docker)           │    │    ║
---- ║  │  │  4. None               → notification                    │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  REPL resolution:                                                │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. Laravel project → php artisan tinker                 │    │    ║
---- ║  │  │  2. psysh available → psysh (enhanced REPL)              │    │    ║
---- ║  │  │  3. Fallback        → php -a (built-in interactive)      │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  DAP integration flow:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. php-debug-adapter installed via Mason                │    │    ║
---- ║  │  │  2. mason-nvim-dap auto-configures dap.adapters.php      │    │    ║
---- ║  │  │  3. Xdebug must be configured in php.ini:                │    │    ║
---- ║  │  │     xdebug.mode = debug                                  │    │    ║
---- ║  │  │     xdebug.start_with_request = yes                      │    │    ║
---- ║  │  │  4. dap.continue() starts listening for Xdebug           │    │    ║
---- ║  │  │  5. All core DAP keymaps become active:                  │    │    ║
---- ║  │  │     <leader>dc · <leader>db · F5 · F9 · etc.             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType php/blade):                         ║
---- ║  • colorcolumn=120, textwidth=120   (PSR-12 line length)                 ║
---- ║  • tabstop=4, shiftwidth=4          (PSR-12 indentation)                 ║
---- ║  • expandtab=true                   (spaces, never tabs — PSR-12)        ║
---- ║  • Treesitter folding               (foldmethod=expr, foldlevel=99)      ║
---- ║                                                                          ║
---- ║  Laravel detection:                                                      ║
---- ║  • `artisan` file in CWD → Laravel project                               ║
---- ║  • Artisan keymaps only active in Laravel projects                       ║
---- ║  • laravel.nvim conditionally loaded (cond: artisan exists)              ║
---- ║                                                                          ║
---- ║  Conditional tooling (composer-dependent):                               ║
---- ║  • pint, php-cs-fixer, phpstan only added to Mason if composer avail     ║
---- ║  • intelephense + php-debug-adapter always installed (standalone)        ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .php, .phps          → php                                            ║
---- ║  • .blade.php            → blade                                         ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if PHP support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("php") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -117,22 +29,18 @@ local icons = require("core.icons")
 ---@type string PHP Nerd Font icon (trailing whitespace stripped)
 local php_icon = icons.lang.php:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for PHP buffers.
 -- The group is buffer-local and only visible when filetype == "php".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("php", "PHP", php_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- PHP interpreter detection, Laravel project detection, PHP tag
 -- stripping, and notification utilities. All functions are
 -- module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the PHP interpreter.
 ---
@@ -228,13 +136,11 @@ local function run_artisan(subcommand)
 	return true
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
 --
 -- File execution and line/selection evaluation.
 -- PHP opening tags (<?php, <?) are automatically stripped when
 -- evaluating lines/selections via `php -r`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current PHP file in a terminal split.
 ---
@@ -303,14 +209,12 @@ keys.lang_map("php", "v", "<leader>le", function()
 	vim.cmd.terminal(php .. " -r " .. vim.fn.shellescape(code))
 end, { desc = php_icon .. " Execute selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution with auto-detection of the test runner.
 -- Supports Pest (Laravel-native), PHPUnit (classic), and
 -- Laravel Sail (Docker-based). Test-under-cursor uses treesitter
 -- to detect the method name for `--filter`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the full test suite (auto-detects Pest, PHPUnit, or Sail).
 ---
@@ -385,7 +289,6 @@ keys.lang_map("php", "n", "<leader>lT", function()
 	vim.cmd.terminal(cmd)
 end, { desc = icons.dev.Test .. " Test under cursor" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via php-debug-adapter (Xdebug).
@@ -393,7 +296,6 @@ end, { desc = icons.dev.Test .. " Test under cursor" })
 -- <leader>ld starts or continues a debug session. The adapter is
 -- auto-configured by mason-nvim-dap. Xdebug must be enabled in
 -- php.ini for debugging to work.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start or continue a DAP debug session.
 ---
@@ -417,12 +319,10 @@ keys.lang_map("php", "n", "<leader>ld", function()
 	dap.continue()
 end, { desc = icons.dev.Debug .. " Debug (Xdebug)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL & SERVER
 --
 -- Interactive REPL and PHP built-in development server.
 -- REPL prefers Laravel Tinker → PsySH → php -a.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open an interactive PHP REPL in a terminal split.
 ---
@@ -467,11 +367,9 @@ keys.lang_map("php", "n", "<leader>ls", function()
 	end)
 end, { desc = icons.dev.Server .. " Serve" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- PHP runtime information and OPcache management.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show PHP version and loaded extensions.
 ---
@@ -503,12 +401,10 @@ keys.lang_map("php", "n", "<leader>lx", function()
 	vim.notify("OPcache cleared", vim.log.levels.INFO, { title = "PHP" })
 end, { desc = icons.ui.Refresh .. " Clear opcode cache" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- LSP hover for class info and php.net documentation lookup
 -- using the underscore-to-hyphen convention for function names.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show class/method info via LSP hover.
 ---
@@ -530,12 +426,10 @@ keys.lang_map("php", "n", "<leader>lh", function()
 	vim.ui.open("https://www.php.net/manual/en/function." .. doc_name .. ".php")
 end, { desc = icons.ui.Note .. " PHP docs" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — COMPOSER SUB-GROUP
 --
 -- Package management via Composer. All commands run in a terminal
 -- split for real-time output.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register the Composer sub-group placeholder for which-key.
 ---
@@ -584,7 +478,6 @@ keys.lang_map("php", "n", "<leader>lmd", function()
 	vim.cmd.terminal("composer dump-autoload -o")
 end, { desc = icons.ui.Refresh .. " Dump autoload" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — ARTISAN SUB-GROUP (LARAVEL)
 --
 -- Laravel Artisan CLI commands for development workflows.
@@ -593,7 +486,6 @@ end, { desc = icons.ui.Refresh .. " Dump autoload" })
 --
 -- Supports: serve, make (19 types), migrate (5 variants),
 -- route:list, cache:clear (4 caches), and tinker.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register the Artisan sub-group placeholder for which-key.
 ---
@@ -715,7 +607,6 @@ keys.lang_map("php", "n", "<leader>lat", function()
 	run_artisan("tinker")
 end, { desc = icons.ui.Terminal .. " Tinker" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers PHP-specific alignment presets for mini.align:
@@ -723,7 +614,6 @@ end, { desc = icons.ui.Terminal .. " Tinker" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -755,7 +645,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -763,9 +652,7 @@ end
 -- parts (servers, formatters, linters, parsers, DAP, Laravel tools).
 --
 -- Loading strategy:
--- ┌────────────────────────┬──────────────────────────────────────────┐
 -- │ Plugin                 │ How it lazy-loads for PHP                │
--- ├────────────────────────┼──────────────────────────────────────────┤
 -- │ nvim-lspconfig         │ opts merge (intelephense server added)  │
 -- │ mason.nvim             │ opts fn (tools conditional on composer) │
 -- │ conform.nvim           │ opts merge (formatters_by_ft.php)       │
@@ -775,7 +662,6 @@ end
 -- │ neotest                │ opts fn (pest/phpunit adapter added)    │
 -- │ laravel.nvim           │ ft + cond (artisan file check)          │
 -- │ vim-blade              │ ft = "blade" (true lazy load)           │
--- └────────────────────────┴──────────────────────────────────────────┘
 --
 -- Conditional tooling:
 -- • composer available → pint, php-cs-fixer, phpstan added to Mason
@@ -783,7 +669,6 @@ end
 -- • vendor/bin/pest    → neotest-pest adapter
 -- • vendor/bin/phpunit → neotest-phpunit adapter (fallback)
 -- • artisan exists     → laravel.nvim loaded
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for PHP
 return {
@@ -798,7 +683,6 @@ return {
 	--   • phpVersion = "8.3" (latest stable PHP)
 	--   • fullyQualifyGlobalConstantsAndFunctions = true (explicit imports)
 	--   • telemetry disabled
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -867,7 +751,6 @@ return {
 	--   • pint               — Laravel code style fixer
 	--   • php-cs-fixer       — generic PHP code style fixer
 	--   • phpstan            — static analysis tool
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = function(_, opts)
@@ -895,7 +778,6 @@ return {
 	-- pint is Laravel's opinionated code style fixer (wraps php-cs-fixer
 	-- with Laravel-specific rules). Falls through to php_cs_fixer for
 	-- non-Laravel projects.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -912,7 +794,6 @@ return {
 	-- and runtime testing miss: type mismatches, dead code, incorrect
 	-- return types, undefined methods/properties, etc.
 	-- Configured via `phpstan.neon` in the project root.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -927,7 +808,6 @@ return {
 	-- php:    syntax highlighting, folding, text objects, indentation
 	-- phpdoc: PHPDoc comment parsing (@param, @return, @var, etc.)
 	-- blade:  Laravel Blade template syntax (directives, components)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -943,7 +823,6 @@ return {
 	-- Provides Blade template syntax highlighting for files that
 	-- the treesitter parser may not fully cover (older directives,
 	-- custom components, etc.).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"jwalton512/vim-blade",
 		ft = { "blade" },
@@ -953,7 +832,6 @@ return {
 	-- Auto-detects the test runner:
 	--   • vendor/bin/pest    → neotest-pest (Pest/BDD style)
 	--   • vendor/bin/phpunit → neotest-phpunit (classic xUnit)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-neotest/neotest",
 		optional = true,
@@ -977,7 +855,6 @@ return {
 	--
 	-- Conditionally loaded: only when CWD contains `artisan` file.
 	-- Zero cost outside of Laravel projects.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"adalessa/laravel.nvim",
 		lazy = true,
@@ -997,7 +874,6 @@ return {
 	-- php-debug-adapter: VS Code PHP Debug extension for DAP.
 	-- Connects to Xdebug for step debugging, breakpoints,
 	-- variable inspection, and expression evaluation.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"jay-babu/mason-nvim-dap.nvim",
 		optional = true,

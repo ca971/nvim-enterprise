@@ -13,107 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.prisma             Prisma language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/ruby.lua — Ruby language support                                  ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("ruby") → {} if off         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "ruby"):                     │    ║
---- ║  │  ├─ LSP          ruby_lsp  (completions, diagnostics, actions)   │    ║
---- ║  │  ├─ Formatter    rubocop   (via conform.nvim)                    │    ║
---- ║  │  ├─ Linter       rubocop   (via nvim-lint)                       │    ║
---- ║  │  ├─ Treesitter   ruby · embedded_template (ERB) parsers          │    ║
---- ║  │  ├─ DAP          rdbg      (ruby/debug gem, NOT Mason-managed)   │    ║
---- ║  │  └─ Extras       Rails sub-group · test/source switcher          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run file             R  Run with arguments      │    ║
---- ║  │  │            e  Execute line/selection                          │    ║
---- ║  │  ├─ TEST      t  Run tests (rspec/minitest)                      │    ║
---- ║  │  │            T  Test file/line (cursor position)                │    ║
---- ║  │  ├─ DEBUG     d  Debug (rdbg via DAP continue)                   │    ║
---- ║  │  ├─ REPL      c  REPL (pry > rails console > irb)                │    ║
---- ║  │  ├─ TOOLS     x  Rubocop auto-correct  b  Bundle install         │    ║
---- ║  │  │            s  Switch test ↔ source                            │    ║
---- ║  │  ├─ DOCS      h  Ruby docs (ri / browser)                        │    ║
---- ║  │  │            i  Gem info (gem info / rubygems.org)              │    ║
---- ║  │  └─ RAILS     a  Rails sub-group (only in Rails projects)        │    ║
---- ║  │     ├─ as  Server (bin/rails server)                             │    ║
---- ║  │     ├─ ac  Console (bin/rails console)                           │    ║
---- ║  │     ├─ ag  Generate (prompted)                                   │    ║
---- ║  │     ├─ am  Migrate picker (5 actions)                            │    ║
---- ║  │     ├─ ar  Routes (bin/rails routes)                             │    ║
---- ║  │     └─ ad  DB operations picker (4 actions)                      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Ruby interpreter resolution:                                    │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. ruby  → system PATH executable check                 │    │    ║
---- ║  │  │  2. nil   → user notification with error                 │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Test runner auto-detection:                                     │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. Gemfile contains "rspec" → bundle exec rspec         │    │    ║
---- ║  │  │  2. Gemfile exists           → bundle exec rake test     │    │    ║
---- ║  │  │  3. rspec executable         → rspec                     │    │    ║
---- ║  │  │  4. fallback                 → ruby -Itest <file>        │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  REPL resolution:                                                │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. pry executable   → pry (enhanced REPL)               │    │    ║
---- ║  │  │  2. Rails project    → bin/rails console                 │    │    ║
---- ║  │  │  3. fallback         → irb (standard REPL)               │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Test ↔ Source switching:                                        │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  _spec.rb → app/ or lib/ (strips spec/ prefix)           │    │    ║
---- ║  │  │  _test.rb → app/ (strips test/ prefix)                   │    │    ║
---- ║  │  │  .rb      → spec/ (adds _spec.rb suffix)                 │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  DAP integration flow:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. nvim-dap loads on ft = "ruby"                        │    │    ║
---- ║  │  │  2. Configures dap.adapters.ruby → rdbg (gem debug)      │    │    ║
---- ║  │  │  3. Adds 4 dap.configurations.ruby:                      │    │    ║
---- ║  │  │     • Launch current file                                │    │    ║
---- ║  │  │     • Launch with arguments                              │    │    ║
---- ║  │  │     • Rails server (debug)                               │    │    ║
---- ║  │  │     • RSpec current file                                 │    │    ║
---- ║  │  │  4. All core DAP keymaps become active:                  │    │    ║
---- ║  │  │     <leader>dc · <leader>db · F5 · F9 · etc.             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType ruby):                              ║
---- ║  • colorcolumn=120                 (Ruby community convention)           ║
---- ║  • tabstop=2, shiftwidth=2         (2-space indentation)                 ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .rb, .rake, .gemspec, .ru → ruby                                      ║
---- ║  • Gemfile, Rakefile, Guardfile, Vagrantfile → ruby                      ║
---- ║  • .pryrc, .irbrc → ruby                                                 ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Ruby support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("ruby") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -121,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Ruby Nerd Font icon (trailing whitespace stripped)
 local rb_icon = icons.lang.ruby:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Ruby buffers.
 -- The group is buffer-local and only visible when filetype == "ruby".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("ruby", "Ruby", rb_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the Ruby interpreter in PATH.
 ---
@@ -182,12 +86,10 @@ local function is_rails()
 		or (vim.fn.filereadable("Gemfile") == 1 and vim.fn.search("rails", "n") > 0)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
 --
 -- File execution and line/selection evaluation via the Ruby interpreter.
 -- All keymaps open a terminal split for output.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current Ruby file in a terminal split.
 ---
@@ -256,13 +158,11 @@ keys.lang_map("ruby", "v", "<leader>le", function()
 	vim.cmd.terminal(ruby .. " -e " .. vim.fn.shellescape(code))
 end, { desc = rb_icon .. " Execute selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution with auto-detection of the test framework.
 -- Supports RSpec (via Gemfile or standalone) and Minitest (via rake).
 -- Single-file testing uses cursor position for RSpec line filtering.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the full test suite with the auto-detected test runner.
 ---
@@ -316,7 +216,6 @@ keys.lang_map("ruby", "n", "<leader>lT", function()
 	vim.cmd.terminal(cmd)
 end, { desc = icons.dev.Test .. " Test file/line" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via nvim-dap and the rdbg adapter.
@@ -324,7 +223,6 @@ end, { desc = icons.dev.Test .. " Test file/line" })
 -- <leader>ld starts or continues a debug session. The adapter (rdbg)
 -- is configured by the nvim-dap spec below when the filetype loads.
 -- Both <leader>ld (lang) and <leader>dc (core dap) work in Ruby files.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start or continue a DAP debug session.
 ---
@@ -345,12 +243,10 @@ keys.lang_map("ruby", "n", "<leader>ld", function()
 	dap.continue()
 end, { desc = icons.dev.Debug .. " Debug (rdbg)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL
 --
 -- Opens an interactive Ruby REPL in a terminal split.
 -- Auto-selects the best available REPL: pry > rails console > irb.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a Ruby REPL in a terminal split.
 ---
@@ -372,12 +268,10 @@ keys.lang_map("ruby", "n", "<leader>lc", function()
 	vim.cmd.terminal(cmd)
 end, { desc = icons.ui.Terminal .. " REPL" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- Development utilities: Rubocop auto-correction, Bundler, and
 -- test/source file switching.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Auto-correct the current file with Rubocop.
 ---
@@ -431,13 +325,11 @@ keys.lang_map("ruby", "n", "<leader>ls", function()
 	end
 end, { desc = rb_icon .. " Switch test ↔ source" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to Ruby documentation via `ri` (Ruby Interactive) and
 -- gem metadata. Falls back to browser-based documentation when CLI
 -- tools are not available.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show Ruby documentation for the word under cursor.
 ---
@@ -475,14 +367,12 @@ keys.lang_map("ruby", "n", "<leader>li", function()
 	end
 end, { desc = icons.diagnostics.Info .. " Gem info" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RAILS SUB-GROUP
 --
 -- Rails-specific commands under the <leader>la prefix.
 -- The parent keymap (<leader>la) acts as a guard that notifies
 -- the user if the project is not a Rails application.
 -- All sub-keymaps use `bin/rails` (binstub) for correct Bundler context.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Rails sub-group entry point.
 ---
@@ -592,7 +482,6 @@ keys.lang_map("ruby", "n", "<leader>lad", function()
 	)
 end, { desc = icons.dev.Database .. " DB operations" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Ruby-specific alignment presets for mini.align:
@@ -601,7 +490,6 @@ end, { desc = icons.dev.Database .. " DB operations" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -644,7 +532,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -652,29 +539,24 @@ end
 -- parts (servers, formatters, linters, parsers, adapters).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Ruby                   │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (ruby_lsp server added)          │
 -- │ mason.nvim         │ opts merge (ruby-lsp + rubocop ensured)     │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.ruby)          │
 -- │ nvim-lint          │ opts merge (linters_by_ft.ruby)             │
 -- │ nvim-treesitter    │ opts merge (ruby + ERB parsers ensured)     │
 -- │ nvim-dap           │ ft = "ruby" (true lazy load, rdbg adapter)  │
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- DAP note:
 -- • rdbg is NOT available via Mason — install manually: `gem install debug`
 -- • The adapter uses a server-based connection on port 38698
 -- • Guard checks prevent duplicate adapter/configuration registration
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Ruby
 return {
 	-- ── LSP SERVER ─────────────────────────────────────────────────────────
 	-- ruby_lsp: Shopify's Ruby LSP (completions, diagnostics, formatting,
 	-- code actions, document symbols, semantic highlighting)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -730,7 +612,6 @@ return {
 	-- Ensures ruby-lsp and rubocop are installed via Mason.
 	-- NOTE: rdbg (debug gem) is NOT available via Mason — install
 	-- manually with `gem install debug`.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -744,7 +625,6 @@ return {
 	-- ── FORMATTER ──────────────────────────────────────────────────────────
 	-- Rubocop as formatter via conform.nvim.
 	-- Enforces Ruby community style guide conventions.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -757,7 +637,6 @@ return {
 
 	-- ── LINTER ─────────────────────────────────────────────────────────────
 	-- Rubocop as linter via nvim-lint (complements the LSP).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -771,7 +650,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- ruby:              syntax highlighting, folding, text objects
 	-- embedded_template: ERB template support (.erb files)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -799,7 +677,6 @@ return {
 	--
 	-- After loading, ALL core DAP keymaps work in Ruby files:
 	--   <leader>dc, <leader>db, <leader>di, <leader>do, F5, F9, etc.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-dap",
 		optional = true,

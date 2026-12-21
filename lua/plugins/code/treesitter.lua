@@ -10,89 +10,10 @@
 ---@see core.icons     UI icons referenced for borders and context separator
 ---@see langs          Language modules that contribute parsers via opts merge
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/code/treesitter.lua — Treesitter integration                    ║
---- ║                                                                          ║
---- ║  Hot-load architecture:                                                  ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │                                                                  │    ║
---- ║  │  This file provides BASE parsers + full module configuration.    │    ║
---- ║  │  Language-specific parsers are contributed by langs/*.lua files  │    ║
---- ║  │  via lazy.nvim opts merging — NOT hardcoded here.                │    ║
---- ║  │                                                                  │    ║
---- ║  │  Dual API support:                                               │    ║
---- ║  │  ├─ Old: require("nvim-treesitter.configs").setup(opts)          │    ║
---- ║  │  └─ New: vim.treesitter.start() + per-feature autocmds           │    ║
---- ║  │                                                                  │    ║
---- ║  │  ┌────────────────────┐   opts merge    ┌──────────────────┐     │    ║
---- ║  │  │  treesitter.lua    │ ◄──────────────►│  langs/python.lua│     │    ║
---- ║  │  │  BASE_PARSERS:     │                 │  ensure_installed│     │    ║
---- ║  │  │  • lua, vim, md…   │                 │  • python, rst…  │     │    ║
---- ║  │  └────────┬───────────┘                 └──────────────────┘     │    ║
---- ║  │           │              opts merge   ┌──────────────────┐       │    ║
---- ║  │           │ ◄────────────────────────►│  langs/rust.lua  │       │    ║
---- ║  │           │                           │  ensure_installed│       │    ║
---- ║  │           │                           │  • rust, toml…   │       │    ║
---- ║  │           │                           └──────────────────┘       │    ║
---- ║  │           ▼                                                      │    ║
---- ║  │  ┌────────────────────────────────────────────────────────┐      │    ║
---- ║  │  │  config(_, merged_opts)                                │      │    ║
---- ║  │  │  ├─ Deduplicate ensure_installed                       │      │    ║
---- ║  │  │  ├─ Detect API version (old vs new)                    │      │    ║
---- ║  │  │  ├─ Setup treesitter + textobjects                     │      │    ║
---- ║  │  │  └─ Register repeatable movements (; / ,)              │      │    ║
---- ║  │  └────────────────────────────────────────────────────────┘      │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Textobject keymap reference (conflict-free):                            ║
---- ║  ┌───────────┬───────────┬────────────────────────────────────────┐      ║
---- ║  │ Key       │ Mode      │ Action                                 │      ║
---- ║  ├───────────┼───────────┼────────────────────────────────────────┤      ║
---- ║  │ af / if   │ v, o      │ Around / inside function               │      ║
---- ║  │ ac / ic   │ v, o      │ Around / inside class                  │      ║
---- ║  │ aa / ia   │ v, o      │ Around / inside argument               │      ║
---- ║  │ ab / ib   │ v, o      │ Around / inside block                  │      ║
---- ║  │ aL / iL   │ v, o      │ Around / inside loop                   │      ║
---- ║  │ ao / io   │ v, o      │ Around / inside conditional            │      ║
---- ║  │ a= / i=   │ v, o      │ Around / inside assignment             │      ║
---- ║  │ l= / r=   │ v, o      │ Assignment LHS / RHS                   │      ║
---- ║  │ aR / iR   │ v, o      │ Around / inside return                 │      ║
---- ║  │ aF / iF   │ v, o      │ Around / inside function call          │      ║
---- ║  │ a/ / i/   │ v, o      │ Around / inside comment                │      ║
---- ║  ├───────────┼───────────┼────────────────────────────────────────┤      ║
---- ║  │ ]f / [f   │ n, x, o   │ Next / prev function start             │      ║
---- ║  │ ]F / [F   │ n, x, o   │ Next / prev function end               │      ║
---- ║  │ ]c / [c   │ n, x, o   │ Next / prev class start                │      ║
---- ║  │ ]C / [C   │ n, x, o   │ Next / prev class end                  │      ║
---- ║  │ ]m / [m   │ n, x, o   │ Next / prev argument (m = member)      │      ║
---- ║  │ ]o / [o   │ n, x, o   │ Next / prev conditional                │      ║
---- ║  │ ]r / [r   │ n, x, o   │ Next / prev return                     │      ║
---- ║  ├───────────┼───────────┼────────────────────────────────────────┤      ║
---- ║  │ ;         │ n, x, o   │ Repeat last TS move (next)             │      ║
---- ║  │ ,         │ n, x, o   │ Repeat last TS move (prev)             │      ║
---- ║  ├───────────┼───────────┼────────────────────────────────────────┤      ║
---- ║  │ <C-space> │ n → v     │ Init / expand selection by node        │      ║
---- ║  │ <BS>      │ v         │ Shrink selection by node               │      ║
---- ║  ├───────────┼───────────┼────────────────────────────────────────┤      ║
---- ║  │<leader>Sa │ n         │ Swap argument → next                   │      ║
---- ║  │<leader>SA │ n         │ Swap argument ← prev                   │      ║
---- ║  │<leader>Sf │ n         │ Swap function → next                   │      ║
---- ║  │<leader>SF │ n         │ Swap function ← prev                   │      ║
---- ║  ├───────────┼───────────┼────────────────────────────────────────┤      ║
---- ║  │<leader>cpf│ n         │ Peek function definition               │      ║
---- ║  │<leader>cpc│ n         │ Peek class definition                  │      ║
---- ║  ├───────────┼───────────┼────────────────────────────────────────┤      ║
---- ║  │<leader>ut │ n         │ Toggle treesitter context              │      ║
---- ║  │ [x        │ n         │ Jump to enclosing context              │      ║
---- ║  └───────────┴───────────┴────────────────────────────────────────┘      ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local icons = require("core.icons")
 local platform = require("core.platform")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CONFIGURATION CONSTANTS
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type table<string, number>
 local PERF = {
@@ -102,9 +23,7 @@ local PERF = {
 	context_min_window = 10,
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- BASE PARSER REGISTRY
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type string[]
 local BASE_PARSERS = {
@@ -167,9 +86,7 @@ local function deduplicate(list)
 	return result
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- NEW-API COMPAT LAYER (nvim-treesitter 2025 rewrite)
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Install parsers via :TSInstall when the old configs module is gone.
 ---@param parsers string[]|nil
@@ -329,15 +246,11 @@ local function new_api_setup_textobjects(full_opts)
 	end, 200)
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PLUGIN SPECS
--- ═══════════════════════════════════════════════════════════════════════
 
 return {
 
-	-- ─────────────────────────────────────────────────────────────────
 	-- nvim-treesitter
-	-- ─────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		version = false,
@@ -506,9 +419,7 @@ return {
 		},
 	},
 
-	-- ─────────────────────────────────────────────────────────────────
 	-- nvim-treesitter-context
-	-- ─────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter-context",
 		event = { "BufReadPost", "BufNewFile" },

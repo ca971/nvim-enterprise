@@ -14,92 +14,18 @@
 ---
 ---@see https://github.com/akinsho/toggleterm.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/tools/toggleterm.lua — Multi-terminal management                ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Features:                                                       │    ║
---- ║  │  ├─ Float, horizontal, vertical terminal layouts                 │    ║
---- ║  │  ├─ Persistent terminal sessions (survive buffer switches)       │    ║
---- ║  │  ├─ Numbered terminals (up to 4 simultaneous terms)              │    ║
---- ║  │  ├─ Send current line or visual selection to terminal            │    ║
---- ║  │  ├─ Platform-aware shell detection (pwsh on Windows)             │    ║
---- ║  │  ├─ Custom shell override via editor.terminal_shell setting      │    ║
---- ║  │  ├─ Terminal-mode window navigation (<C-h/j/k/l>)                │    ║
---- ║  │  └─ <Esc><Esc> to exit terminal mode                             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Shell resolution:                                               │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  1. editor.terminal_shell setting (explicit override)      │  │    ║
---- ║  │  │  2. "pwsh" on Windows (platform detection)                 │  │    ║
---- ║  │  │  3. vim.o.shell (system default fallback)                  │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Layout sizing:                                                  │    ║
---- ║  │  ├─ Float: 85% width × 80% height, centered, bordered            │    ║
---- ║  │  ├─ Horizontal: 15 lines fixed height                            │    ║
---- ║  │  └─ Vertical: 40% of total columns                               │    ║
---- ║  │                                                                  │    ║
---- ║  │  on_open keymaps (buffer-local, terminal mode):                  │    ║
---- ║  │  ├─ <C-h/j/k/l> → window navigation without leaving terminal     │    ║
---- ║  │  └─ <Esc><Esc>   → exit terminal mode to normal mode             │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║    <C-\>         Toggle terminal (any mode)            (n, t)            ║
---- ║    <leader>tf    Float terminal                        (n)               ║
---- ║    <leader>th    Horizontal terminal                   (n)               ║
---- ║    <leader>tv    Vertical terminal                     (n)               ║
---- ║    <leader>t1    Terminal #1                            (n)              ║
---- ║    <leader>t2    Terminal #2                            (n)              ║
---- ║    <leader>t3    Terminal #3                            (n)              ║
---- ║    <leader>t4    Terminal #4                            (n)              ║
---- ║    <leader>ts    Send line to terminal                  (n)              ║
---- ║    <leader>tS    Send selection to terminal             (v)              ║
---- ║                                                                          ║
---- ║  Terminal-mode keymaps (set in on_open, buffer-local):                   ║
---- ║    <C-h>         Switch to left window                 (t)               ║
---- ║    <C-j>         Switch to window below                (t)               ║
---- ║    <C-k>         Switch to window above                (t)               ║
---- ║    <C-l>         Switch to right window                (t)               ║
---- ║    <Esc><Esc>    Exit terminal mode                    (t)               ║
---- ║                                                                          ║
---- ║  Design decisions:                                                       ║
---- ║  ├─ <C-\> is a DIFFERENT key from <C-/> / <C-_> (used by snacks)         ║
---- ║  │  — no conflict between toggleterm and snacks terminal                 ║
---- ║  ├─ opts is a function (not table) — defers platform detection to        ║
---- ║  │  first use, avoiding require("core.platform") at spec eval time       ║
---- ║  ├─ on_open sets buffer-local terminal keymaps — they only exist         ║
---- ║  │  while the terminal is open                                           ║
---- ║  ├─ persist_mode = true — terminal remembers insert/normal state         ║
---- ║  ├─ persist_size = true — layout dimensions survive toggle cycles        ║
---- ║  ├─ shade_terminals = true — visual distinction from code buffers        ║
---- ║  ├─ Float title centered with terminal icon for consistency              ║
---- ║  └─ winbar disabled — terminal doesn't need breadcrumbs                  ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • cmd + keys loading (zero startup cost)                                ║
---- ║  • Shell detection deferred to opts() function (not at require time)     ║
---- ║  • Float dimensions computed dynamically (responsive to window resize)   ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Uses pcall for settings access — degrades gracefully during
 -- bootstrap when core modules may not be available yet.
--- ═══════════════════════════════════════════════════════════════════════
 
 local settings_ok, settings = pcall(require, "core.settings")
 if settings_ok and not settings:is_plugin_enabled("toggleterm") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SAFE REQUIRES
 --
 -- Icons loaded via pcall with fallback table. Ensures keymaps
 -- display correctly even during bootstrap.
--- ═══════════════════════════════════════════════════════════════════════
 
 local icons_ok, icons = pcall(require, "core.icons")
 
@@ -122,9 +48,7 @@ end
 ---@type table
 local ui = icons.ui or {}
 
--- ═══════════════════════════════════════════════════════════════════════
 -- HELPERS
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Safely read a setting value with pcall protection.
 ---
@@ -138,16 +62,12 @@ local function setting(key, default)
 	return ok and val or default
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- ICONS
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type string Terminal icon for keymaps and float title
 local term_icon = icon(ui, "Terminal", "󰞷")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
@@ -162,9 +82,7 @@ return {
 		"ToggleTermSendVisualSelection",
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- KEYMAPS
-	-- ═══════════════════════════════════════════════════════════════════
 
 	keys = {
 		-- ── Layout toggles ────────────────────────────────────────────
@@ -228,13 +146,11 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
 	--
 	-- opts is a function (not a table) to defer platform detection
 	-- and shell resolution to first use. This avoids requiring
 	-- core.platform at spec evaluation time.
-	-- ═══════════════════════════════════════════════════════════════════
 
 	opts = function()
 		local platform_ok, platform = pcall(require, "core.platform")

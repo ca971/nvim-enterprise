@@ -8,60 +8,7 @@
 ---@see plugins.ai.avante         Consumes MCP tools via custom_tools
 ---@see core.secrets              Loads GITHUB_PERSONAL_ACCESS_TOKEN from .env
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/ai/mcphub.lua — MCP server hub                                  ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  mcphub.nvim                                                     │    ║
---- ║  │  ├─ Server lifecycle     (start/stop/restart MCP servers)        │    ║
---- ║  │  ├─ Tool discovery       (list tools from all active servers)    │    ║
---- ║  │  ├─ Resource access      (read resources exposed by servers)     │    ║
---- ║  │  ├─ Prompt templates     (server-provided prompt templates)      │    ║
---- ║  │  ├─ Hub UI               (:MCPHub — interactive dashboard)       │    ║
---- ║  │  │                                                               │    ║
---- ║  │                                                                  │    ║
---- ║  │  Integration:                                                    │    ║
---- ║  │  ├─ codecompanion.nvim   (extension: tools + slash commands)     │    ║
---- ║  │  └─ avante.nvim          (custom_tools: MCP tools injected)      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Secrets flow:                                                   │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  .env → core/secrets.lua → vim.env.GITHUB_*              │    │    ║
---- ║  │  │  vim.env → mcphub on_servers_start → server process env  │    │    ║
---- ║  │  │  (secrets never hardcoded in JSON or Lua)                │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Config file:                                                    │    ║
---- ║  │  └─ ~/.config/nvim/mcpservers.json                               │    ║
---- ║  │     (compatible with Claude Desktop format)                      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps:                                                        │    ║
---- ║  │  ┌────────────┬──────────────────────────────────────────┐       │    ║
---- ║  │  │ Key        │ Action                                   │       │    ║
---- ║  │  ├────────────┼──────────────────────────────────────────┤       │    ║
---- ║  │  │ <Space>am  │ Toggle MCP Hub UI                        │       │    ║
---- ║  │  │ <Space>aM  │ MCP Hub logs                             │       │    ║
---- ║  │  └────────────┴──────────────────────────────────────────┘       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ 3-level guard (plugin + ai.enabled + ai.mcphub.enabled)      │    ║
---- ║  │  ├─ auto_start = false (servers start on first AI request)       │    ║
---- ║  │  ├─ shutdown_on_exit = true (clean up on Neovim close)           │    ║
---- ║  │  ├─ cmd + keys loading (zero startup cost)                       │    ║
---- ║  │  ├─ on_servers_start hook injects vim.env secrets into servers   │    ║
---- ║  │  └─ Extensions for both codecompanion and avante                 │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Changelog:                                                              ║
---- ║  • 1.1.0 — Integrated with core/secrets.lua for token injection          ║
---- ║            Added GITHUB_PERSONAL_ACCESS_TOKEN to .env pipeline           ║
---- ║            on_servers_start hook propagates vim.env to server processes  ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════
 
 local settings_ok, settings = pcall(require, "core.settings")
 if settings_ok then
@@ -72,7 +19,6 @@ end
 local icons_ok, icons = pcall(require, "core.icons")
 local ai_icon = (icons_ok and icons.misc and icons.misc.AI) or "󰧑"
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SECRETS PROPAGATION
 --
 -- MCP servers run as child processes (via npx). They inherit
@@ -87,7 +33,6 @@ local ai_icon = (icons_ok and icons.misc and icons.misc.AI) or "󰧑"
 -- Since secrets.lua runs in init.lua Phase 1 (before plugins),
 -- vim.env is populated before mcphub starts any server.
 -- The JSON env:{} field can reference these via the process env.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Environment variables to propagate from vim.env to MCP servers.
 --- These are injected into every server's process environment
@@ -115,9 +60,7 @@ local function build_server_env()
 	return server_env
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════
 
 return {
 	"ravitemer/mcphub.nvim",

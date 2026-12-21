@@ -16,115 +16,17 @@
 ---@see plugins.editor.gitsigns    Git signs integration (toggles, blame)
 ---@see plugins.treesitter         Treesitter scope detection for indent/scope modules
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/ui/snacks.lua — Utility layer                                   ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  snacks.nvim (folke/snacks.nvim)                                 │    ║
---- ║  │                                                                  │    ║
---- ║  │  Modules (20):                                                   │    ║
---- ║  │  ├─ Picker      Files, grep, buffers, git, diagnostics, LSP      │    ║
---- ║  │  ├─ Notifier    Notification system (icons, timeout, compact)    │    ║
---- ║  │  ├─ Terminal    Floating terminal toggle                         │    ║
---- ║  │  ├─ Git         Browse, blame_line, log, status                  │    ║
---- ║  │  ├─ Lazygit     Full lazygit integration                         │    ║
---- ║  │  ├─ Bigfile     Auto-disable heavy features (>1.5MB)             │    ║
---- ║  │  ├─ Quickfile   Fast file open optimization                      │    ║
---- ║  │  ├─ Input       vim.ui.input replacement                         │    ║
---- ║  │  ├─ Indent      Animated indent guides (chunk + scope)           │    ║
---- ║  │  ├─ Scope       Treesitter scope detection & highlighting        │    ║
---- ║  │  ├─ Scroll      Smooth scrolling animations                      │    ║
---- ║  │  ├─ Zen         Distraction-free writing mode                    │    ║
---- ║  │  ├─ Dim         Dim inactive code sections                       │    ║
---- ║  │  ├─ Words       Word highlighting under cursor                   │    ║
---- ║  │  ├─ Dashboard   Startup screen (disabled — using separate)       │    ║
---- ║  │  ├─ Rename      LSP rename with file system update               │    ║
---- ║  │  ├─ Bufdelete   Safe buffer deletion                             │    ║
---- ║  │  ├─ Statuscolumn Custom status column (marks, signs, folds, git) │    ║
---- ║  │  ├─ Debug       Inspect & backtrace helpers (_G.dd, _G.bt)       │    ║
---- ║  │  └─ Profiler    Startup profiling scratch buffer                 │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps (50+ bindings):                                         │    ║
---- ║  │  ├─ <leader>f*   Find/Files (6 bindings)                         │    ║
---- ║  │  │  ├─ ff  Find files       fg  Git files                        │    ║
---- ║  │  │  ├─ fr  Recent files     fp  Projects                         │    ║
---- ║  │  │  ├─ fb  Buffers          fc  Config files                     │    ║
---- ║  │  │  └─ Aliases: <leader>, (buffers)  / (grep)  : (cmd history)   │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ <leader>s*   Search (20 bindings)                            │    ║
---- ║  │  │  ├─ sa  Autocmds    sb  Buffer lines   sc  Cmd history        │    ║
---- ║  │  │  ├─ sC  Commands    sd  Buf diagnostics sD  WS diagnostics    │    ║
---- ║  │  │  ├─ sh  Help        sH  Highlights      sj  Jumps             │    ║
---- ║  │  │  ├─ sk  Keymaps     sl  Location list   sm  Marks             │    ║
---- ║  │  │  ├─ sM  Man pages   sq  Quickfix        sR  Resume            │    ║
---- ║  │  │  ├─ su  Undo        sw  Grep word       ss  LSP symbols       │    ║
---- ║  │  │  ├─ sS  WS symbols  st  Colorschemes    sN  Notifications     │    ║
---- ║  │  │  └─ un  Dismiss notifications                                 │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ <leader>g*   Git (7 bindings)                                │    ║
---- ║  │  │  ├─ ge  Browse    gl  Blame line   gf  Log (file)             │    ║
---- ║  │  │  ├─ gs  Status    gL  Log          gS  Stash                  │    ║
---- ║  │  │  └─ gg  Lazygit                                               │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ <leader>b*   Buffers (2 bindings)                            │    ║
---- ║  │  │  ├─ bx  Delete buffer   bD  Delete others                     │    ║
---- ║  │  │  └─ (bd reserved for BufferLinePickClose)                     │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ <leader>u*   UI toggles (13 bindings, via init)              │    ║
---- ║  │  │  ├─ us  Spelling      uw  Word wrap     uL  Relative nums     │    ║
---- ║  │  │  ├─ ul  Line numbers  ud  Diagnostics   uT  Treesitter        │    ║
---- ║  │  │  ├─ uh  Inlay hints   uD  Dim           uz  Zen               │    ║
---- ║  │  │  ├─ uZ  Zoom          uS  Scroll        uW  Words             │    ║
---- ║  │  │  └─ (uC/uI/ui/uE/ue/ua/ub/uc/uF/uf reserved)                  │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ <leader>cr   Rename file                                     │    ║
---- ║  │  ├─ <leader>z    Zen mode                                        │    ║
---- ║  │  ├─ <leader>dp*  Profiler (2 bindings)                           │    ║
---- ║  │  └─ <c-/>/<c-_>  Terminal toggle                                 │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymap Conflict Resolution:                                     │    ║
---- ║  │  ┌─────────────┬──────────────┬─────────────────────────────┐    │    ║
---- ║  │  │  Key        │  Remapped to │  Reason                     │    │    ║
---- ║  │  ├─────────────┼──────────────┼─────────────────────────────┤    │    ║
---- ║  │  │  gd/gD/gr   │  (not mapped)│  Handled by LSP config      │    │    ║
---- ║  │  │  <leader>bd │  <leader>bx  │  bd = BufferLinePickClose   │    │    ║
---- ║  │  │  <leader>uC │  <leader>st  │  uC = Toggle Cursor Line    │    │    ║
---- ║  │  │  <leader>sn │  <leader>sN  │  sn* = noice prefix         │    │    ║
---- ║  │  │  <leader>gd │  (not mapped)│  gd = DiffView              │    │    ║
---- ║  │  └─────────────┴──────────────┴─────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Debug Globals (set in init):                                    │    ║
---- ║  │  ├─ _G.dd(...)  → Snacks.debug.inspect(...)                      │    ║
---- ║  │  ├─ _G.bt()     → Snacks.debug.backtrace()                       │    ║
---- ║  │  └─ vim.print    → _G.dd (overridden)                            │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Defensive Design:                                                       ║
---- ║  • snacks_call() wrapper: checks Snacks global + module existence        ║
---- ║  • pick() shorthand: wraps snacks_call("picker", method)                 ║
---- ║  • icon() helper: fallback on missing icons                              ║
---- ║  • Fallback icons table if core.icons is unavailable                     ║
---- ║  • setting() helper: pcall on settings access                            ║
---- ║  • All toggle mappings only registered after Snacks is loaded            ║
---- ║  • pcall guards on every Snacks global access in keymaps                 ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings_ok, settings = pcall(require, "core.settings")
 if settings_ok and not settings:is_plugin_enabled("snacks") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SAFE REQUIRES
 --
 -- Icons are loaded defensively: if core.icons is unavailable (e.g.
 -- during minimal startup or testing), a hardcoded fallback table
 -- with all required icon categories is used. This guarantees snacks
 -- keymaps and notifications never crash on missing icons.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local icons_ok, icons = pcall(require, "core.icons")
 
@@ -175,9 +77,7 @@ local gi = icons.git or {}
 ---@type table<string, string>
 local dg = icons.diagnostics or {}
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SAFE SETTINGS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Safely read a setting value with fallback.
 ---
@@ -193,7 +93,6 @@ local function setting(key, default)
 	return ok and val or default
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SAFE SNACKS CALLER
 --
 -- Factory functions that produce safe callbacks for keymaps.
@@ -201,7 +100,6 @@ end
 -- requested module/method is available before calling it.
 -- This prevents errors when keymaps are triggered before
 -- snacks.nvim has fully initialized.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Create a safe callback that calls Snacks[module][method](...).
 ---
@@ -246,20 +144,17 @@ local function pick(method)
 	return snacks_call("picker", method)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
 --
 -- Priority 1000 + lazy = false: snacks.nvim loads at startup because
 -- it provides core infrastructure (notifier, statuscolumn, bigfile,
 -- quickfile) that must be available before other plugins.
--- ═══════════════════════════════════════════════════════════════════════════
 
 return {
 	"folke/snacks.nvim",
 	priority = 1000,
 	lazy = false,
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- KEYMAPS
 	--
 	-- 50+ bindings organized by function group.
@@ -272,7 +167,6 @@ return {
 	-- • <leader>gd     → NOT here (gd = DiffView)
 	-- • <leader>sd     = buffer diagnostics (matches Telescope convention)
 	-- • <leader>sD     = workspace diagnostics (matches Telescope convention)
-	-- ═══════════════════════════════════════════════════════════════════
 
 	keys = {
 
@@ -439,13 +333,11 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
 	--
 	-- Module-by-module configuration. Each module can be independently
 	-- enabled/disabled. Animation-dependent modules (indent, scroll)
 	-- read from settings("ui.animations") at load time.
-	-- ═══════════════════════════════════════════════════════════════════
 
 	---@type snacks.Config
 	opts = {
@@ -652,7 +544,6 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- INIT — Debug globals & UI toggle mappings
 	--
 	-- Deferred to VeryLazy autocmd to ensure Snacks is fully loaded
@@ -671,7 +562,6 @@ return {
 	-- • <leader>ub  — Toggle Dark Background
 	-- • <leader>uc  — Toggle Conceal Level
 	-- • <leader>uF/uf — Toggle Auto Format
-	-- ═══════════════════════════════════════════════════════════════════
 
 	init = function()
 		vim.api.nvim_create_autocmd("User", {

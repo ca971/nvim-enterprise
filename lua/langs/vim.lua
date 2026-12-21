@@ -13,51 +13,15 @@
 ---@see langs.lua                Lua language support (same architecture)
 ---@see langs.python             Python language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/vim.lua — Vim script language support                             ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("vim") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "vim"):                      │    ║
---- ║  │  ├─ LSP          vimls        (vim-language-server)              │    ║
---- ║  │  ├─ Formatter    —            (none — use LSP formatting)        │    ║
---- ║  │  ├─ Linter       vint         (Vim script linter)                │    ║
---- ║  │  ├─ Treesitter   vim · vimdoc parsers                            │    ║
---- ║  │  └─ DAP          —            (N/A for Vim script)               │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Source file             e  Execute current line │    ║
---- ║  │  │            e  Execute selection (visual)                      │    ║
---- ║  │  ├─ INSPECT   h  Help for word           i  Inspect variable     │    ║
---- ║  │  │            d  Function definition                             │    ║
---- ║  │  ├─ TOOLS     s  Scriptnames             t  Profile startup      │    ║
---- ║  │  │            v  Version info            c  Ex command line      │    ║
---- ║  │  │            x  Check health            a  Autocommands list    │    ║
---- ║  │  └─ CONFIG    o  Open $MYVIMRC                                   │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType vim):                               ║
---- ║  • colorcolumn=80, textwidth=80   (classic Vim script convention)        ║
---- ║  • tabstop=2, shiftwidth=2        (standard Vim script indentation)      ║
---- ║  • expandtab=true                 (spaces, never tabs)                   ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Vim script support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("vim") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -65,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Vim Nerd Font icon (trailing whitespace stripped)
 local vim_icon = icons.misc.Vim:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Vim script buffers.
 -- The group is buffer-local and only visible when filetype == "vim".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("vim", "Vim", vim_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Strip a Vim script line for execution.
 ---
@@ -119,12 +79,10 @@ local function safe_exec(cmd)
 	return false, tostring(err)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SOURCE & EXECUTE
 --
 -- File sourcing and line / selection evaluation.
 -- All commands run in the current Neovim instance (not a terminal).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Source the current Vim script file.
 ---
@@ -194,12 +152,10 @@ keys.lang_map("vim", "v", "<leader>le", function()
 	end
 end, { desc = vim_icon .. " Execute selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — INSPECT & HELP
 --
 -- Contextual help, variable inspection, and function definition lookup.
 -- All keymaps use the word under cursor as input.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open `:help` for the word under cursor.
 ---
@@ -264,12 +220,10 @@ keys.lang_map("vim", "n", "<leader>ld", function()
 	if not ok then vim.notify("Function not found: " .. word, vim.log.levels.INFO, { title = "Vim" }) end
 end, { desc = vim_icon .. " Function definition" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- Development utilities: script listing, startup profiling, version
 -- info, Ex command line, health check, and autocommand listing.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- List all loaded scripts via `:scriptnames`.
 ---
@@ -325,11 +279,9 @@ keys.lang_map("vim", "n", "<leader>la", function()
 	vim.cmd("autocmd")
 end, { desc = vim_icon .. " Autocommands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CONFIG
 --
 -- Quick access to the Neovim configuration entry point.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Neovim configuration file (`$MYVIMRC`).
 ---
@@ -343,7 +295,6 @@ keys.lang_map("vim", "n", "<leader>lo", function()
 	end
 end, { desc = icons.ui.Gear .. " Open $MYVIMRC" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Vim script-specific alignment presets for mini.align:
@@ -351,7 +302,6 @@ end, { desc = icons.ui.Gear .. " Open $MYVIMRC" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -383,7 +333,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -391,15 +340,11 @@ end
 -- parts (servers, linters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Vim script              │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (vimls server added on require)   │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ nvim-lint          │ opts merge (linters_by_ft.vim)               │
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Vim script
 return {
@@ -407,7 +352,6 @@ return {
 	-- vimls: vim-language-server
 	-- Provides completions, go-to-definition, hover, and diagnostics
 	-- for Vim script files (.vim, vimrc).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -440,7 +384,6 @@ return {
 
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures vim-language-server and vint are installed via Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -454,7 +397,6 @@ return {
 	-- ── LINTER ─────────────────────────────────────────────────────────────
 	-- vint: Vim script linter enforcing best practices and catching
 	-- common mistakes (deprecated features, missing scriptencoding, etc.).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -468,7 +410,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- vim:    syntax highlighting, folding, text objects
 	-- vimdoc: :help file highlighting and navigation
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
