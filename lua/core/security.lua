@@ -109,8 +109,9 @@ function Security:validate_path(path)
 	local config_dir = vim.fn.stdpath("config") --[[@as string]]
 	local resolved = vim.fn.resolve(vim.fn.expand(path))
 	local canonical = vim.fn.fnamemodify(resolved, ":p")
+	local config_root = config_dir:gsub("/+$", "")
 
-	if not utils.starts_with(canonical, config_dir) then
+	if canonical ~= config_root and not utils.starts_with(canonical, config_root .. "/") then
 		return false, string.format("Path '%s' is outside config directory '%s'", canonical, config_dir)
 	end
 	return true, nil
