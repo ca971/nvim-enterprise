@@ -28,7 +28,6 @@
 --- ║  │  │               yaml · toml · mermaid parsers                   │    ║
 --- ║  │  └─ Extras       render-markdown · obsidian · markdown-preview   │    ║
 --- ║  │                  mkdnflow · vim-table-mode · img-clip            │    ║
---- ║  │                  headlines · nvim-toc · follow-md-links          │    ║
 --- ║  │                                                                  │    ║
 --- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
 --- ║  │  ├─ PREVIEW   P  Browser (grip)        W  Live browser preview   │    ║
@@ -59,7 +58,6 @@
 --- ║  │  │  mkdnflow.nvim         navigation, links, lists, tables  │    │    ║
 --- ║  │  │  vim-table-mode        table creation and editing        │    │    ║
 --- ║  │  │  img-clip.nvim         paste images from clipboard       │    │    ║
---- ║  │  │  headlines.nvim        heading backgrounds + hr rules    │    │    ║
 --- ║  │  │  nvim-toc              auto-generate TOC                 │    │    ║
 --- ║  │  │  follow-md-links.nvim  follow links with gf              │    │    ║
 --- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
@@ -1005,7 +1003,6 @@ vim.api.nvim_create_autocmd("FileType", {
 -- │ mkdnflow.nvim              │ ft = "markdown" (true lazy load)    │
 -- │ vim-table-mode             │ ft = "markdown" (true lazy load)    │
 -- │ img-clip.nvim              │ ft = "markdown" (true lazy load)    │
--- │ headlines.nvim             │ ft = "markdown" (true lazy load)    │
 -- │ nvim-toc                   │ ft = "markdown" (true lazy load)    │
 -- │ toggle-checkbox.nvim       │ ft = "markdown" (true lazy load)    │
 -- │ follow-md-links.nvim       │ ft = "markdown" (true lazy load)    │
@@ -1308,53 +1305,6 @@ return {
 			vim.g.table_mode_corner = "|"
 			vim.g.table_mode_header_fillchar = "-"
 			vim.g.table_mode_auto_align = 1
-		end,
-	},
-
-	-- ── HEADLINES ──────────────────────────────────────────────────────────
-	{
-		"lukas-reineke/headlines.nvim",
-		ft = { "markdown", "norg", "rmd", "org" },
-		dependencies = "nvim-treesitter/nvim-treesitter",
-		opts = {
-			markdown = {
-				headline_highlights = {
-					"Headline1",
-					"Headline2",
-					"Headline3",
-					"Headline4",
-					"Headline5",
-					"Headline6",
-				},
-				bullet_highlights = {
-					"@markup.heading.1.markdown",
-					"@markup.heading.2.markdown",
-					"@markup.heading.3.markdown",
-					"@markup.heading.4.markdown",
-					"@markup.heading.5.markdown",
-					"@markup.heading.6.markdown",
-				},
-				fat_headlines = true,
-				fat_headline_upper_string = "▄",
-				fat_headline_lower_string = "▀",
-				dash_highlight = "Dash",
-				dash_string = "─",
-				quote_highlight = "Quote",
-				quote_string = "┃",
-				codeblock_highlight = "CodeBlock",
-			},
-		},
-		config = function(_, opts)
-			vim.api.nvim_set_hl(0, "Headline1", { fg = "#f38ba8", bg = "#2a1f2e", bold = true })
-			vim.api.nvim_set_hl(0, "Headline2", { fg = "#fab387", bg = "#2a2520", bold = true })
-			vim.api.nvim_set_hl(0, "Headline3", { fg = "#f9e2af", bg = "#2a2820", bold = true })
-			vim.api.nvim_set_hl(0, "Headline4", { fg = "#a6e3a1", bg = "#1e2a22", bold = true })
-			vim.api.nvim_set_hl(0, "Headline5", { fg = "#89b4fa", bg = "#1e2230", bold = true })
-			vim.api.nvim_set_hl(0, "Headline6", { fg = "#cba6f7", bg = "#251e30", bold = true })
-			vim.api.nvim_set_hl(0, "Dash", { fg = "#3b4261" })
-			vim.api.nvim_set_hl(0, "Quote", { fg = "#7aa2f7" })
-			vim.api.nvim_set_hl(0, "CodeBlock", { bg = "#1e1e2e" })
-			require("headlines").setup(opts)
 		end,
 	},
 

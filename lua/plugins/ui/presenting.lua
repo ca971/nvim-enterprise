@@ -6,7 +6,7 @@
 ---@version 1.0.0
 ---@since 2026-01
 ---
----@see plugins.editor.markview Markdown inline rendering (complementary)
+---@see langs.markdown Markdown inline rendering (complementary)
 ---@see plugins.ui.no-neck-pain Centered layout (complementary, not slides)
 ---
 --- ╔══════════════════════════════════════════════════════════════════════════╗
@@ -38,11 +38,11 @@
 --- ║  │  • Slide number indicator                                        │    ║
 --- ║  │  • Navigate with n/p, arrow keys, or number keys                 │    ║
 --- ║  │  • Live-edit: change slide content, see it immediately           │    ║
---- ║  │  • Works with markview.nvim for rich rendering                   │    ║
+--- ║  │  • Works with render-markdown.nvim for rich rendering                   │    ║
 --- ║  │  • Hides statusline, tabline, cmdline for immersion              │    ║
 --- ║  │                                                                  │    ║
 --- ║  │  Complements (does NOT replace):                                 │    ║
---- ║  │  ├─ <leader>mm   Markview toggle (inline rendering)              │    ║
+--- ║  │  ├─ <leader>lR   render-markdown toggle (inline rendering)              │    ║
 --- ║  │  ├─ <leader>z    Zen mode (general focus, not slides)            │    ║
 --- ║  │  ├─ <leader>uN   No Neck Pain (centering, not slides)            │    ║
 --- ║  │  └─ markdown-preview.nvim (browser-based, not in-editor)         │    ║

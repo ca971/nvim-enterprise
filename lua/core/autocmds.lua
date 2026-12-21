@@ -53,7 +53,7 @@
 --- ║  │  │  sets vim.b.large_file flag for other modules to check        │    ║
 --- ║  │  ├─ relative_number toggle uses vim.b._relative_number flag      │    ║
 --- ║  │  │  to restore only if it was previously enabled                 │    ║
---- ║  │  └─ spell_prose has markdown commented out because markview      │    ║
+--- ║  │  └─ spell_prose has markdown commented out because render-markdown      │    ║
 --- ║  │     and other markdown plugins handle spell separately           │    ║
 --- ║  └──────────────────────────────────────────────────────────────────┘    ║
 --- ║                                                                          ║
@@ -309,13 +309,13 @@ function M.setup()
 	-- ── Spell Check for Prose Filetypes ──────────────────────────────
 	-- Enable spellcheck with English and French dictionaries for
 	-- prose-oriented filetypes. Markdown is commented out because
-	-- markview and other markdown plugins handle spell separately.
+	-- render-markdown and other markdown plugins handle spell separately.
 	vim.api.nvim_create_autocmd("FileType", {
 		group = augroup("spell_prose"),
 		desc = "Enable spell with en+fr for prose filetypes",
 		pattern = {
-			-- "markdown",     -- handled by markview/markdown plugins
-			-- "markdown.mdx", -- handled by markview/markdown plugins
+			-- "markdown",     -- handled by render-markdown/markdown plugins
+			-- "markdown.mdx", -- handled by render-markdown/markdown plugins
 			"text",
 			"plaintex",
 			"rst",

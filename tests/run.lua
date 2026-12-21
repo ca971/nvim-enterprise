@@ -117,5 +117,18 @@ test("Go exposes only the neotest-golang adapter", function()
 	assert(adapters[1] == "fredrikaverpil/neotest-golang")
 end)
 
+test("Markdown uses render-markdown as the only inline renderer", function()
+	local settings = require("core.settings"):load()
+	assert(settings:get("plugins.markview") == nil)
+
+	local ids = {}
+	for _, spec in ipairs(require("langs.markdown")) do
+		if type(spec) == "table" and type(spec[1]) == "string" then ids[spec[1]:lower()] = true end
+	end
+	assert(ids["meanderingprogrammer/render-markdown.nvim"])
+	assert(not ids["lukas-reineke/headlines.nvim"])
+	assert(not ids["oxy2dev/markview.nvim"])
+end)
+
 print(string.format("%d passed, %d failed", total - failed, failed))
 if failed > 0 then vim.cmd("cquit 1") end
