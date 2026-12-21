@@ -235,6 +235,8 @@ configurations across engineers, or a sysadmin managing shared server environmen
 | [Node.js](https://nodejs.org/) | `≥ 18` | Some LSP servers and Copilot | ⚠️ |
 | [Python 3](https://www.python.org/) | `≥ 3.10` | Python LSP and tooling | ⚠️ |
 
+> CI runs the startup smoke and core tests against Neovim 0.10.4 and 0.13.0.
+
 <details>
 <summary><strong>📋 Quick install per platform</strong></summary>
 

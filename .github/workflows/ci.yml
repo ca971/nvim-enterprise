@@ -11,8 +11,6 @@ on:
     branches: [main]
 
 env:
-  NVIM_VERSION: v0.10.4
-  NVIM_SHA256: 95aaa8e89473f5421114f2787c13ae0ec6e11ebbd1a13a1bd6fcf63420f8073f
   STYLUA_VERSION: v2.7.0
   STYLUA_SHA256: 0614b17b21f02f8ac6f39723c5a2f1920c3421ecefa4e5a79e0e7a871d821849
 
@@ -90,15 +88,23 @@ jobs:
           echo "✅ Luacheck passed"
 
   startup:
-    name: Neovim Startup
+    name: Neovim Startup (${{ matrix.nvim_version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nvim_version: v0.10.4
+            sha256: 95aaa8e89473f5421114f2787c13ae0ec6e11ebbd1a13a1bd6fcf63420f8073f
+          - nvim_version: v0.13.0
+            sha256: c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Neovim
         run: |
-          curl -fsSL "https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-x86_64.tar.gz" -o nvim.tar.gz
-          echo "${NVIM_SHA256}  nvim.tar.gz" | sha256sum -c -
+          curl -fsSL "https://github.com/neovim/neovim/releases/download/${{ matrix.nvim_version }}/nvim-linux-x86_64.tar.gz" -o nvim.tar.gz
+          echo "${{ matrix.sha256 }}  nvim.tar.gz" | sha256sum -c -
           tar xzf nvim.tar.gz
           sudo cp -r nvim-linux-x86_64/* /usr/local/
 
@@ -119,15 +125,23 @@ jobs:
           echo "✅ Version: ${VERSION}"
 
   tests:
-    name: Core Tests
+    name: Core Tests (${{ matrix.nvim_version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nvim_version: v0.10.4
+            sha256: 95aaa8e89473f5421114f2787c13ae0ec6e11ebbd1a13a1bd6fcf63420f8073f
+          - nvim_version: v0.13.0
+            sha256: c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Neovim
         run: |
-          curl -fsSL "https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-x86_64.tar.gz" -o nvim.tar.gz
-          echo "${NVIM_SHA256}  nvim.tar.gz" | sha256sum -c -
+          curl -fsSL "https://github.com/neovim/neovim/releases/download/${{ matrix.nvim_version }}/nvim-linux-x86_64.tar.gz" -o nvim.tar.gz
+          echo "${{ matrix.sha256 }}  nvim.tar.gz" | sha256sum -c -
           tar xzf nvim.tar.gz
           sudo cp -r nvim-linux-x86_64/* /usr/local/
 
