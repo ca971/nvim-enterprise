@@ -141,6 +141,8 @@ test("Markdown uses render-markdown as the only inline renderer", function()
 	local settings = require("core.settings"):load()
 	assert(settings:get("plugins.markview") == nil)
 
+	assert(type(require("langs.markdown.keymaps")) == "table")
+
 	local ids = {}
 	for _, spec in ipairs(require("langs.markdown")) do
 		if type(spec) == "table" and type(spec[1]) == "string" then ids[spec[1]:lower()] = true end
