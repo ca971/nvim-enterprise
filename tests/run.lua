@@ -101,6 +101,10 @@ test("the active colorscheme exists in the curated registry", function()
 	local settings = require("core.settings"):load()
 	local colorschemes = settings:get("colorschemes", {})
 	assert(colorschemes[settings:get("ui.colorscheme")] ~= nil)
+
+	local themes = require("config.colorscheme_manager.themes")
+	assert(vim.tbl_count(themes) == 26)
+	assert(require("config.colorscheme_manager").THEME_REGISTRY == themes)
 end)
 
 test("Go exposes only the neotest-golang adapter", function()
