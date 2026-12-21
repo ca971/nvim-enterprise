@@ -28,6 +28,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   assignments, and drop an empty branch found by luacheck.
 - Run a real luacheck analysis in CI with `.luacheckrc` (LuaJIT standard, declared
   plugin globals, unused method arguments excluded).
+- Fix invalid `no-neck-pain` `colors.background = "Normal"` option (the plugin
+  expects a hex color); the integration test exposed the config error.
 
 ### Changed
 - Ignore per-user runtime metadata (`lua/users/*/.meta.json`).
@@ -39,6 +41,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   median drops from 97 ms to ~72 ms and plugins loaded before VeryLazy from 26 to 9.
 - Run the Neovim Startup and Core Tests jobs against a pinned matrix of Neovim
   0.10.4 (minimum) and 0.13.0 (latest).
+- Reduce the default enabled language set from 59 to 9 (git, json, lua,
+  markdown, python, sh, vim, yaml, zsh); the other 50 modules remain opt-in.
+  Plugin count 119 → 93, startup-loaded plugins 9 → 8, warm headless startup
+  median 66.5 → 56.2 ms (7 runs). Pruned `lazy-lock.json` from 118 to 92 entries.
 
 ### Removed
 - Trim the default colorscheme registry from 31 to 5 curated themes

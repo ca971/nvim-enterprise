@@ -114,8 +114,6 @@ return {
 
 		buffers = {
 			colors = {
-				---@type string Highlight group for side buffer background
-				background = "Normal",
 				---@type integer Blend level (0 = opaque)
 				blend = 0,
 			},
