@@ -77,6 +77,29 @@
 -- CONSTANTS
 -- ═══════════════════════════════════════════════════════════════════════════
 
+--- French day names, indexed by `os.date("*t").wday` (1 = Sunday).
+---@type string[]
+---@private
+local FRENCH_DAYS = { "Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi" }
+
+--- French month names, indexed by `os.date("*t").month` (1 = January).
+---@type string[]
+---@private
+local FRENCH_MONTHS = {
+	"Janvier",
+	"Février",
+	"Mars",
+	"Avril",
+	"Mai",
+	"Juin",
+	"Juillet",
+	"Août",
+	"Septembre",
+	"Octobre",
+	"Novembre",
+	"Décembre",
+}
+
 --- Rainbow gradient palette for ASCII art.
 --- 18 colors cycling through the spectrum, used by the gradient engine
 --- to apply per-character highlighting on the header ASCII art.
@@ -198,6 +221,7 @@ return {
 			local rep = string.rep
 			local dw = fn.strdisplaywidth
 			local set_hl = api.nvim_set_hl
+			---@type fun(category: string, name: string, opts?: table): string
 			local ic = utils.icon
 
 			---@type integer
@@ -331,6 +355,19 @@ return {
 				else
 					return "Good evening"
 				end
+			end
+
+			--- Return today's date formatted in French.
+			---
+			--- Uses lookup tables instead of relying on the system locale
+			--- (`os.date` returns English under the default C locale). Avoids
+			--- calling `os.setlocale()`, which would mutate shared global state.
+			---
+			---@return string date Formatted date (e.g. `"Lundi 15 Janvier 2026"`)
+			---@private
+			local function get_french_date()
+				local t = os.date("*t")
+				return fmt("%s %d %s %d", FRENCH_DAYS[t.wday], t.day, FRENCH_MONTHS[t.month], t.year)
 			end
 
 			--- Get the OS display string with platform-specific icon.
@@ -883,10 +920,11 @@ return {
 					{ "v" .. (_G.NvimConfig.version or "1.0.0"), "DVal" },
 					{ "    ", nil },
 					{ ic("ui", "Calendar", { after = true }), "DI2" },
-					{ os.date("%A %d %B %Y"), "DVal" },
+					-- { os.date("%A %d %B %Y"), "DVal" },
+					{ get_french_date(), "DVal" },
 					{ "    ", nil },
 					{ ic("status", "Clock", { after = true }), "DI6" },
-					{ os.date("%H:%M"), "DVal" },
+					{ tostring(os.date("%H:%M")), "DVal" },
 				}, { center = true, width = W })
 
 				b:seg({
@@ -920,7 +958,8 @@ return {
 				local rt = get_runtimes()
 				if rt ~= "" then
 					b:seg({
-						{ ic("ui", "Code", { after = true }), "DI8" },
+						-- { ic("ui", "Code", { after = true }), "DI8" },
+						{ "", "DI8" },
 						{ rt, "DDim" },
 					}, { center = true, width = W })
 				end
@@ -1079,7 +1118,9 @@ return {
 				-- ── Keybindings ───────────────────────────────
 				for key, cmd in pairs(b.keymap) do
 					vim.keymap.set("n", key, function()
-						if not is_float_command(cmd) then vim.o.guicursor = orig_gc end
+						-- Only restore guicursor immediately for regular commands.
+						-- Float and picker commands handle it via BufLeave autocmd.
+						if not is_float_command(cmd) and not is_picker_command(cmd) then vim.o.guicursor = orig_gc end
 						vim.cmd(cmd)
 					end, { buffer = buf, silent = true, nowait = true })
 				end

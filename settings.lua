@@ -286,11 +286,12 @@ return {
 
 		---@type table<string, string> List mode display characters
 		list_chars = {
-			eol = "⤶",
-			tab = ">.",
+			tab = "» ",
 			trail = "~",
-			extends = "◀",
-			precedes = "▶",
+			nbsp = "␣",
+			extends = "…",
+			precedes = "…",
+			-- eol = "↲",
 		},
 
 		---@type string[] Session save/restore options
@@ -347,7 +348,7 @@ return {
 	plugins = {
 		--- Explicit disable list (repo names, e.g. "folke/flash.nvim")
 		---@type string[]
-		disabled = {},
+		disabled = { "oxocarbon" },
 
 		-- ── UI ──────────────────────────────────────────────────────
 		lualine = { enabled = true },
@@ -370,7 +371,7 @@ return {
 		neo_tree = { enabled = true },
 		which_key = { enabled = true },
 		gitsigns = { enabled = true },
-		flash = { enabled = true },
+		flash = { enabled = false },
 		mini_pairs = { enabled = true },
 		mini_surround = { enabled = true },
 		mini_ai = { enabled = true },

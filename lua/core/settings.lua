@@ -331,6 +331,7 @@ end
 ---@param key string Dot-separated path (e.g. `"ui.colorscheme"`)
 ---@param default? any Fallback value if the key resolves to `nil`
 ---@return any value The resolved value, or `default` if not found
+---@diagnostic disable-next-line: duplicate-set-field
 function Settings:get(key, default)
 	local val = utils.tbl_get(self._merged, key)
 	if val == nil then return default end

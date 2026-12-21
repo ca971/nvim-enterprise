@@ -901,7 +901,6 @@ return {
 	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"linux-cultist/venv-selector.nvim",
-		branch = "regexp",
 		ft = { "python" },
 		dependencies = {
 			"nvim-telescope/telescope.nvim",

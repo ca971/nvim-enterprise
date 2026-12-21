@@ -138,6 +138,7 @@ Logger.VIM_LEVELS = {
 ---
 ---@param name string Logger scope name (e.g. `"core.settings"`, `"plugins.lsp"`)
 ---@param opts? { level?: LogLevel, file?: boolean, notify?: boolean } Configuration options
+---@diagnostic disable-next-line: duplicate-set-field
 function Logger:init(name, opts)
 	opts = opts or {}
 	self._name = name or "NvimEnterprise"
@@ -177,7 +178,7 @@ end
 ---@return string formatted Complete log line (without trailing newline)
 ---@private
 function Logger:_format(level, msg)
-	local ts = os.date("%Y-%m-%d %H:%M:%S")
+	local ts = os.date("%d-%m-%Y %H:%M:%S")
 	return string.format("[%s] [%-5s] [%s] %s", ts, level, self._name, msg)
 end
 
@@ -218,6 +219,7 @@ end
 ---@param msg string Message body (may contain `string.format` placeholders)
 ---@param ... any Format arguments passed to `string.format(msg, ...)`
 ---@private
+---@diagnostic disable-next-line: duplicate-set-field
 function Logger:_log(level, msg, ...)
 	-- Level gate: cheapest possible check before any work
 	if Logger.LEVELS[level] < self._level then return end
