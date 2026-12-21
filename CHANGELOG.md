@@ -55,6 +55,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   Windows path handling.
 - Split `plugins/ui/lualine.lua` (1,516 lines) into the plugin spec (468),
   `lualine/shared.lua` (489), and `lualine/components.lua` (700).
+- Split `langs/markdown.lua` (1,335 lines) into the plugin spec (599) and
+  `langs/markdown/keymaps.lua` (755, helpers + all 29 keymap registrations).
 
 ### Removed
 - Trim the default colorscheme registry from 31 to 5 curated themes
