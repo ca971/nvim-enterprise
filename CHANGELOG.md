@@ -47,6 +47,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   median 66.5 → 56.2 ms (7 runs). Pruned `lazy-lock.json` from 118 to 92 entries.
 - Remove 11,617 lines of decorative ASCII banners and separator comments across
   155 Lua files. Comment lines: 35,952 → 24,489; comment ratio: 43.9% → 34.9%.
+- Split `core/utils.lua` (1,499 lines → 49-line facade) into seven internal
+  modules: tables, strings, files, runtime, icons, validation, misc. The 83
+  public exports are unchanged.
 
 ### Removed
 - Trim the default colorscheme registry from 31 to 5 curated themes
