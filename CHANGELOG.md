@@ -19,6 +19,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   accepting sibling directories with the same prefix, and resolves a symlinked
   config directory before comparing paths.
 - README performance and capability claims now reflect measured values.
+- Define the missing `has_compiler` and `topiary` values, remove dead helpers and
+  assignments, and drop an empty branch found by luacheck.
+- Run a real luacheck analysis in CI with `.luacheckrc` (LuaJIT standard, declared
+  plugin globals, unused method arguments excluded).
 
 ### Changed
 - Ignore per-user runtime metadata (`lua/users/*/.meta.json`).

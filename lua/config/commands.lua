@@ -927,7 +927,7 @@ function M.setup()
 				result = utils.trim(result)
 
 				if vim.v.shell_error == 0 and result ~= "" then
-					local new_url = result
+					local new_url
 
 					if protocol == "ssh" then
 						new_url = result:gsub("https://github%.com/", "git@github.com:")

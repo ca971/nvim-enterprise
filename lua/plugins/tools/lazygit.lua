@@ -86,7 +86,7 @@ if settings_ok and not settings:is_plugin_enabled("lazygit") then return {} end
 local platform_ok, platform = pcall(require, "core.platform")
 
 ---@type boolean
-local has_lazygit = false
+local has_lazygit
 if platform_ok and platform and platform.has_executable then
 	local ok, result = pcall(platform.has_executable, platform, "lazygit")
 	has_lazygit = ok and result

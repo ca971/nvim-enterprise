@@ -583,6 +583,7 @@ vim.api.nvim_create_user_command("NushellCheck", function()
 	lines[#lines + 1] = "    LSP format:    " .. (lsp_can_format and "✓ supported" or "✗ not supported")
 
 	local nufmt = vim.fn.executable("nufmt") == 1
+	local topiary = vim.fn.executable("topiary") == 1
 	lines[#lines + 1] = "    nufmt:         " .. (nufmt and "✓ installed" or "✗ not available")
 	lines[#lines + 1] = "    fallback:      ✓ treesitter reindent (gg=G)"
 
