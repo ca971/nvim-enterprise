@@ -16,7 +16,7 @@ designed for professional developers and team environments.
 [![CI](https://img.shields.io/github/actions/workflow/status/ca971/nvim-enterprise/ci.yml?style=for-the-badge&label=CI&logo=githubactions&logoColor=white)](https://github.com/ca971/nvim-enterprise/actions)
 
 [![Release](https://img.shields.io/github/v/release/ca971/nvim-enterprise?style=flat-square&logo=semanticrelease&logoColor=white&label=Latest)](https://github.com/ca971/nvim-enterprise/releases/latest)
-[![Plugins](https://img.shields.io/badge/Plugins-148-blue?style=flat-square&logo=hackthebox&logoColor=white)](#-plugin-ecosystem)
+[![Plugins](https://img.shields.io/badge/Plugins-121-blue?style=flat-square&logo=hackthebox&logoColor=white)](#-plugin-ecosystem)
 [![Languages](https://img.shields.io/badge/Languages-59-purple?style=flat-square&logo=treesitter&logoColor=white)](#-language-support)
 [![Startup](https://img.shields.io/badge/Startup-measured-ff6b6b?style=flat-square&logo=speedtest&logoColor=white)](#-performance-benchmarks)
 [![Maintained](https://img.shields.io/badge/Status-Active-success?style=flat-square)](https://github.com/ca971/nvim-enterprise)
@@ -89,7 +89,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 │  ┌──────────┐   ┌──────────┐  ┌──────────┐  ┌─────────────────┐  │
 │  │  Users   │   │  Langs   │  │ Plugins  │  │       AI        │  │
 │  │Namespace │   │ Modules  │  │ Registry │  │   Providers     │  │
-│  │ default  │   │  59     │  │  148     │  │ Copilot·Claude  │  │
+│  │ default  │   │  59     │  │  121     │  │ Copilot·Claude  │  │
 │  │ jane     │   │ per-file │  │ per-file │  │ Avante·Continue │  │
 │  │ john     │   │          │  │          │  │ CodeCompanion   │  │
 │  └────┬─────┘   └────┬─────┘  └────┬─────┘  └──────┬──────────┘  │
@@ -119,7 +119,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 | :--- | :--- |
 | 🛡️ **Secure** | Namespace validation, path checks and `pcall` isolation via `core/security.lua` (not an OS sandbox) |
 | 👥 **Multi-User** | Fully isolated namespaces — per-user settings, keymaps, and plugins |
-| ⚡ **Blazing Fast** | Lazy-loaded via event/cmd/ft triggers; measured warm headless startup is ~72ms on macOS with 148 installed plugins |
+| ⚡ **Blazing Fast** | Lazy-loaded via event/cmd/ft triggers; measured warm headless startup is ~65ms on macOS with 121 installed plugins |
 | 🧩 **Modular** | Atomic file structure — one language file, one plugin file, one concern |
 | 📈 **Scalable** | From a single laptop to fleet-wide deployment across teams and servers |
 | 🌐 **Portable** | Automatic OS/environment detection via `core/platform.lua` |
@@ -160,7 +160,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 
 ### 🎨 Visual Design & UI/UX
 
-- **9+ premium colorschemes** — Catppuccin, TokyoNight, Kanagawa…
+- **5 curated colorschemes** — Catppuccin, TokyoNight, Kanagawa…
 - Runtime theme switching via `config/colorscheme_manager.lua`
 - Powerline statusline (Lualine) with **contextual runtime detection**
 - Rich dashboard (Snacks.nvim) with quick actions
@@ -171,7 +171,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 
 ### 🔌 Plugin Ecosystem
 
-- **148 installed plugins** — lazy-loaded, with per-feature toggles
+- **121 installed plugins** — lazy-loaded, with per-feature toggles
 - Per-plugin toggle from `settings.lua` via `config/plugin_manager.lua`
 - Categorized: `ui/` · `editor/` · `code/` · `ai/` · `tools/` · `misc/`
 - Optional **LazyVim Extras** integration
@@ -624,8 +624,8 @@ plugins = {
 
 | Metric | Target | Typical |
 | :--- | :---: | :---: |
-| Headless startup (macOS, 7 runs) | — | 67–104 ms, median 71.5 ms (mean 78.6 ms) |
-| Plugin count | — | 148 installed, 9 loaded before VeryLazy (headless) |
+| Headless startup (macOS, 12 runs) | — | 61–78 ms, median 64.9 ms (mean 66.5 ms) |
+| Plugin count | — | 121 installed, 9 loaded before VeryLazy (headless) |
 | Memory usage | < 100MB | ~60MB |
 | LSP attach | < 500ms | ~200ms |
 

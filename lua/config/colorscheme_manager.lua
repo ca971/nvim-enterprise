@@ -19,7 +19,7 @@
 --- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
 --- ║  │  ColorschemeManager (singleton, Class-based)                     │    ║
 --- ║  │                                                                  │    ║
---- ║  │  THEME_REGISTRY (26 colorschemes)                                │    ║
+--- ║  │  THEME_REGISTRY (settings.colorschemes)                                │    ║
 --- ║  │  │  Each entry defines:                                          │    ║
 --- ║  │  │  ├─ module           Lua require() name                       │    ║
 --- ║  │  │  ├─ deps?            Extra lazy.nvim dependencies             │    ║
