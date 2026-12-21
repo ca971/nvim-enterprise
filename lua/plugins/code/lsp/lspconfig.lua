@@ -366,12 +366,8 @@ return {
 
 				-- ── Code Lens ────────────────────────────────────────
 				if client:supports_method("textDocument/codeLens") then
-					vim.api.nvim_create_autocmd({ "BufEnter", "CursorHold", "InsertLeave" }, {
-						buffer = bufnr,
-						callback = function()
-							pcall(vim.lsp.codelens.refresh, { bufnr = bufnr })
-						end,
-					})
+					-- Utilise l'API native de Neovim 0.10+ (gère les autocmds en interne)
+					pcall(vim.lsp.codelens.enable, true, { bufnr = bufnr })
 					map("n", "<leader>cl", vim.lsp.codelens.run, icons.ui.Play .. " Run Code Lens")
 				end
 

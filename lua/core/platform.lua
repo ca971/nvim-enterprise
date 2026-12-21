@@ -139,7 +139,7 @@ local RUNTIME_EXECUTABLES = {
 	terraform = "terraform",
 	-- vim = "vim",
 	zig = "zig",
-	-- zsh = "zsh",
+	zsh = "zsh",
 }
 
 -- ═══════════════════════════════════════════════════════════════════════

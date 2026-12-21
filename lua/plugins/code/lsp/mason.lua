@@ -229,4 +229,24 @@ return {
 			automatic_installation = false,
 		},
 	},
+
+	-- ═══════════════════════════════════════════════════════════════════
+	-- MASON TOOL INSTALLER (Extension)
+	--
+	-- Adds the :MasonToolsUpdate and :MasonToolsUpdateSync commands.
+	-- Uses the same `ensure_installed` list as Mason (via opts_extend).
+	-- Ideal for automated updates in headless mode.
+	-- ═══════════════════════════════════════════════════════════════════
+	{
+		"WhoIsSethDaniel/mason-tool-installer.nvim",
+		-- Load the plugin only when one of these commands is called
+		cmd = { "MasonToolsUpdate", "MasonToolsUpdateSync", "MasonToolsInstall", "MasonToolsInstallSync" },
+		dependencies = { "williamboman/mason.nvim" },
+		opts = {
+			-- Retrieves the `ensure_installed` list merged by `opts_extend`
+			ensure_installed = settings:get("mason.ensure_installed", {}),
+			-- Do not run automatically at startup (we retain control)
+			run_on_start = false,
+		},
+	},
 }

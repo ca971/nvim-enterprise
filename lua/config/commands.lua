@@ -695,9 +695,14 @@ function M.setup()
 		vim.cmd("silent! wall")
 		vim.notify(icons.ui.Rocket .. " Restarting Neovim...", vim.log.levels.INFO, { title = "NvimEnterprise" })
 		vim.defer_fn(function()
-			local args = vim.v.argv
-			vim.fn.jobstart(args, { detach = true })
-			vim.cmd("qa!")
+			-- Utilise la commande native :restart (Neovim 0.10+)
+			local ok = pcall(vim.cmd, "restart")
+			if not ok then
+				-- Fallback pour les anciennes versions de Neovim
+				local args = vim.v.argv
+				vim.fn.jobstart(args, { detach = true })
+				vim.cmd("qa!")
+			end
 		end, 200)
 	end, {
 		nargs = 0,
@@ -707,21 +712,61 @@ function M.setup()
 	-- ── :NvimLogView ─────────────────────────────────────────────────
 	vim.api.nvim_create_user_command("NvimLogView", function()
 		local log_path = vim.fn.stdpath("state") .. "/nvimenterprise.log"
-		if utils.file_exists(log_path) then
-			vim.cmd("edit " .. log_path)
-		else
+		if not utils.file_exists(log_path) then
 			vim.notify("No log file found", vim.log.levels.INFO, { title = "NvimEnterprise" })
+			return
 		end
+
+		local lines = utils.read_lines(log_path)
+		if not lines or #lines == 0 then
+			vim.notify("Log file is empty", vim.log.levels.INFO, { title = "NvimEnterprise" })
+			return
+		end
+
+		-- Limit to 1,000 lines to prevent slowdowns if the file is very large
+		local max_lines = 1000
+		local start_idx = math.max(1, #lines - max_lines + 1)
+
+		-- Reverses the order of the lines (most recent first)
+		local reversed = {}
+		for i = #lines, start_idx, -1 do
+			table.insert(reversed, lines[i])
+		end
+
+		-- Creates a read-only scratch buffer
+		local buf = vim.api.nvim_create_buf(false, true)
+		vim.api.nvim_buf_set_lines(buf, 0, -1, false, reversed)
+		vim.bo[buf].modifiable = false
+		vim.bo[buf].bufhidden = "wipe"
+		vim.bo[buf].filetype = "log"
+
+		-- Opens the buffer in a horizontal split
+		vim.cmd("split")
+		vim.api.nvim_win_set_buf(0, buf)
+
+		-- Shortcuts for easy closing
+		vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = buf, silent = true, desc = "Close log" })
+		vim.keymap.set("n", "<Esc>", "<cmd>close<cr>", { buffer = buf, silent = true, desc = "Close log" })
 	end, {
 		nargs = 0,
-		desc = icons.ui.File .. " View NvimEnterprise log file",
+		desc = icons.ui.File .. " View NvimEnterprise log file (newest first)",
 	})
 
 	-- ── :NvimLogClear ────────────────────────────────────────────────
 	vim.api.nvim_create_user_command("NvimLogClear", function()
 		local log_path = vim.fn.stdpath("state") .. "/nvimenterprise.log"
+
 		if utils.file_exists(log_path) then
+			-- 1. Write the file to disk
 			utils.write_file(log_path, "")
+
+			-- 2. Automatically closes any open log viewing windows
+			for _, win in ipairs(vim.api.nvim_list_wins()) do
+				local buf = vim.api.nvim_win_get_buf(win)
+				-- On vérifie si c'est notre buffer scratch de log
+				if vim.bo[buf].filetype == "log" and vim.bo[buf].buftype == "nofile" then vim.api.nvim_win_close(win, true) end
+			end
+
 			vim.notify(icons.ui.Check .. " Log file cleared", vim.log.levels.INFO, { title = "NvimEnterprise" })
 		else
 			vim.notify("No log file to clear", vim.log.levels.INFO, { title = "NvimEnterprise" })

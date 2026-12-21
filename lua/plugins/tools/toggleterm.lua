@@ -308,15 +308,36 @@ return {
 
 			-- ── Window navigation from terminal mode ──────────────────
 			-- Sets buffer-local keymaps when a terminal opens.
-			-- Allows <C-h/j/k/l> to switch windows even in terminal
-			-- mode, and <Esc><Esc> to exit terminal mode.
+			-- Allows <C-h/j/k/l> to switch Neovim windows even in
+			-- terminal mode, falling back to tmux at the split edges,
+			-- and <Esc><Esc> to exit terminal mode.
 			---@param term table The toggleterm Terminal instance
 			on_open = function(term)
 				local opts = { buffer = term.bufnr, silent = true }
-				vim.keymap.set("t", "<C-h>", [[<C-\><C-n><C-W>h]], opts)
-				vim.keymap.set("t", "<C-j>", [[<C-\><C-n><C-W>j]], opts)
-				vim.keymap.set("t", "<C-k>", [[<C-\><C-n><C-W>k]], opts)
-				vim.keymap.set("t", "<C-l>", [[<C-\><C-n><C-W>l]], opts)
+				vim.keymap.set(
+					"t",
+					"<C-h>",
+					[[<C-\><C-n><Cmd>lua require("core.keymaps")._navigate_window("h", "-L")<CR>]],
+					opts
+				)
+				vim.keymap.set(
+					"t",
+					"<C-j>",
+					[[<C-\><C-n><Cmd>lua require("core.keymaps")._navigate_window("j", "-D")<CR>]],
+					opts
+				)
+				vim.keymap.set(
+					"t",
+					"<C-k>",
+					[[<C-\><C-n><Cmd>lua require("core.keymaps")._navigate_window("k", "-U")<CR>]],
+					opts
+				)
+				vim.keymap.set(
+					"t",
+					"<C-l>",
+					[[<C-\><C-n><Cmd>lua require("core.keymaps")._navigate_window("l", "-R")<CR>]],
+					opts
+				)
 				vim.keymap.set("t", "<Esc><Esc>", [[<C-\><C-n>]], opts)
 			end,
 

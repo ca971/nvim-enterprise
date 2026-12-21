@@ -145,6 +145,19 @@
 ---@field _lang_maps table<string, core.keymaps.LangKeymap[]> Per-filetype deferred buffer-local keymaps
 ---@field _lang_groups table<string, core.keymaps.LangGroup> Per-filetype which-key label overrides for `<leader>l`
 ---@field _initialized boolean Guard flag to ensure `setup()` runs only once
+---@field map fun(mode: string|string[], lhs: string, rhs: string|function, opts?: vim.keymap.set.Opts, source?: string)
+---@field _navigate_window fun(dir: string, tmux_flag: string)
+---@field _apply_window_navigation fun()
+---@field lang_group fun(filetype: string, label: string, icon: string)
+---@field lang_map fun(lang: string|string[], mode: string|string[], lhs: string, rhs: string|function, opts?: vim.keymap.set.Opts)
+---@field _apply_lang_maps fun(bufnr: integer, filetype: string)
+---@field on_lsp_attach fun(bufnr: integer, client?: vim.lsp.Client)
+---@field _register_general fun()
+---@field _register_plugin_keymaps fun()
+---@field setup fun()
+---@field audit fun()
+---@field check_health fun()
+---@field get_lang_groups fun(): table<string, core.keymaps.LangGroup>
 
 local icons = require("core.icons")
 
@@ -367,6 +380,63 @@ function M.map(mode, lhs, rhs, opts, source)
 	vim.keymap.set(mode, lhs, rhs, opts)
 end
 
+--- Navigate to an adjacent Neovim window, falling back to a tmux pane.
+---@param dir string Direction for `winnr()`: `h`, `j`, `k` or `l`.
+---@param tmux_flag string tmux direction flag: `-L`, `-D`, `-U` or `-R`.
+function M._navigate_window(dir, tmux_flag)
+	if vim.fn.winnr(dir) ~= vim.fn.winnr() then
+		vim.cmd("wincmd " .. dir)
+	elseif vim.env.TMUX and vim.env.TMUX ~= "" then
+		vim.fn.system({ "tmux", "select-pane", tmux_flag })
+	end
+end
+
+--- Apply the Neovim/tmux-aware window navigation mappings.
+--- Kept separate so it can be re-applied after LazyVim loads its defaults.
+function M._apply_window_navigation()
+	M.map("n", "<C-h>", function()
+		M._navigate_window("h", "-L")
+	end, { desc = "Left window / tmux pane" }, "general")
+	M.map("n", "<C-j>", function()
+		M._navigate_window("j", "-D")
+	end, { desc = "Lower window / tmux pane" }, "general")
+	M.map("n", "<C-k>", function()
+		M._navigate_window("k", "-U")
+	end, { desc = "Upper window / tmux pane" }, "general")
+	M.map("n", "<C-l>", function()
+		M._navigate_window("l", "-R")
+	end, { desc = "Right window / tmux pane" }, "general")
+
+	M.map(
+		"t",
+		"<C-h>",
+		"<C-\\><C-N><Cmd>lua require('core.keymaps')._navigate_window('h', '-L')<CR>",
+		{ silent = true, desc = "Switch Left (Terminal)" },
+		"general"
+	)
+	M.map(
+		"t",
+		"<C-l>",
+		"<C-\\><C-N><Cmd>lua require('core.keymaps')._navigate_window('l', '-R')<CR>",
+		{ silent = true, desc = "Switch Right (Terminal)" },
+		"general"
+	)
+	M.map(
+		"t",
+		"<C-j>",
+		"<C-\\><C-N><Cmd>lua require('core.keymaps')._navigate_window('j', '-D')<CR>",
+		{ silent = true, desc = "Switch Down (Terminal)" },
+		"general"
+	)
+	M.map(
+		"t",
+		"<C-k>",
+		"<C-\\><C-N><Cmd>lua require('core.keymaps')._navigate_window('k', '-U')<CR>",
+		{ silent = true, desc = "Switch Up (Terminal)" },
+		"general"
+	)
+end
+
 -- ═══════════════════════════════════════════════════════════════════════
 -- PUBLIC API — LANGUAGE KEYMAPS
 --
@@ -418,7 +488,13 @@ end
 ---@param opts? vim.keymap.set.Opts Options (`desc` is strongly recommended for which-key display)
 function M.lang_map(lang, mode, lhs, rhs, opts)
 	opts = vim.tbl_extend("force", { silent = true }, opts or {})
-	local langs = type(lang) == "string" and { lang } or lang
+	---@type string[]
+	local langs
+	if type(lang) == "string" then
+		langs = { lang }
+	else
+		langs = lang
+	end
 
 	for _, ft in ipairs(langs) do
 		if not M._lang_maps[ft] then M._lang_maps[ft] = {} end
@@ -519,7 +595,6 @@ function M.on_lsp_attach(bufnr, client)
 	-- ── Code Lens (capability-gated) ─────────────────────────────────
 	if client and client:supports_method("textDocument/codeLens") then
 		bmap("n", "<leader>cc", vim.lsp.codelens.run, "Run code lens")
-		bmap("n", "<leader>cC", vim.lsp.codelens.refresh, "Refresh code lens")
 	end
 end
 
@@ -629,10 +704,7 @@ function M._register_general()
 	map("v", "<M-k>", ":m '<-2<cr>gv=gv", { desc = "Move selection up" }, "general")
 
 	-- ── Windows: navigation ──────────────────────────────────────────
-	map("n", "<C-h>", "<C-w>h", { desc = "Left window" }, "general")
-	map("n", "<C-j>", "<C-w>j", { desc = "Lower window" }, "general")
-	map("n", "<C-k>", "<C-w>k", { desc = "Upper window" }, "general")
-	map("n", "<C-l>", "<C-w>l", { desc = "Right window" }, "general")
+	M._apply_window_navigation()
 
 	-- ── Windows: resize ──────────────────────────────────────────────
 	map("n", "<C-Up>", "<cmd>resize +2<cr>", { desc = "Increase height" }, "general")
@@ -664,12 +736,6 @@ function M._register_general()
 	map("n", "<leader><Tab>[", "<cmd>tabprevious<cr>", { desc = "Prev tab" }, "general")
 	map("n", "<leader><Tab>f", "<cmd>tabfirst<cr>", { desc = "First tab" }, "general")
 	map("n", "<leader><Tab>l", "<cmd>tablast<cr>", { desc = "Last tab" }, "general")
-
-	-- ── Terminal navigation ──────────────────────────────────────────
-	map("t", "<C-h>", "<C-\\><C-N><C-w>h", { silent = true, desc = "Switch Right (Terminal)" }, "general")
-	map("t", "<C-l>", "<C-\\><C-N><C-w>l", { silent = true, desc = "Switch Left (Terminal)" }, "general")
-	map("t", "<C-j>", "<C-\\><C-N><C-w>j", { silent = true, desc = "Switch Down (Terminal)" }, "general")
-	map("t", "<C-k>", "<C-\\><C-N><C-w>k", { silent = true, desc = "Switch Up (Terminal)" }, "general")
 
 	-- ── Diagnostics: quick navigation ────────────────────────────────
 	local severity = vim.diagnostic.severity
@@ -970,6 +1036,20 @@ function M.setup()
 	-- Register keymaps
 	M._register_general()
 	M._register_plugin_keymaps()
+
+	-- LazyVim installs its default keymaps later (during VeryLazy) and
+	-- overwrites our <C-h/j/k/l> bindings. Re-apply them after LazyVim's
+	-- defaults so the Neovim/tmux navigation fallback always wins.
+	vim.api.nvim_create_autocmd("User", {
+		group = vim.api.nvim_create_augroup("CoreKeymapWindowNavigation", { clear = true }),
+		pattern = { "LazyVimKeymapsDefaults", "LazyVimKeymaps" },
+		desc = "Re-apply Neovim/tmux window navigation after LazyVim keymaps",
+		callback = function()
+			vim.schedule(function()
+				M._apply_window_navigation()
+			end)
+		end,
+	})
 
 	-- Register which-key groups (if which-key is already loaded)
 	local ok, wk = pcall(require, "which-key")

@@ -94,14 +94,46 @@ local augroup = require("core.utils").augroup
 --- Each autocommand uses a dedicated augroup for granular control
 --- and clear separation of concerns.
 function M.setup()
+	-- Disables the LazyVim autocommand that causes the ‘hl_op’ error
+	pcall(vim.api.nvim_clear_autocmds, { group = "lazyvim_highlight_yank" })
+
 	-- ── Highlight on Yank ────────────────────────────────────────────
-	-- Brief visual feedback when text is yanked. Uses vim.hl (0.10+)
-	-- with fallback to vim.highlight for older versions.
+	-- Brief visual feedback when text is yanked. Uses nvim_buf_set_extmark
+	-- directly to avoid the 'hl_op' bug in certain Neovim versions.
+	local yank_ns = vim.api.nvim_create_namespace("NvimEnterprise_yank")
 	vim.api.nvim_create_autocmd("TextYankPost", {
 		group = augroup("highlight_yank"),
 		desc = "Briefly highlight yanked text",
 		callback = function()
-			(vim.hl or vim.highlight).on_yank({ higroup = "IncSearch", timeout = 200 })
+			local event = vim.v.event
+			if event and event.operator == "y" then
+				local start_pos = vim.fn.getpos("'[")
+				local end_pos = vim.fn.getpos("']")
+
+				local start_row = start_pos[2] - 1
+				local start_col = start_pos[3] - 1
+				local end_row = end_pos[2] - 1
+				local end_col = end_pos[3] - 1
+
+				-- Gère les copies de type ligne entière (yy, Y)
+				if event.regtype == "V" then
+					end_col = #vim.fn.getline(end_pos[2]) - 1
+					if end_col < 0 then end_col = 0 end
+				end
+
+				vim.api.nvim_buf_clear_namespace(0, yank_ns, 0, -1)
+
+				pcall(vim.api.nvim_buf_set_extmark, 0, yank_ns, start_row, start_col, {
+					end_row = end_row,
+					end_col = end_col + 1,
+					hl_group = "IncSearch",
+					priority = 10,
+				})
+
+				vim.defer_fn(function()
+					pcall(vim.api.nvim_buf_clear_namespace, 0, yank_ns, 0, -1)
+				end, 200)
+			end
 		end,
 	})
 

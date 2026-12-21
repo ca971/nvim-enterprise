@@ -548,8 +548,15 @@ local function lang_runtime()
 	local exe = platform:get_runtime_executable(rt_key)
 	if not exe then return "" end
 
+	-- Prefer the standard `lua` binary over `luajit` if it's installed
+	if rt_key == "lua" and vim.fn.executable("lua") == 1 then exe = "lua" end
+
 	local output = vim.fn.system(exe .. " " .. vargs.args .. " 2>&1")
 	local ver = output:match(vargs.pattern)
+
+	-- If LuaJIT is still used as a fallback, display the base Lua version (5.1) instead of the JIT version
+	if rt_key == "lua" and exe:match("luajit") then ver = "5.1" end
+
 	if ver then
 		cache.runtime_versions[rt_key] = ver
 		return runtime_icon(rt_key) .. " " .. ver
