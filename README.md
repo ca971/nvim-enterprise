@@ -119,7 +119,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 | :--- | :--- |
 | 🛡️ **Secure** | Namespace validation, path checks and `pcall` isolation via `core/security.lua` (not an OS sandbox) |
 | 👥 **Multi-User** | Fully isolated namespaces — per-user settings, keymaps, and plugins |
-| ⚡ **Blazing Fast** | Lazy-loaded via event/cmd/ft triggers; measured headless startup is ~109ms on macOS with 148 installed plugins |
+| ⚡ **Blazing Fast** | Lazy-loaded via event/cmd/ft triggers; measured warm headless startup is ~72ms on macOS with 148 installed plugins |
 | 🧩 **Modular** | Atomic file structure — one language file, one plugin file, one concern |
 | 📈 **Scalable** | From a single laptop to fleet-wide deployment across teams and servers |
 | 🌐 **Portable** | Automatic OS/environment detection via `core/platform.lua` |
@@ -624,8 +624,8 @@ plugins = {
 
 | Metric | Target | Typical |
 | :--- | :---: | :---: |
-| Headless startup (macOS, 5 runs) | — | 92–154 ms, average 108.5 ms |
-| Plugin count | — | 148 installed, 26 loaded at startup |
+| Headless startup (macOS, 7 runs) | — | 67–104 ms, median 71.5 ms (mean 78.6 ms) |
+| Plugin count | — | 148 installed, 9 loaded before VeryLazy (headless) |
 | Memory usage | < 100MB | ~60MB |
 | LSP attach | < 500ms | ~200ms |
 

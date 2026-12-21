@@ -260,23 +260,8 @@ return {
 			trim_prompt = true,
 
 			-- ── Telescope backend ─────────────────────────────────────
-			telescope = (function()
-				local ok, themes = pcall(require, "telescope.themes")
-				if ok then
-					return themes.get_cursor({
-						layout_config = {
-							width = 0.5,
-							height = 0.4,
-						},
-						borderchars = {
-							prompt = { "─", "│", " ", "│", "╭", "╮", "│", "│" },
-							results = { "─", "│", "─", "│", "├", "┤", "╯", "╰" },
-							preview = { "─", "│", "─", "│", "╭", "╮", "╯", "╰" },
-						},
-					})
-				end
-				return nil
-			end)(),
+			-- Built in config() below; requiring telescope.themes during
+			-- spec collection would mark Telescope as startup-loaded.
 
 			-- ── fzf_lua backend ───────────────────────────────────────
 			fzf_lua = {
@@ -428,6 +413,24 @@ return {
 	-- ═══════════════════════════════════════════════════════════════════
 
 	config = function(_, opts)
+		-- Build the Telescope backend theme here rather than in the opts table:
+		-- requiring telescope.themes during spec collection marks Telescope as
+		-- rtp_loaded, which forces it to load at startup.
+		local ok, themes = pcall(require, "telescope.themes")
+		opts.select.telescope = ok
+				and themes.get_cursor({
+					layout_config = {
+						width = 0.5,
+						height = 0.4,
+					},
+					borderchars = {
+						prompt = { "─", "│", " ", "│", "╭", "╮", "│", "│" },
+						results = { "─", "│", "─", "│", "├", "┤", "╯", "╰" },
+						preview = { "─", "│", "─", "│", "╭", "╮", "╯", "╰" },
+					},
+				})
+			or nil
+
 		-- ── Step 1: Setup dressing.nvim ───────────────────────────────
 		require("dressing").setup(opts)
 
