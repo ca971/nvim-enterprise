@@ -181,5 +181,17 @@ test("utils facade preserves helpers from every extracted section", function()
 	end
 end)
 
+test("lualine split modules expose the expected facade", function()
+	require("core.settings"):load()
+	local shared = require("plugins.ui.lualine.shared")
+	local components = require("plugins.ui.lualine.components")
+	assert(type(shared.comp) == "function")
+	assert(type(shared.setting) == "function")
+	assert(type(shared.C) == "table")
+	assert(type(components.lang_runtime) == "function")
+	assert(type(components.apply_datetime_hl) == "function")
+	assert(type(require("plugins.ui.lualine")) == "table")
+end)
+
 print(string.format("%d passed, %d failed", total - failed, failed))
 if failed > 0 then vim.cmd("cquit 1") end

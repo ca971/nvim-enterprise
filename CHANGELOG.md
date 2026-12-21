@@ -53,6 +53,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Add a **Platform Smoke** CI job on macOS and Windows (Neovim 0.13.0) running
   the core tests and a headless startup smoke; `tests/run.sh` now supports
   Windows path handling.
+- Split `plugins/ui/lualine.lua` (1,516 lines) into the plugin spec (468),
+  `lualine/shared.lua` (489), and `lualine/components.lua` (700).
 
 ### Removed
 - Trim the default colorscheme registry from 31 to 5 curated themes
