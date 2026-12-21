@@ -38,6 +38,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   (CodeCompanion, Avante, MCPHub), user profiles, split-module structure,
   9-language default set, validation/CI commands, and the post-split benchmark
   (52.8 ms median, 7 runs).
+- Translate `AGENTS.md`, `MEMORY.md`, the remaining French source comments and
+  the dashboard date labels to English; repository documentation is now
+  English-only.
 - Ignore per-user runtime metadata (`lua/users/*/.meta.json`).
 - Harden CI: pinned actions and tool downloads with checksums, read-only default
   token permissions, workflow concurrency cancellation and Dependabot for

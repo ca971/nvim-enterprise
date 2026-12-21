@@ -59,7 +59,7 @@ function M.setup()
 				local end_row = end_pos[2] - 1
 				local end_col = end_pos[3] - 1
 
-				-- Gère les copies de type ligne entière (yy, Y)
+				-- Handle whole-line yanks (yy, Y)
 				if event.regtype == "V" then
 					end_col = #vim.fn.getline(end_pos[2]) - 1
 					if end_col < 0 then end_col = 0 end

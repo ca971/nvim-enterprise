@@ -28,7 +28,7 @@
 ---@type table<string, table>
 return {
 
-	-- ── #1 Catppuccin — Latte / Frappé / Macchiato / Mocha ───────────
+	-- ── #1 Catppuccin — Latte / Frappe / Macchiato / Mocha ───────────
 	catppuccin = {
 		module = "catppuccin",
 		---@param style string "latte"|"frappe"|"macchiato"|"mocha"
@@ -111,7 +111,7 @@ return {
 		end,
 	},
 
-	-- ── #3 Rosé Pine — Main / Moon / Dawn ────────────────────────────
+	-- ── #3 Rose Pine — Main / Moon / Dawn ────────────────────────────
 	["rose-pine"] = {
 		module = "rose-pine",
 		---@param style string "main"|"moon"|"dawn"

@@ -8,27 +8,27 @@
 
 -- CONSTANTS
 
---- French day names, indexed by `os.date("*t").wday` (1 = Sunday).
+--- Day names, indexed by `os.date("*t").wday` (1 = Sunday).
 ---@type string[]
 ---@private
-local FRENCH_DAYS = { "Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi" }
+local DAY_NAMES = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }
 
---- French month names, indexed by `os.date("*t").month` (1 = January).
+--- Month names, indexed by `os.date("*t").month` (1 = January).
 ---@type string[]
 ---@private
-local FRENCH_MONTHS = {
-	"Janvier",
-	"Février",
-	"Mars",
-	"Avril",
-	"Mai",
-	"Juin",
-	"Juillet",
-	"Août",
-	"Septembre",
-	"Octobre",
-	"Novembre",
-	"Décembre",
+local MONTH_NAMES = {
+	"January",
+	"February",
+	"March",
+	"April",
+	"May",
+	"June",
+	"July",
+	"August",
+	"September",
+	"October",
+	"November",
+	"December",
 }
 
 --- Rainbow gradient palette for ASCII art.
@@ -113,8 +113,8 @@ local PICKER_PREFIXES = { "Telescope", "lua Snacks" }
 return {
 	ASCII_ART = ASCII_ART,
 	FLOAT_COMMANDS = FLOAT_COMMANDS,
-	FRENCH_DAYS = FRENCH_DAYS,
-	FRENCH_MONTHS = FRENCH_MONTHS,
+	DAY_NAMES = DAY_NAMES,
+	MONTH_NAMES = MONTH_NAMES,
 	GRADIENT = GRADIENT,
 	LAYOUT = LAYOUT,
 	PICKER_PREFIXES = PICKER_PREFIXES,

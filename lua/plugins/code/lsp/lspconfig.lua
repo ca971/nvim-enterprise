@@ -265,7 +265,7 @@ return {
 
 				-- ── Code Lens ────────────────────────────────────────
 				if client:supports_method("textDocument/codeLens") then
-					-- Utilise l'API native de Neovim 0.10+ (gère les autocmds en interne)
+					-- Use the native Neovim 0.10+ API (manages autocmds internally)
 					pcall(vim.lsp.codelens.enable, true, { bufnr = bufnr })
 					map("n", "<leader>cl", vim.lsp.codelens.run, icons.ui.Play .. " Run Code Lens")
 				end

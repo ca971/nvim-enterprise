@@ -15,8 +15,8 @@ local fn = vim.fn
 local fmt = string.format
 local ic = utils.icon
 local constants = require("plugins.ui.dashboard.constants")
-local FRENCH_DAYS = constants.FRENCH_DAYS
-local FRENCH_MONTHS = constants.FRENCH_MONTHS
+local DAY_NAMES = constants.DAY_NAMES
+local MONTH_NAMES = constants.MONTH_NAMES
 
 -- CACHED SYSTEM INFO
 --
@@ -63,17 +63,17 @@ local function get_greeting()
 	end
 end
 
---- Return today's date formatted in French.
+--- Return today's date formatted in English.
 ---
 --- Uses lookup tables instead of relying on the system locale
 --- (`os.date` returns English under the default C locale). Avoids
 --- calling `os.setlocale()`, which would mutate shared global state.
 ---
----@return string date Formatted date (e.g. `"Lundi 15 Janvier 2026"`)
+---@return string date Formatted date (e.g. `"Monday 15 January 2026"`)
 ---@private
-local function get_french_date()
+local function get_full_date()
 	local t = os.date("*t")
-	return fmt("%s %d %s %d", FRENCH_DAYS[t.wday], t.day, FRENCH_MONTHS[t.month], t.year)
+	return fmt("%s %d %s %d", DAY_NAMES[t.wday], t.day, MONTH_NAMES[t.month], t.year)
 end
 
 --- Get the OS display string with platform-specific icon.
@@ -273,7 +273,7 @@ end
 return {
 	get_env_tags = get_env_tags,
 	get_extras_count = get_extras_count,
-	get_french_date = get_french_date,
+	get_full_date = get_full_date,
 	get_greeting = get_greeting,
 	get_langs_count = get_langs_count,
 	get_os_display = get_os_display,

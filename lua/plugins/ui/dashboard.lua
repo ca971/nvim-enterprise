@@ -147,7 +147,7 @@ return {
 
 			local get_extras_count = system.get_extras_count
 
-			local get_french_date = system.get_french_date
+			local get_full_date = system.get_full_date
 
 			local get_greeting = system.get_greeting
 
@@ -500,7 +500,7 @@ return {
 					{ "    ", nil },
 					{ ic("ui", "Calendar", { after = true }), "DI2" },
 					-- { os.date("%A %d %B %Y"), "DVal" },
-					{ get_french_date(), "DVal" },
+					{ get_full_date(), "DVal" },
 					{ "    ", nil },
 					{ ic("status", "Clock", { after = true }), "DI6" },
 					{ tostring(os.date("%H:%M")), "DVal" },

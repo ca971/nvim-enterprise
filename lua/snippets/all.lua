@@ -6,14 +6,14 @@ local f = ls.function_node
 local c = ls.choice_node
 
 return {
-	-- Date dynamique (impossible en JSON)
+	-- Dynamic date (not possible in JSON)
 	s("ddate", {
 		f(function()
 			return os.date("%Y-%m-%d")
 		end),
 	}),
 
-	-- Header avec choix de style de commentaire
+	-- Header with a choice of comment style
 	s("hdr", {
 		c(1, {
 			t("-- "),
