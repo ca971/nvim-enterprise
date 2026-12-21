@@ -117,8 +117,10 @@ Les règles réellement imposées par StyLua et luacheck :
   `lazyvim.json` sont suivis.
 - Toute modification de dépendance doit être intentionnelle et validée par le
   test d'intégration, qui vérifie le lock et charge tous les plugins.
-- `lsp.auto_install = false` est une décision ferme : Mason et `mason-nvim-dap`
-  ne doivent pas installer de serveurs/outils automatiquement.
+- `lsp.auto_install` pilote Mason et `mason-nvim-dap` : quand il vaut `false`,
+  aucune installation automatique de serveurs/outils ne doit se produire ; la
+  valeur actuelle de `settings.lua` est `true`. Le drapeau doit toujours être
+  honoré, sans installation cachée quand il est désactivé.
 - Le rendu Markdown est consolidé sur `render-markdown.nvim` ; ne pas réintroduire
   `markview.nvim` ou `headlines.nvim`.
 - `neotest-golang` est l'unique adaptateur Go ; ne pas réintroduire `neotest-go`.

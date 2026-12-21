@@ -64,6 +64,7 @@ designed for professional developers and team environments.
 - [🗺️ Keymap Reference](#%EF%B8%8F-keymap-reference)
 - [🛡️ Security model](#%EF%B8%8F-security-model)
 - [⚡ Performance Benchmarks](#-performance-benchmarks)
+- [🧪 Validation & CI](#-validation--ci)
 - [📋 Versioning & Releases](#-versioning--releases)
 - [🤝 Contributing](#-contributing)
 - [📄 License](#-license)
@@ -89,9 +90,9 @@ configurations across engineers, or a sysadmin managing shared server environmen
 │  ┌──────────┐   ┌──────────┐  ┌──────────┐  ┌─────────────────┐  │
 │  │  Users   │   │  Langs   │  │ Plugins  │  │       AI        │  │
 │  │Namespace │   │ Modules  │  │ Registry │  │   Providers     │  │
-│  │ default  │   │  59     │  │  93     │  │ Copilot·Claude  │  │
-│  │ jane     │   │ per-file │  │ per-file │  │ Avante·Continue │  │
-│  │ john     │   │          │  │          │  │ CodeCompanion   │  │
+│  │ default  │   │  59      │  │  93      │  │ CodeCompanion   │  │
+│  │ jane     │   │ per-file │  │ per-file │  │ Avante·MCPHub   │  │
+│  │ bly      │   │          │  │          │  │ 8 providers     │  │
 │  └────┬─────┘   └────┬─────┘  └────┬─────┘  └──────┬──────────┘  │
 │       │              │             │               │             │
 │  ┌────▼──────────────▼─────────────▼───────────────▼──────────┐  │
@@ -100,7 +101,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 │  └────────────────────────────┬───────────────────────────────┘  │
 │                               │                                  │
 │  ┌────────────────────────────▼───────────────────────────────┐  │
-│  │         Core Engine (OOP / Class System / Lua 5.4)         │  │
+│  │       Core Engine (OOP / Class System / LuaJIT 5.1)        │  │
 │  │  bootstrap · class · settings · platform · security · log  │  │
 │  │  version (SemVer) · icons · health · utils                 │  │
 │  └────────────────────────────┬───────────────────────────────┘  │
@@ -119,8 +120,8 @@ configurations across engineers, or a sysadmin managing shared server environmen
 | :--- | :--- |
 | 🛡️ **Secure** | Namespace validation, path checks and `pcall` isolation via `core/security.lua` (not an OS sandbox) |
 | 👥 **Multi-User** | Fully isolated namespaces — per-user settings, keymaps, and plugins |
-| ⚡ **Blazing Fast** | Lazy-loaded via event/cmd/ft triggers; measured warm headless startup is ~56ms on macOS with 93 installed plugins |
-| 🧩 **Modular** | Atomic file structure — one language file, one plugin file, one concern |
+| ⚡ **Blazing Fast** | Lazy-loaded via event/cmd/ft triggers; measured warm headless startup is ~53ms on macOS with 93 installed plugins |
+| 🧩 **Modular** | Atomic modules — one concern per file; large files split behind stable facades |
 | 📈 **Scalable** | From a single laptop to fleet-wide deployment across teams and servers |
 | 🌐 **Portable** | Automatic OS/environment detection via `core/platform.lua` |
 | 📋 **Versioned** | SemVer tags, CHANGELOG, per-module `@version`, automated releases |
@@ -151,7 +152,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 - **Hot-swap** users at runtime — `:UserSwitch`
 - **CRUD management** via `users/user_manager.lua`
 - Namespace isolation (`users/namespace.lua`)
-- Ships with `default`, `jane`, and `john` profiles
+- Ships with `default`, `jane`, and `bly` example profiles
 
 </td>
 </tr>
@@ -160,7 +161,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 
 ### 🎨 Visual Design & UI/UX
 
-- **5 curated colorschemes** — Catppuccin, TokyoNight, Kanagawa…
+- **5 curated colorschemes** — Catppuccin, TokyoNight, Rose Pine, Kanagawa, Gruvbox Material
 - Runtime theme switching via `config/colorscheme_manager.lua`
 - Powerline statusline (Lualine) with **contextual runtime detection**
 - Rich dashboard (Snacks.nvim) with quick actions
@@ -186,7 +187,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 
 - **59 languages supported, 9 enabled by default** — opt-in activation
 - Treesitter, LSP, linters, formatters, DAP per language
-- One file per language in `lua/langs/`
+- One language module per language in `lua/langs/` (large modules may add `<lang>/keymaps.lua`)
 - Template system (`langs/_template.lua`) for new languages
 
 </td>
@@ -194,7 +195,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 
 ### 🤖 AI Integration
 
-- **4 AI plugins**: Copilot · Avante · CodeCompanion · Continue
+- **2 AI plugins**: CodeCompanion · Avante — plus optional MCPHub for MCP tools
 - Inline chat, code generation, refactoring
 - API keys managed securely via environment variables
 - **Telemetry-free** — nothing leaves your machine unless you opt in
@@ -232,7 +233,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 | C Compiler | gcc / clang | Treesitter grammar compilation | ✅ |
 | [ripgrep](https://github.com/BurntSushi/ripgrep) | `≥ 13.0` | Telescope live grep | ✅ |
 | [fd](https://github.com/sharkdp/fd) | `≥ 8.0` | Telescope file finder | ⚠️ |
-| [Node.js](https://nodejs.org/) | `≥ 18` | Some LSP servers and Copilot | ⚠️ |
+| [Node.js](https://nodejs.org/) | `≥ 18` | Some LSP servers and AI providers | ⚠️ |
 | [Python 3](https://www.python.org/) | `≥ 3.10` | Python LSP and tooling | ⚠️ |
 
 > CI runs the startup smoke and core tests against Neovim 0.10.4 and 0.13.0, plus a Platform Smoke on macOS and Windows. A separate integration job installs the locked plugin set in a fresh HOME, loads every plugin, and requires a clean checkhealth.
@@ -313,7 +314,7 @@ nvim
 | 1 | *(automatic)* | Lazy.nvim installs all plugins on first launch |
 | 2 | `:NvimHealth` | Verify environment and dependencies |
 | 3 | `:TSUpdate` | Install/update Treesitter parsers |
-| 4 | `:Mason` | Install LSP servers, linters, formatters |
+| 4 | `:Mason` | Manage LSP servers, linters, formatters (auto-install is governed by `lsp.auto_install`) |
 | 5 | `:NvimInfo` | Review full system overview |
 | 6 | `:NvimCommands` | Explore all enterprise commands |
 
@@ -418,30 +419,21 @@ users/<name>/settings.lua   ← Per-user overrides (highest priority)
 ```lua
 -- lua/users/jane/settings.lua
 return {
-  ui = {
-    colorscheme = "catppuccin",
-    transparent_background = true,
-    font = "JetBrainsMono Nerd Font",
-    font_size = 14,
+  ui = { colorscheme = "kanagawa", colorscheme_style = "wave" },
+  editor = { tab_size = 4, wrap = true },
+  languages = {
+    enabled = { "lua", "python", "r", "julia", "sql", "json", "yaml", "markdown", "csv" },
   },
-
   ai = {
     enabled = true,
     provider = "claude",
-    model = "claude-sonnet-4-20250514",
+    avante = { enabled = true, provider = "claude" },
   },
-
-  languages = {
-    enabled = { "lua", "rust", "go", "typescript", "python", "docker", "json", "yaml" },
-  },
-
   plugins = {
-    copilot = false,
-    avante = true,
-    noice = true,
-    flash = true,
-    wakatime = false,
+    flash = { enabled = false },
+    startuptime = { enabled = true },
   },
+  lazyvim_extras = { enabled = false },
 }
 ```
 
@@ -452,15 +444,20 @@ return {
 ## 📁 Project Structure
 
 > Every file has **one responsibility**. Every directory is a **logical domain**.
+> Large modules keep a stable facade and delegate to focused submodules.
 
-```
+```text
 ~/.config/nvim/
 ├── init.lua                        # Entry point — bootstraps the framework
 ├── settings.lua                    # Global settings override (user-facing)
 ├── install.sh                      # One-line installer script
 ├── lazy-lock.json                  # Plugin version lockfile
+├── lazyvim.json                    # LazyVim extras state
+├── AGENTS.md                       # Project rulebook
+├── MEMORY.md                       # Living progress and decision log
 ├── CHANGELOG.md                    # Release history (Keep a Changelog)
-│
+├── docs/                           # How-to, architecture and reference docs
+├── tests/                          # Unit, integration and platform smoke tests
 ├── scripts/
 │   └── release.sh                  # Semi-automated SemVer release workflow
 │
@@ -468,12 +465,15 @@ return {
     ├── config/                     # ── Configuration layer ──────────────
     │   ├── init.lua                #   Config module loader
     │   ├── colorscheme_manager.lua #   Runtime theme switching engine
-    │   ├── commands.lua            #   Enterprise command definitions
+    │   ├── colorscheme_manager/    #   themes.lua — 26-entry theme registry
+    │   ├── commands.lua            #   Enterprise command entry point
+    │   ├── commands/               #   info.lua — information commands
     │   ├── extras_browser.lua      #   LazyVim extras browser UI
     │   ├── lazy.lua                #   Lazy.nvim bootstrap & plugin loading
     │   ├── lazyvim_shim.lua        #   LazyVim compatibility layer
     │   ├── plugin_manager.lua      #   Per-plugin toggle engine
-    │   └── settings_manager.lua    #   Deep-merge settings engine
+    │   ├── settings_manager.lua    #   Deep-merge settings engine
+    │   └── settings_manager/       #   commands.lua — command-registration mixin
     │
     ├── core/                       # ── Framework engine (low-level) ─────
     │   ├── init.lua                #   Core module loader
@@ -482,7 +482,9 @@ return {
     │   ├── version.lua             #   SemVer — single source of truth
     │   ├── settings.lua            #   Default settings & schema
     │   ├── options.lua             #   Neovim option presets
-    │   ├── keymaps.lua             #   Global keymap definitions
+    │   ├── keymaps.lua             #   Keymap registry and public API
+    │   ├── keymaps/                #   registrations.lua — general/plugin maps
+    │   ├── mini-align-registry.lua #   Alignment preset registry
     │   ├── autocmds.lua            #   Auto-commands
     │   ├── icons.lua               #   Centralized icon/glyph registry
     │   ├── platform.lua            #   OS & environment detection
@@ -490,38 +492,63 @@ return {
     │   ├── secrets.lua             #   Secure .env API key loader
     │   ├── logger.lua              #   Structured logging system
     │   ├── health.lua              #   Core health checks
-    │   └── utils.lua               #   Shared utility functions
+    │   ├── utils.lua               #   Utility facade
+    │   └── utils/                  #   tables, strings, files, runtime, icons, validation, misc
     │
-    ├── langs/                      # ── Language modules (1 file = 1 lang) ─
+    ├── langs/                      # ── Language modules (1 module = 1 lang) ─
     │   ├── _template.lua           #   Template for new languages
-    │   ├── lua.lua                 #   Lua
-    │   ├── python.lua              #   Python
+    │   ├── lua.lua                 #   Lua (also lua/keymaps.lua)
+    │   ├── python.lua              #   Python (also python/keymaps.lua)
     │   ├── rust.lua                #   Rust
     │   ├── go.lua                  #   Go
     │   ├── typescript.lua          #   TypeScript / TSX
+    │   ├── <lang>/keymaps.lua      #   Helpers + keymaps for 10 larger modules
     │   └── ...                     #   59 language modules
     │
     ├── plugins/                    # ── Plugin specs (categorized) ────────
     │   ├── init.lua                #   Plugin registry loader
-    │   ├── ai/                     #   🤖 AI (copilot, avante, codecompanion)
-    │   ├── code/                   #   💻 Code (cmp, conform, treesitter, lsp/)
-    │   ├── editor/                 #   ✏️  Editor (telescope, neo-tree, flash)
-    │   ├── ui/                     #   🎨 UI (lualine, bufferline, noice)
-    │   ├── tools/                  #   🔧 Tools (lazygit, toggleterm)
-    │   ├── misc/                   #   📦 Misc (startuptime, wakatime)
-    │   └── lazyvim_extras/         #   🧩 LazyVim extras integration
+    │   ├── ai/                     #   AI (codecompanion/, avante, mcphub)
+    │   ├── code/                   #   Code (cmp/, conform, treesitter, dap, lint)
+    │   ├── editor/                 #   Editor (telescope, neo-tree/, mini-align/, flash)
+    │   ├── ui/                     #   UI (lualine/, dashboard/, bufferline, noice)
+    │   ├── tools/                  #   Tools (lazygit, toggleterm)
+    │   ├── misc/                   #   Misc (startuptime, wakatime)
+    │   └── lazyvim_extras/         #   LazyVim extras integration
     │
     ├── users/                      # ── User namespace system ────────────
     │   ├── init.lua                #   User module loader
     │   ├── namespace.lua           #   Namespace isolation engine
+    │   ├── namespace/              #   profiles.lua, templates.lua
     │   ├── user_manager.lua        #   CRUD operations for profiles
     │   ├── default/                #   Default user profile
     │   ├── jane/                   #   "Jane" example profile
-    │   └── john/                   #   "John" example profile
+    │   └── bly/                    #   "Bly" example profile
     │
-    └── nvimenterprise/             # ── Health check namespace ───────────
+    ├── snippets/                   #   Snippet sources
+    ├── types.lua                   #   Shared LuaLS type definitions
+    └── nvimenterprise/             #   Health check namespace
         └── health.lua              #   :checkhealth nvimenterprise
 ```
+
+### Split modules behind stable facades
+
+| Facade | Internal modules |
+| :--- | :--- |
+| `core/utils.lua` | `core/utils/{tables,strings,files,runtime,icons,validation,misc}.lua` |
+| `core/keymaps.lua` | `core/keymaps/registrations.lua` |
+| `config/colorscheme_manager.lua` | `colorscheme_manager/themes.lua` |
+| `config/commands.lua` | `config/commands/info.lua` |
+| `config/settings_manager.lua` | `settings_manager/commands.lua` |
+| `plugins/ui/lualine.lua` | `lualine/shared.lua`, `lualine/components.lua` |
+| `plugins/editor/neo-tree.lua` | `neo-tree/actions.lua` |
+| `plugins/ui/dashboard.lua` | `dashboard/constants.lua`, `dashboard/system.lua` |
+| `plugins/code/cmp.lua` | `cmp/helpers.lua` |
+| `plugins/ai/codecompanion.lua` | `codecompanion/helpers.lua` |
+| `plugins/editor/mini-align.lua` | `mini-align/core.lua`, `mini-align/commands.lua` |
+| `users/namespace.lua` | `namespace/profiles.lua`, `namespace/templates.lua` |
+| `langs/<lang>.lua` (10 modules) | `langs/<lang>/keymaps.lua` |
+
+No Lua file exceeds **800 lines** (largest: 798).
 
 ---
 
@@ -533,15 +560,18 @@ formatters, and DAP configuration.
 | Category | Languages | # |
 | :--- | :--- | :---: |
 | 🌐 **Web** | TypeScript · JavaScript · Angular · Vue · Svelte · Ember · HTML · CSS · Tailwind · Twig · Prisma | 11 |
-| ⚙️ **Systems** | Rust · Go · C/C++ · Zig · CMake | 5 |
+| ⚙️ **Systems** | Rust · Go · C/C++ · Zig · CMake | 6 |
 | 🐍 **Scripting** | Python · Ruby · PHP · Lua · Elixir · Erlang · Nushell | 7 |
 | ☕ **JVM & .NET** | Java · Kotlin · Scala · Clojure · .NET (C#) | 5 |
 | 🧮 **Data** | R · Julia · SQL · CSV | 4 |
 | 📝 **Config** | JSON · YAML · TOML · XML · Markdown · Nix · Helm | 7 |
 | 🏗️ **DevOps** | Docker · Terraform · Ansible · Git | 4 |
 | λ **Functional** | Haskell · Elm · Gleam · Lean · OCaml | 5 |
+| 🧩 **Additional** | Astro · Dart · Fish · Rego · Shell (sh) · Solidity · TeX · Thrift · Vim · Zsh | 10 |
 
 > **Total: 59 languages** — Add new ones by copying `langs/_template.lua`.
+> **9 enabled by default:** `git`, `json`, `lua`, `markdown`, `python`, `sh`,
+> `vim`, `yaml`, `zsh`. Enable more in `settings.lua` → `languages.enabled`.
 
 <details>
 <summary><strong>Per-language capabilities</strong></summary>
@@ -562,28 +592,34 @@ formatters, and DAP configuration.
 
 ## 🤖 AI Integration
 
-Four independently toggleable AI plugins in `plugins/ai/`:
+AI is opt-in (`ai.enabled = false` by default). The current configuration ships
+two complementary assistants plus an optional MCP tool hub in `plugins/ai/`.
 
-| Plugin | Features | Provider |
+| Component | Features | Provider support |
 | :--- | :--- | :--- |
-| 🟢 **Copilot** | Inline ghost-text suggestions · Chat | GitHub |
-| 🟣 **Avante** | AI chat sidebar · Code generation · Refactoring | Multi-provider |
-| 🔵 **CodeCompanion** | Chat · Inline assist · Actions | Multi-provider |
-| 🟠 **Continue** | IDE-style AI assistant · Local models | Multi-provider |
+| 🔵 **CodeCompanion** | Chat · inline assist · actions · ghost-text through blink.cmp | Claude, OpenAI, Gemini, DeepSeek, Qwen, GLM, Kimi, Ollama |
+| 🟣 **Avante** | AI chat sidebar · code generation · refactoring · provider switching | Claude, OpenAI, Gemini, DeepSeek, Qwen, GLM, Kimi, Ollama |
+| 🔌 **MCPHub** | Optional MCP server manager and tool provider shared by CodeCompanion and Avante | MCP servers |
 
-> 🔒 **Privacy first** — All AI is opt-in. No telemetry. API keys stored in environment variables.
+> 🔒 **Privacy first** — All AI is opt-in. No telemetry. API keys are read from
+> environment variables (for example `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
+> `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`); Ollama is the local, key-free option.
+> Activation is layered: `ai.enabled` → `ai.codecompanion.enabled` /
+> `ai.avante.enabled` → `ai.inline.enabled`.
 
 ```lua
--- settings.lua
+-- settings.lua (excerpt)
 ai = {
   enabled = true,
   provider = "claude",
-  model = "claude-sonnet-4-20250514",
-}
-plugins = {
-  copilot = true,
-  avante = true,
-  codecompanion = false,
+  codecompanion = { enabled = true, provider = "claude" },
+  avante = { enabled = false, provider = "claude" },
+  inline = { enabled = true, source = "codecompanion" },
+  ollama = {
+    url = "http://localhost:11434",
+    chat_model = "qwen2.5-coder:7b",
+    completion_model = "qwen2.5-coder:1.5b",
+  },
 }
 ```
 
@@ -622,11 +658,45 @@ plugins = {
 
 ---
 
+## 🧪 Validation & CI
+
+Three validation layers are available locally:
+
+| Suite | Command | Scope |
+| :--- | :--- | :--- |
+| Core tests | `bash tests/run.sh` | **15** dependency-free headless tests, no plugin loading, temp HOME + runtimepath |
+| Plugin integration | `bash tests/integration.sh` | installed/locked plugin set, `Lazy! load all`, lock snapshot check, 93 plugins loaded, clean checkhealth |
+| Platform smoke | `bash tests/smoke.sh` | isolated startup on macOS and Windows; plugin installation disabled |
+
+The integration test requires network access plus `rg`, `fd` and `lazygit` and
+runs in a temporary HOME. It verifies **92 lock entries** (the `lazy.nvim`
+self-update is excluded), loads **93 plugins** and requires **0 health
+warnings**. It is the reference guard for plugin/config changes.
+
+`.github/workflows/ci.yml` runs on `main` pushes and pull requests:
+
+| Check | Runner | What it validates |
+| :--- | :--- | :--- |
+| `Lint & Validate` | Ubuntu | StyLua on Lua/tests and backup-file hygiene |
+| `Lua Syntax Check` | Ubuntu | LuaJIT syntax for every Lua file + `luacheck lua tests` |
+| `Neovim Startup (v0.10.4)` / `(v0.13.0)` | Ubuntu | headless startup in a fresh HOME |
+| `Core Tests (v0.10.4)` / `(v0.13.0)` | Ubuntu | `bash tests/run.sh` |
+| `Plugin Integration` | Ubuntu, Neovim 0.13.0 | locked plugin install + full load + checkhealth |
+| `Platform Smoke (macOS)` | `macos-15`, Neovim 0.13.0 | core tests + startup smoke |
+| `Platform Smoke (Windows)` | `windows-latest`, Neovim 0.13.0 | core tests + startup smoke |
+
+All **9 required checks** must be green before merging to `main`. The platform
+smokes use Neovim 0.13.0; the version matrix 0.10.4/0.13.0 is run on Ubuntu.
+See [AGENTS.md](AGENTS.md) for the complete rulebook and [MEMORY.md](MEMORY.md)
+for current decisions and known follow-ups.
+
+---
+
 ## ⚡ Performance Benchmarks
 
 | Metric | Target | Typical |
 | :--- | :---: | :---: |
-| Headless startup (macOS, 7 runs) | — | 48–94 ms, median 56.2 ms (mean 60.2 ms) |
+| Headless startup (macOS, 7 runs) | — | 51–142 ms, median 52.8 ms (mean 65.8 ms) |
 | Plugin count | — | 93 installed, 8 loaded before VeryLazy (headless) |
 | Memory usage | < 100MB | ~60MB |
 | LSP attach | < 500ms | ~200ms |
@@ -713,7 +783,8 @@ git push origin v1.0.1       # Triggers CI → GitHub Release
 
 ## 🤝 Contributing
 
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines,
+[AGENTS.md](AGENTS.md) for the engineering rulebook and [MEMORY.md](MEMORY.md) for current state and decisions.
 
 ```bash
 # Fork → Branch → Commit → Push → PR

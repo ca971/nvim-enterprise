@@ -4,8 +4,9 @@ Document vivant pour suivre l’état réel de Nvim Enterprise, les décisions, 
 travaux terminés et ce qui reste ouvert. Il complète `AGENTS.md` (règles) et ne
 doit contenir aucun secret.
 
-**Dernière mise à jour :** 2026-12-21
-**Dernier commit de code :** `277a1b2` (`main`, avant l’ajout de ces fichiers)
+**Dernière mise à jour :** 2026-12-22
+**Dernier commit de code :** `277a1b2`
+**Base documentaire :** `545f170` (PR #23)
 
 ## Mode d’emploi
 
@@ -62,8 +63,9 @@ intégration verte avec 92 entrées de lock vérifiées, 93 plugins chargés et
 3. **Dépendances reproductibles** : `lazy-lock.json` et `lazyvim.json` sont
    versionnés ; les actions et téléchargements CI sont épinglés (SHA de commit,
    SHA-256 des archives).
-4. **Pas d’installation automatique des outils LSP** : `lsp.auto_install=false`
-   doit être respecté par Mason et `mason-nvim-dap`.
+4. **Respect de `lsp.auto_install`** : le drapeau doit être honoré par Mason et
+   `mason-nvim-dap` ; à `false`, aucune installation automatique d’outils LSP ne
+   doit se produire. La valeur actuelle de `settings.lua` est `true`.
 5. **Qualité exécutable** : hooks locaux + 9 checks requis sur `main`
    (`Lint & Validate`, `Lua Syntax Check`, `Neovim Startup` 0.10.4 et 0.13.0,
    `Core Tests` 0.10.4 et 0.13.0, `Plugin Integration`, `Platform Smoke (macOS)`,
@@ -167,7 +169,8 @@ intégration verte avec 92 entrées de lock vérifiées, 93 plugins chargés et
 Aucun chantier prioritaire n’est ouvert à la fin de la session du 2026-12-21.
 Pistes non commencées, à ne pas entreprendre sans accord :
 
-- **Dérive documentaire** : aligner `CONTRIBUTING.md` (toujours « 2 espaces »,
+- **Dérive documentaire résiduelle** : le README a été synchronisé le
+  2026-12-22 ; aligner encore `CONTRIBUTING.md` (toujours « 2 espaces »,
   ancien exemple `PluginManager.is_enabled`, comptages datés), `docs/ARCHITECTURE.md`
   (ancienne arborescence monolithique de `core/utils.lua`, langues « 45+ ») et
   `docs/HOOKS.md` (emplacement `.git/hooks` au lieu de `core.hooksPath`). Les
@@ -187,6 +190,16 @@ Pistes non commencées, à ne pas entreprendre sans accord :
   volontaires (todo-comments, Trouble).
 
 ## Journal
+
+### 2026-12-22 — README synchronisé avec l’architecture actuelle
+
+- README remis à jour : structure modulaire et sous-modules, AI réelle
+  (CodeCompanion, Avante, MCPHub), profils `default`/`jane`/`bly`, 9 langues par
+  défaut, tableau des 59 langues, nouvelle section Validation & CI (15 tests
+  cœur / intégration / smoke, 9 checks requis), benchmark post-découpage
+  (médiane 52,8 ms sur 7 runs).
+- Formulation `lsp.auto_install` corrigée dans `AGENTS.md` et `MEMORY.md` : le
+  drapeau doit être honoré ; il vaut actuellement `true` dans `settings.lua`.
 
 ### 2026-12-21 — clôture du chantier de simplification
 
