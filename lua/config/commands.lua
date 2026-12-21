@@ -91,10 +91,10 @@ function M.setup()
 		vim.cmd("silent! wall")
 		vim.notify(icons.ui.Rocket .. " Restarting Neovim...", vim.log.levels.INFO, { title = "NvimEnterprise" })
 		vim.defer_fn(function()
-			-- Utilise la commande native :restart (Neovim 0.10+)
+			-- Use the native :restart command (Neovim 0.10+)
 			local ok = pcall(vim.cmd, "restart")
 			if not ok then
-				-- Fallback pour les anciennes versions de Neovim
+				-- Fallback for older Neovim versions
 				local args = vim.v.argv
 				vim.fn.jobstart(args, { detach = true })
 				vim.cmd("qa!")
@@ -159,7 +159,7 @@ function M.setup()
 			-- 2. Automatically closes any open log viewing windows
 			for _, win in ipairs(vim.api.nvim_list_wins()) do
 				local buf = vim.api.nvim_win_get_buf(win)
-				-- On vérifie si c'est notre buffer scratch de log
+				-- Check whether this is our scratch log buffer
 				if vim.bo[buf].filetype == "log" and vim.bo[buf].buftype == "nofile" then vim.api.nvim_win_close(win, true) end
 			end
 

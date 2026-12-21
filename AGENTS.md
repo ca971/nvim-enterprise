@@ -1,143 +1,137 @@
-# AGENTS.md — Le livre des règles de Nvim Enterprise
+# AGENTS.md — The Nvim Enterprise Rulebook
 
-Ce fichier est le contrat de travail pour toute personne ou tout agent qui modifie
-ce dépôt. Lire `MEMORY.md` avant de commencer, et le mettre à jour après un lot
-fusionné.
+This file is the working contract for anyone or any agent modifying this
+repository. Read `MEMORY.md` before starting, and update it after a merged batch.
 
-Dernière revue : **2026-12-21**, commit de référence : **`277a1b2`**.
+Last review: **2026-12-22**, code reference: **`277a1b2`**.
 
-Dépôt local : `~/.config/nvim` — dépôt GitHub : `ca971/nvim-enterprise`.
+Local repository: `~/.config/nvim` — GitHub repository: `ca971/nvim-enterprise`.
 
-## 1. Autorité et périmètre
+All repository files, docs, commit messages and GitHub text (issues, PR titles,
+PR descriptions, review comments) must be written in English. Conversation with
+the user may be in French.
 
-- Les instructions système et utilisateur priment toujours sur ce document.
-- Le dépôt canonique est `~/.config/nvim`. Le dépôt `~/dotfiles` est hors
-  périmètre : ne pas le modifier.
-- `main` est protégée et doit rester releasable en permanence.
-- Toute modification passe par une branche et une pull request. Ne jamais pousser
-  directement sur `main`, ne jamais réécrire son historique, ne jamais contourner
-  les checks requis.
-- Les rapports et descriptions de PR sont rédigés en français. Les commits
-  suivent Conventional Commits, avec un sujet en anglais (voir §7).
-- En cas de divergence entre un document et le code : les tests, la CI, les hooks
-  et le code exécuté font foi. Corriger la documentation au passage.
+## 1. Authority and scope
 
-Documents de référence :
+- System and user instructions always take precedence over this document.
+- The canonical repository is `~/.config/nvim`. The `~/dotfiles` repository is
+  out of scope: do not modify it.
+- `main` is protected and must stay releasable at all times.
+- Every change goes through a branch and a pull request. Never push directly to
+  `main`, never rewrite its history and never bypass required checks.
+- If documentation and code disagree, tests, CI, hooks and executable code are
+  authoritative. Fix the documentation along the way.
 
-- `README.md` : utilisation, architecture, commandes, benchmarks.
-- `CONTRIBUTING.md` : guide contributeur (contient encore quelques exemples
-  historiques erronés, voir « Dérive documentaire » dans `MEMORY.md`).
-- `docs/ADDING_LANGUAGE.md`, `docs/ADDING_PLUGIN.md` : ajout de fonctionnalités.
+Reference documents:
+
+- `README.md`: usage, architecture, commands and benchmarks.
+- `CONTRIBUTING.md`: contributor guide (it still contains a few outdated
+  examples; see "Documentation drift" in `MEMORY.md`).
+- `docs/ADDING_LANGUAGE.md`, `docs/ADDING_PLUGIN.md`: adding features.
 - `docs/VERSIONING.md`, `docs/RELEASE_GUIDE.md`, `docs/HOOKS.md`.
-- `CHANGELOG.md` : source des changements publiés.
+- `CHANGELOG.md`: record of published changes.
 
-## 2. Architecture : où va chaque chose
+## 2. Architecture: where each thing belongs
 
 ```text
-init.lua                 point d'entrée et bootstrap
-settings.lua             overrides globaux de l'utilisateur
-lua/core/                moteur : bootstrap, settings, platform, sécurité, utils, icônes, keymaps
-lua/config/              couche d'orchestration : plugin manager, settings manager, couleurs, commandes
-lua/langs/<lang>.lua     un module de langue ; éventuellement lua/langs/<lang>/*.lua pour ses helpers
-lua/plugins/<domaine>/   specs lazy.nvim par domaine (ai, code, editor, ui, tools, misc)
-lua/users/               gestion multi-utilisateurs et namespaces
-lua/plugins/ui/          statut, dashboard, bufferline, notifications
-tests/                   tests unitaires, intégration et smoke
-docs/                    documentation de référence
-scripts/                 outillage, dont release.sh
+init.lua                 entry point and bootstrap
+settings.lua             global user overrides
+lua/core/                engine: bootstrap, settings, platform, security, utils, icons, keymaps
+lua/config/              orchestration: plugin manager, settings manager, colorschemes, commands
+lua/langs/<lang>.lua     one language module; optional lua/langs/<lang>/*.lua helpers
+lua/plugins/<domain>/    lazy.nvim specs by domain (ai, code, editor, ui, tools, misc)
+lua/users/               multi-user namespaces
+lua/plugins/ui/          statusline, dashboard, bufferline, notifications
+tests/                   unit, integration and smoke tests
+docs/                    reference documentation
+scripts/                 tooling, including release.sh
 ```
 
-Principes structurants :
+Structural principles:
 
-- Une responsabilité par module. Les gros fichiers sont découpés en sous-modules
-  avec une façade stable.
-- **Aucun fichier Lua ne doit dépasser 800 lignes.** Le maximum actuel est 798.
-  Si une fonctionnalité fait grandir un fichier, extraire un sous-module avant.
-- Les sous-modules sont exposés par `require` explicite. Ne pas créer de global.
-- Pour un sous-module qui alimente une façade existante, conserver les exports :
-  - `lua/core/utils.lua` reste la façade de `lua/core/utils/{tables,strings,files,runtime,icons,validation,misc}.lua` ;
-  - `lua/core/keymaps.lua` charge `core/keymaps/registrations.lua` ;
-  - `lua/config/commands.lua` charge `config/commands/info.lua` ;
-  - `lua/config/settings_manager.lua` charge `settings_manager/commands.lua` ;
-  - `lua/config/colorscheme_manager.lua` charge `colorscheme_manager/themes.lua` ;
-  - `lua/plugins/ui/lualine.lua` utilise `lualine/shared.lua` et `lualine/components.lua` ;
-  - `lua/plugins/editor/neo-tree.lua` utilise `neo-tree/actions.lua` ;
-  - `lua/plugins/ui/dashboard.lua` utilise `dashboard/constants.lua` et `dashboard/system.lua` ;
-  - `lua/plugins/code/cmp.lua` utilise `cmp/helpers.lua` ;
-  - `lua/plugins/ai/codecompanion.lua` utilise `codecompanion/helpers.lua` ;
-  - `lua/plugins/editor/mini-align.lua` utilise `mini-align/core.lua` et `mini-align/commands.lua` ;
-  - `lua/users/namespace.lua` utilise `namespace/profiles.lua` et `namespace/templates.lua` ;
-  - neuf modules de langue utilisent `lua/langs/<lang>/keymaps.lua`.
-- Les commentaires sont utiles mais concis. Ne pas rajouter de bannières ASCII,
-  de séparateurs décoratifs ni de blocs de documentation redondants.
-- Ne pas recréer un fichier monolithique en agrégeant des sous-modules.
+- One responsibility per module. Large files are split into submodules behind
+  a stable facade.
+- **No Lua file may exceed 800 lines.** The current maximum is 798. If a feature
+  grows a file, extract a submodule first.
+- Submodules are exposed through explicit `require`. Do not create globals.
+- For a submodule that backs an existing facade, preserve its exports:
+  - `lua/core/utils.lua` stays the facade for `lua/core/utils/{tables,strings,files,runtime,icons,validation,misc}.lua`;
+  - `lua/core/keymaps.lua` loads `core/keymaps/registrations.lua`;
+  - `lua/config/commands.lua` loads `config/commands/info.lua`;
+  - `lua/config/settings_manager.lua` loads `settings_manager/commands.lua`;
+  - `lua/config/colorscheme_manager.lua` loads `colorscheme_manager/themes.lua`;
+  - `lua/plugins/ui/lualine.lua` uses `lualine/shared.lua` and `lualine/components.lua`;
+  - `lua/plugins/editor/neo-tree.lua` uses `neo-tree/actions.lua`;
+  - `lua/plugins/ui/dashboard.lua` uses `dashboard/constants.lua` and `dashboard/system.lua`;
+  - `lua/plugins/code/cmp.lua` uses `cmp/helpers.lua`;
+  - `lua/plugins/ai/codecompanion.lua` uses `codecompanion/helpers.lua`;
+  - `lua/plugins/editor/mini-align.lua` uses `mini-align/core.lua` and `mini-align/commands.lua`;
+  - `lua/users/namespace.lua` uses `namespace/profiles.lua` and `namespace/templates.lua`;
+  - nine language modules use `lua/langs/<lang>/keymaps.lua`.
+- Comments are useful but concise. Do not add ASCII banners, decorative
+  separators or redundant documentation blocks.
+- Do not recreate a monolith by aggregating the submodules back into one file.
 
-## 3. Conventions de code
+## 3. Coding conventions
 
-Les règles réellement imposées par StyLua et luacheck :
+Rules actually enforced by StyLua and luacheck:
 
-- Indentation par **tabulations**, largeur calculée 2, largeur de ligne 120
-  (`stylua.toml`). Ne pas suivre l'ancien exemple de CONTRIBUTING qui parle de
-  deux espaces.
-- Chaînes en guillemets doubles (`AutoPreferDouble`), parenthèses d'appel
-  toujours présentes.
-- Nommage : `snake_case` pour variables/fonctions, `PascalCase` pour classes.
-- LuaDoc pour les API publiques : `---@param`, `---@return`, `---@class`,
-  `---@field` ; les annotations `---@private` et `---@nodiscard` sont encouragées.
-- Pas de variable globale implicite. `luacheck` utilise `std = "lua51+luajit"` et
-  autorise `vim`, `Snacks`, `MiniAlign` (`.luacheckrc`).
-- Pour toute dépendance externe optionnelle, utiliser un `require` protégé par
-  `pcall` et prévoir un fallback.
-- Les gardes de fonctionnalité se font avec `core.settings` :
-  `settings:is_plugin_enabled("nom")` ou `settings:is_language_enabled("lang")`.
-  En l'absence de settings chargés, utiliser la forme `settings_ok, settings = pcall(...)`.
-  L'ancien exemple `PluginManager.is_enabled(...)` de `CONTRIBUTING.md` est
-  obsolète.
-- Les modules de plugin/language retournent `{}` (no-op) quand la fonctionnalité
-  est désactivée.
-- Ne pas charger un plugin par `require` au moment de la collecte des specs : les
-  dépendances lourdes sont chargées paresseusement (callback, `config`, events).
-- Pas de **commentaire-décor** ni de code mort ; supprimer réellement plutôt que
-  commenter.
-- Préférer les fonctions locales pour les helpers internes. Si un sous-module a
-  besoin de l'état de sa façade, passer cet état explicitement (par exemple
-  `return function(M)` ou un mixin `function(Class)`), comme pour `utils`,
-  `core.keymaps` et `settings_manager`.
+- Indentation uses **tabs**, calculated width 2, line width 120 (`stylua.toml`).
+  Do not follow the old two-space example in CONTRIBUTING.
+- Double-quoted strings (`AutoPreferDouble`), always include call parentheses.
+- Naming: `snake_case` for variables/functions, `PascalCase` for classes.
+- LuaDoc for public APIs: `---@param`, `---@return`, `---@class`, `---@field`;
+  `---@private` and `---@nodiscard` annotations are encouraged.
+- No implicit globals. `luacheck` uses `std = "lua51+luajit"` and allows `vim`,
+  `Snacks`, `MiniAlign` (`.luacheckrc`).
+- For any optional external dependency, use a `pcall`-protected `require` and
+  provide a fallback.
+- Feature guards use `core.settings`:
+  `settings:is_plugin_enabled("name")` or `settings:is_language_enabled("lang")`.
+  If settings are not loaded yet, use the
+  `settings_ok, settings = pcall(...)` pattern. The old
+  `PluginManager.is_enabled(...)` example in `CONTRIBUTING.md` is obsolete.
+- Plugin and language modules return `{}` (a no-op) when the feature is disabled.
+- Do not `require` a plugin during spec collection: heavy dependencies load
+  lazily through callbacks, `config` or events.
+- No **decorative comments** or dead code; delete instead of commenting out.
+- Prefer local functions for internal helpers. If a submodule needs the state
+  of its facade, pass that state explicitly (for example
+  `return function(M)` or a `function(Class)` mixin), as done for `utils`,
+  `core.keymaps` and `settings_manager`.
 
-## 4. Configuration : règles de comportement
+## 4. Configuration: behavioural rules
 
-- Cascade de settings : `lua/core/settings.lua` (défauts) → `settings.lua` global
-  → `lua/users/<nom>/settings.lua`. L'utilisateur gagne toujours.
-- Les langues activées par défaut sont volontairement peu nombreuses : **9**
-  (`git`, `json`, `lua`, `markdown`, `python`, `sh`, `vim`, `yaml`, `zsh`), sur
-  59 modules supportés. Les autres sont opt-in. Ne pas réactiver les 50 autres
-  sans demande explicite.
-- 93 specs de plugins sont collectées ; `lazy-lock.json` contient 92 entrées
-  (le plugin local dashboard n'est pas verrouillé). `lazy-lock.json` et
-  `lazyvim.json` sont suivis.
-- Toute modification de dépendance doit être intentionnelle et validée par le
-  test d'intégration, qui vérifie le lock et charge tous les plugins.
-- `lsp.auto_install` pilote Mason et `mason-nvim-dap` : quand il vaut `false`,
-  aucune installation automatique de serveurs/outils ne doit se produire ; la
-  valeur actuelle de `settings.lua` est `true`. Le drapeau doit toujours être
-  honoré, sans installation cachée quand il est désactivé.
-- Le rendu Markdown est consolidé sur `render-markdown.nvim` ; ne pas réintroduire
-  `markview.nvim` ou `headlines.nvim`.
-- `neotest-golang` est l'unique adaptateur Go ; ne pas réintroduire `neotest-go`.
-- Ne pas réintroduire de thème ou plugin supprimé sans demande et sans mise à jour
-  du CHANGELOG, du lock et des tests concernés.
-- Le registre interne des thèmes contient 26 entrées ; la configuration par
-  défaut expose 5 thèmes. Le test des thèmes vérifie le nombre 26 : le mettre à
-  jour si le registre change.
-- Un utilisateur peut surcharger ses réglages, mais ne pas écrire de données
-  privées d'utilisateur dans les fichiers versionnés (`lua/users/*/.meta.json` est
-  ignoré).
-- Pas de télémétrie, pas de secrets dans les fichiers, logs ou messages. Les
-  secrets vivent dans l'environnement et `.env` est ignoré par Git.
+- Settings cascade: `lua/core/settings.lua` (defaults) → global `settings.lua` →
+  `lua/users/<name>/settings.lua`. User overrides always win.
+- Few languages are enabled by default: **9** (`git`, `json`, `lua`, `markdown`,
+  `python`, `sh`, `vim`, `yaml`, `zsh`) out of 59 supported modules. The others
+  are opt-in. Do not re-enable the other 50 without an explicit request.
+- 93 plugin specs are collected; `lazy-lock.json` has 92 entries (the local
+  dashboard plugin is not locked). `lazy-lock.json` and `lazyvim.json` are
+  tracked.
+- Every dependency change must be intentional and validated by the integration
+  test, which checks the lock and loads every plugin.
+- `lsp.auto_install` controls Mason and `mason-nvim-dap`: when it is `false`, no
+  LSP/tool servers may be installed automatically; its current value in
+  `settings.lua` is `true`. The flag must always be respected, with no hidden
+  installation when disabled.
+- Markdown rendering is consolidated on `render-markdown.nvim`; do not
+  reintroduce `markview.nvim` or `headlines.nvim`.
+- `neotest-golang` is the only Go adapter; do not reintroduce `neotest-go`.
+- Do not reintroduce a removed theme or plugin without a request and without
+  updating CHANGELOG, the lock and the relevant tests.
+- The internal theme registry contains 26 entries; the default configuration
+  exposes 5 themes. The theme test asserts the count 26: update it if the
+  registry changes.
+- A user can override settings, but never write private user data into tracked
+  files (`lua/users/*/.meta.json` is ignored).
+- No telemetry, no secrets in files, logs or messages. Secrets live in the
+  environment and `.env` is ignored by Git.
 
-## 5. Tests et validation
+## 5. Tests and validation
 
-Depuis la racine du dépôt :
+From the repository root:
 
 ```bash
 bash tests/run.sh
@@ -147,173 +141,165 @@ git diff --check
 bash tests/integration.sh
 ```
 
-- `tests/run.sh` : tests cœur sans plugins, **15 tests** actuellement. Il crée un
-  HOME temporaire et ajoute le dépôt au runtimepath.
-- `tests/integration.sh` : test réseau plus long (~30–50 s), avec HOME temporaire.
-  Il vérifie le snapshot du lock, les 92 entrées (auto-update de `lazy.nvim`
-  exclue), installe les plugins, exécute `Lazy! load all`, exige 93 plugins
-  chargés et `checkhealth nvimenterprise` sans warning. Prérequis : `rg`, `fd`,
-  `lazygit`, réseau et une vraie couleur de terminal.
-- `tests/smoke.sh` : démarrage headless dans une copie isolée de la config, avec
-  installation de plugins désactivée.
-- Le test d'intégration est le garde-fou contre les régressions de chargement de
-  plugin et les erreurs de configuration au démarrage. Ne pas le considérer comme
-  optionnel.
-- Tout lot doit être vérifié avec au minimum tests unitaires + luacheck, et avec
-  l'intégration dès que le chargement des plugins, `settings.lua`,
-  `lazy-lock.json` ou un module de config est touché.
-- Les benchmarks/claims de README ou CHANGELOG doivent être mesurés, pas
-  estimés.
-- Ne pas modifier les tests pour les faire passer sans raison valable.
+- `tests/run.sh`: plugin-free core tests, currently **15 tests**. It creates a
+  temporary HOME and adds the repository to the runtimepath.
+- `tests/integration.sh`: longer network test (~30–50 s) with a temporary HOME.
+  It checks the lock snapshot, its 92 entries (`lazy.nvim` auto-update
+  excluded), installs the plugins, runs `Lazy! load all`, requires 93 loaded
+  plugins and a clean `checkhealth nvimenterprise`. Prerequisites: `rg`, `fd`,
+  `lazygit`, network and a real-color terminal.
+- `tests/smoke.sh`: isolated headless startup from a copy of the config with
+  plugin installation disabled.
+- The integration test is the safety net against plugin-loading regressions and
+  configuration errors at startup. Do not treat it as optional.
+- Every batch must be checked with at least the unit tests and luacheck, plus the
+  integration test whenever plugin loading, `settings.lua`, `lazy-lock.json` or
+  a config module is touched.
+- README/CHANGELOG benchmarks and claims must be measured, not estimated.
+- Do not alter tests to make them pass without a valid reason.
 
-## 6. CI et protection de branche
+## 6. CI and branch protection
 
-`.github/workflows/ci.yml` exécute :
+`.github/workflows/ci.yml` runs:
 
-- `Lint & Validate` : StyLua sur `lua/`, `tests/run.lua`, `tests/integration.lua`
-  et absence de fichiers de sauvegarde.
-- `Lua Syntax Check` : syntaxe LuaJIT + `luacheck lua tests`.
-- `Neovim Startup (v0.10.4)` et `Neovim Startup (v0.13.0)` : démarrage headless
-  dans un HOME vierge.
-- `Core Tests (v0.10.4)` et `Core Tests (v0.13.0)` : `tests/run.sh`.
-- `Plugin Integration` : Ubuntu, Neovim 0.13.0, `tests/integration.sh`.
-- `Platform Smoke (macOS)` (runner `macos-15`) et `Platform Smoke (Windows)`
-  (Neovim 0.13.0) : `tests/run.sh` + `tests/smoke.sh`.
-- `Version Consistency` et `Create Release` uniquement sur les tags `v*`.
+- `Lint & Validate`: StyLua on `lua/`, `tests/run.lua`, `tests/integration.lua`
+  and a backup-file check.
+- `Lua Syntax Check`: LuaJIT syntax plus `luacheck lua tests`.
+- `Neovim Startup (v0.10.4)` and `Neovim Startup (v0.13.0)`: headless startup
+  in a fresh HOME.
+- `Core Tests (v0.10.4)` and `Core Tests (v0.13.0)`: `tests/run.sh`.
+- `Plugin Integration`: Ubuntu, Neovim 0.13.0, `tests/integration.sh`.
+- `Platform Smoke (macOS)` (`macos-15` runner) and `Platform Smoke (Windows)`
+  (Neovim 0.13.0): `tests/run.sh` + `tests/smoke.sh`.
+- `Version Consistency` and `Create Release`: only on `v*` tags.
 
-Ce sont les **9 checks requis** de `main` (`strict` activé, protection
-appliquée aux administrateurs). Une PR ne se fusionne qu'après tous les checks
-verts.
+These are the **9 required checks** on `main` (`strict` enabled, enforcement
+applies to administrators). A PR may merge only after every check is green.
 
-Autres règles CI :
+Other CI rules:
 
-- Les actions sont épinglées par SHA complet ; les téléchargements d'outils sont
-  vérifiés par SHA-256. Conserver cette politique.
-- Le droit par défaut du workflow est en lecture seule ; seule la release a des
-  droits d'écriture.
-- Ne pas ajouter de secret ou de clé dans le workflow.
-- `apt-get update` est volontairement non bloquant dans le job d'intégration (le
-  dépôt Microsoft externe peut renvoyer une erreur sans bloquer l'installation
-  Ubuntu de `ripgrep`/`fd`).
-- Les runners GitHub macOS peuvent annuler un job resté en file ~15 min malgré
-  `timeout-minutes: 30` (limite de disponibilité de la plateforme). Dans ce cas,
-  relancer uniquement les jobs échoués (`gh run rerun <id> --failed`) et ne pas
-  modifier le code pour ce faux échec.
+- Actions are pinned by full commit SHA; tool downloads are checked with SHA-256.
+  Keep this policy.
+- The workflow default token permission is read-only; only the release job has
+  write access.
+- Do not add secrets or keys to workflows.
+- `apt-get update` is intentionally non-blocking in the integration job (an
+  external Microsoft apt repository can fail without blocking Ubuntu package
+  installation of `ripgrep`/`fd`).
+- GitHub macOS runners can cancel a job queued for ~15 minutes despite
+  `timeout-minutes: 30` (platform capacity limitation). In that case, rerun only
+  the failed jobs (`gh run rerun <id> --failed`) and do not change code for this
+  false failure.
 
-## 7. Git, hooks et PR
+## 7. Git, hooks and PRs
 
-- Les hooks actifs viennent de `git config core.hooksPath` =
-  `~/.config/git/hooks` (hors dépôt) et lisent `.githooks.conf`.
-- Le pre-commit contrôle entre autres : marqueurs de debug, fichiers temporaires,
-  taille des fichiers, secrets, conflits, StyLua, syntaxe Lua, shellcheck,
-  JSON/YAML, espaces finaux, fichiers `.env`.
-- Le commit-msg exige Conventional Commits et vérifie le sujet et le corps.
-  Types utilisés : `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
-  `build`, `ci`, `chore`, `revert`, `release`. La casse impérative est attendue
-  dans le sujet.
-- **Ne jamais utiliser `--no-verify`** sauf urgence explicite mainteneur.
-- Faux positif connu du hook global : son motif de détection PHP correspond aussi
-  à un identifiant local nommé `add` suivi d'une parenthèse. Si cela arrive,
-  renommer le helper (par exemple `append_env`) plutôt que de contourner le hook.
-- Le hook de pre-push refuse les commits WIP et vérifie syntaxe + format.
-- Correction du dépôt après un merge distant :
-  `gh pr merge <n> --merge --delete-branch`, puis sur `main` récupérer la branche
-  distante. Le `git fetch` vers `refs/remotes/origin/main` peut échouer juste
-  après la suppression de la branche distante : relancer exactement la même
-  commande, puis `git merge --ff-only refs/remotes/origin/main`.
-- Push si SSH échoue :
+- Active hooks come from `git config core.hooksPath` = `~/.config/git/hooks`
+  (outside the repository) and read `.githooks.conf`.
+- The pre-commit hook checks, among other things: debug markers, temporary files,
+  file size, secrets, conflicts, StyLua, Lua syntax, shellcheck, JSON/YAML,
+  trailing whitespace and `.env` files.
+- commit-msg requires Conventional Commits and validates subject and body. Types:
+  `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`,
+  `chore`, `revert`, `release`. The subject should use imperative mood.
+- **Never use `--no-verify`** except for an explicit maintainer emergency.
+- Known false positive in the global hook: its PHP dump detector also matches a
+  local identifier named `add` followed by a parenthesis. If that happens,
+  rename the helper (for example to `append_env`) instead of bypassing the hook.
+- The pre-push hook rejects WIP commits and checks syntax and formatting.
+- Syncing the checkout after a remote merge:
+  `gh pr merge <n> --merge --delete-branch`, then fetch the remote branch on
+  `main`. The `git fetch` for `refs/remotes/origin/main` can fail right after
+  the remote branch deletion: rerun the exact same command, then
+  `git merge --ff-only refs/remotes/origin/main`.
+- Fallback push if SSH fails:
 
 ```bash
 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_TERMINAL_PROMPT=0 \
   git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
-  push https://github.com/ca971/nvim-enterprise.git HEAD:refs/heads/<branche>
+  push https://github.com/ca971/nvim-enterprise.git HEAD:refs/heads/<branch>
 ```
 
-- Un lancement local de Neovim peut modifier `lazy-lock.json` (self-update ou
-  extras). Vérifier `git status` avant chaque commit et ne jamais committer une
-  dérive de lock sans lien avec le lot.
-- `lazy-lock.json` ne doit pas être édité à la main pour camoufler une
-  dépendance : modifier la spec puis re-générer et valider l'intégration.
-- Mettre à jour `CHANGELOG.md` sous `## [Unreleased]` pour tout changement
-  notable (comportement, perf mesurée, CI, sécurité). Garder les chiffres exacts.
+- A local Neovim launch can modify `lazy-lock.json` (self-update or extras).
+  Check `git status` before every commit and never commit a lock drift unrelated
+  to the batch.
+- Do not edit `lazy-lock.json` by hand to hide a dependency: change the spec,
+  regenerate, then validate with integration.
+- Update `CHANGELOG.md` under `## [Unreleased]` for every notable change
+  (behaviour, measured performance, CI, security). Keep numbers exact.
 
-## 8. Checklists d'extension
+## 8. Extension checklists
 
-### Nouvelle langue
+### New language
 
-1. Partir de `lua/langs/_template.lua` et respecter le garde
-   `settings:is_language_enabled`.
-2. Retourner une liste de specs lazy.nvim ; séparer les keymaps/helpers dans
-   `lua/langs/<lang>/keymaps.lua` si le module devient volumineux.
-3. Ajouter le module ; le laisser opt-in par défaut sauf demande explicite.
-4. Ajouter les outils Mason/LSP/formatter/linter sans installer automatiquement
-   si `lsp.auto_install` est désactivé.
-5. Tester langue activée + `:NvimHealth` + intégration. Le test des langues par
-   défaut vérifie que les 9 modules existent.
+1. Start from `lua/langs/_template.lua` and respect the
+   `settings:is_language_enabled` guard.
+2. Return a list of lazy.nvim specs; move keymaps/helpers to
+   `lua/langs/<lang>/keymaps.lua` when the module grows.
+3. Add the module; keep it opt-in by default unless explicitly requested.
+4. Add Mason/LSP/formatter/linter tools without auto-installing when
+   `lsp.auto_install` is disabled.
+5. Test the enabled language, `:NvimHealth` and the integration suite. The
+   default-language test verifies that the 9 modules exist.
 
-### Nouveau plugin
+### New plugin
 
-1. Choisir le dossier de domaine (`ai`, `code`, `editor`, `ui`, `tools`, `misc`).
-2. Ajouter un garde `settings:is_plugin_enabled` et un défaut dans
-   `settings.lua`.
-3. Choisir un déclencheur lazy (event/cmd/ft/keys) et éviter les `require` de
-   plugins pendant la collecte.
-4. Ajouter les dépendances verrouillées nécessaires, puis `Lazy sync` et
-   l'intégration.
-5. Documenter les keymaps avec `desc` et mettre à jour README/CHANGELOG si
-   pertinent.
+1. Choose the domain folder (`ai`, `code`, `editor`, `ui`, `tools`, `misc`).
+2. Add a `settings:is_plugin_enabled` guard and a default in `settings.lua`.
+3. Choose a lazy trigger (event/cmd/ft/keys) and avoid requiring plugins during
+   spec collection.
+4. Add the required locked dependencies, then run `Lazy sync` and integration.
+5. Document keymaps with `desc` and update README/CHANGELOG when relevant.
 
-### Nouvel utilisateur / namespace
+### New user / namespace
 
-- Les namespaces sont gérés par `users/user_manager.lua` et
-  `users/namespace.lua`; les profils sont dans `users/namespace/profiles.lua`,
-  les templates dans `users/namespace/templates.lua`.
-- Ne pas écrire de données privées ou de secrets dans les namespaces.
-- Utiliser `:UserCreate`, `:UserSwitch`, `:UserDelete` plutôt que de fabriquer
-  les dossiers à la main.
+- Namespaces are managed by `users/user_manager.lua` and
+  `users/namespace.lua`; profiles live in `users/namespace/profiles.lua`,
+  templates in `users/namespace/templates.lua`.
+- Do not write private data or secrets into namespaces.
+- Use `:UserCreate`, `:UserSwitch`, `:UserDelete` instead of creating folders by
+  hand.
 
-### Nouveau sous-module
+### New submodule
 
-- Garder la façade `require(...)` et ses exports compatibles.
-- Exporter explicitement les fonctions/valeurs nécessaires ; pas de globals.
-- Ajouter un test de façade si le module est un point d'entrée significatif.
-- Vérifier les tailles : aucun fichier > 800 lignes.
+- Keep the `require(...)` facade and its exports compatible.
+- Explicitly export the needed functions/values; no globals.
+- Add a facade test when the module is a significant entry point.
+- Check sizes: no file may exceed 800 lines.
 
-## 9. Sécurité
+## 9. Security
 
-- En cas de doute sur un chemin, utiliser `core/security.lua` et ses validations
-  de frontière ; ne pas prétendre que c'est un sandbox OS.
-- Les `pcall` protègent l'utilisateur contre les erreurs de plugin, pas contre
-  un attaquant.
-- Ne pas journaliser de secrets, de tokens ni de contenu de `.env`.
-- Ne pas committer `.env`, `.env.*`, `secrets/`, `*.secret`, `*.keys`,
-  `secret.lua`, `local.lua`.
-- Toute modification de sécurité ou de validation de chemin exige une revue
-  explicite et une mise à jour du CHANGELOG.
+- When in doubt about a path, use `core/security.lua` and its boundary
+  validation; do not claim it is an OS sandbox.
+- `pcall` protects the user from plugin errors, not from an attacker.
+- Never log secrets, tokens or `.env` contents.
+- Never commit `.env`, `.env.*`, `secrets/`, `*.secret`, `*.keys`, `secret.lua`
+  or `local.lua`.
+- Any security or path-validation change requires explicit review and a CHANGELOG
+  update.
 
-## 10. Pièges connus et discipline de travail
+## 10. Known traps and working discipline
 
-- Toujours lire un fichier avant de l'éditer ; ne pas écraser un travail en cours.
-- Préférer des patchs ciblés et de petits lots cohérents ; lancer les tests après
-  chaque lot.
-- Un job CI vert localement n'est pas une garantie : surveiller le run GitHub
-  après le push, puis le run post-merge sur `main`.
-- Les PR sont en français ; les messages de commit sont en anglais.
-- Le dépôt `~/dotfiles` est hors périmètre. Les hooks globaux sont dans
-  `~/.config/git/hooks`, pas dans `.git/hooks`.
-- `tests/integration.sh` et `tests/smoke.sh` travaillent dans des HOME
-  temporaires : ne pas remplacer ce mécanisme par des écritures dans le vrai HOME.
-- La CI et les hooks locaux peuvent signaler des faux positifs de debug markers ;
-  corriger le code ou le nom du helper, pas le hook sans demande.
+- Always read a file before editing it; never overwrite ongoing work.
+- Prefer targeted patches and small coherent batches; run tests after each batch.
+- A locally green CI job is not a guarantee: watch the GitHub run after pushing,
+  then the post-merge run on `main`.
+- Repository files, commit messages and GitHub-facing text are in English; the
+  conversation with the user may be in French.
+- The `~/dotfiles` repository is out of scope. Global hooks live in
+  `~/.config/git/hooks`, not in `.git/hooks`.
+- `tests/integration.sh` and `tests/smoke.sh` use temporary HOME directories;
+  never replace that mechanism with writes to the real HOME.
+- CI and local hooks may report debug-marker false positives; fix the code or
+  the helper name, not the hook, without a request.
 
-## 11. Définition de « terminé »
+## 11. Definition of done
 
-- Le comportement demandé est implémenté, sans régression connue.
-- Tests unitaires, luacheck, StyLua, `git diff --check` sont verts ; l'intégration
-  est verte si le chargement des plugins/config est concerné.
-- Aucun fichier Lua > 800 lignes ajouté ou aggravé ; documentation et CHANGELOG
-  sont à jour.
-- Le commit respecte Conventional Commits et a passé les hooks.
-- La PR a tous ses checks requis verts ; le run post-merge est vérifié.
-- `MEMORY.md` est mis à jour avec ce qui a été fait, les décisions prises et le
-  reste éventuel.
+- The requested behaviour is implemented without known regressions.
+- Unit tests, luacheck, StyLua and `git diff --check` are green; integration is
+  green when plugin/config loading is involved.
+- No Lua file > 800 lines has been added or made worse; documentation and
+  CHANGELOG are current.
+- The commit follows Conventional Commits and passed the hooks.
+- The PR has all required checks green; the post-merge run has been verified.
+- `MEMORY.md` is updated with what was done, decisions made and any remaining
+  work.

@@ -5,7 +5,7 @@ local f = ls.function_node
 local fmt = require("luasnip.extras.fmt").fmt
 
 return {
-	-- Module header avec nom de fichier auto-détecté
+	-- Module header with an auto-detected file name
 	s(
 		"mod",
 		fmt(
