@@ -11,10 +11,13 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Track `lazy-lock.json` and `lazyvim.json` so plugin versions are reproducible.
 - Healthcheck now validates `blink.cmp` and language modules whose filetype
   names differ from their module names.
+- Add a dependency-free headless core test runner (`bash tests/run.sh`) and the
+  **Core Tests** CI job.
 
 ### Fixed
 - `core.security:validate_path()` now requires a real path boundary instead of
-  accepting sibling directories with the same prefix.
+  accepting sibling directories with the same prefix, and resolves a symlinked
+  config directory before comparing paths.
 - README performance and capability claims now reflect measured values.
 
 ### Changed

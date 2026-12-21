@@ -79,6 +79,12 @@ nvim
 :NvimInfo
 ```
 
+Core unit checks run headlessly without installing plugins:
+
+```bash
+bash tests/run.sh
+```
+
 ---
 
 ## 🔄 Development Workflow
