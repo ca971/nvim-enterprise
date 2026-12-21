@@ -13,12 +13,17 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   names differ from their module names.
 - Add a dependency-free headless core test runner (`bash tests/run.sh`) and the
   **Core Tests** CI job.
+- Add a fresh-HOME integration test (`tests/integration.sh`): install the locked
+  plugin set, load every plugin, and require a clean checkhealth. New
+  **Plugin Integration** CI job.
 
 ### Fixed
 - `core.security:validate_path()` now requires a real path boundary instead of
   accepting sibling directories with the same prefix, and resolves a symlinked
   config directory before comparing paths.
 - README performance and capability claims now reflect measured values.
+- `lsp.auto_install = false` now also prevents Mason deferred tool installs and
+  `mason-nvim-dap` ensure_installed.
 - Define the missing `has_compiler` and `topiary` values, remove dead helpers and
   assignments, and drop an empty branch found by luacheck.
 - Run a real luacheck analysis in CI with `.luacheckrc` (LuaJIT standard, declared

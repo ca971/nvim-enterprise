@@ -169,7 +169,7 @@ return {
 			-- • User sees the editor immediately, installs run in bg
 
 			local tools = opts.ensure_installed or {}
-			if #tools == 0 then return end
+			if #tools == 0 or not settings:get("lsp.auto_install", true) then return end
 
 			vim.defer_fn(function()
 				local mr_ok, mr = pcall(require, "mason-registry")
