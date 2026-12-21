@@ -149,6 +149,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Install ripgrep prerequisite
+        run: sudo apt-get update && sudo apt-get install -y ripgrep
+
       - name: Install Neovim
         run: |
           curl -fsSL "https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-linux-x86_64.tar.gz" -o nvim.tar.gz

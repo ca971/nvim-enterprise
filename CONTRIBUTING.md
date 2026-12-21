@@ -85,7 +85,7 @@ Core unit checks run headlessly without installing plugins:
 bash tests/run.sh
 ```
 
-Full plugin integration check (network required, ~1 minute):
+Full plugin integration check (network + ripgrep required, ~1 minute):
 
 ```bash
 bash tests/integration.sh

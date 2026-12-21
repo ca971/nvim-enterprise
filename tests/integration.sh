@@ -33,6 +33,8 @@ export XDG_DATA_HOME="$tmp/.local/share"
 export XDG_STATE_HOME="$tmp/.local/state"
 export XDG_CACHE_HOME="$tmp/.cache"
 
+command -v rg >/dev/null || { echo "❌ integration test requires ripgrep (rg) in PATH"; exit 1; }
+
 run_nvim() {
 	timeout 900 nvim --headless -i NONE "$@"
 }
