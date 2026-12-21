@@ -48,7 +48,6 @@
 --- ║  │  │  ├─ grug-far           Project-wide search & replace       │  │    ║
 --- ║  │  │  ├─ mini               Mini.nvim modules (pairs, etc.)     │  │    ║
 --- ║  │  │  ├─ mini-align         Text alignment                      │  │    ║
---- ║  │  │  ├─ markview           Markdown preview                    │  │    ║
 --- ║  │  │  ├─ persisted          Session management                  │  │    ║
 --- ║  │  │  ├─ todo-comments      TODO/FIXME highlighting             │  │    ║
 --- ║  │  │  └─ trouble            Diagnostics list                    │  │    ║

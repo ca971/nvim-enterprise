@@ -38,6 +38,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   64.9 ms (12 runs).
 
 
+### Removed
+- Consolidate Markdown rendering on `render-markdown.nvim`; remove the
+  duplicate `markview.nvim` and `headlines.nvim` renderers and their keymaps.
+- Prune `markview.nvim` and `headlines.nvim` from `lazy-lock.json`: 121 → 119 plugins.
+
 ## [1.1.1] - 2026-03-10
 
 ### Changed

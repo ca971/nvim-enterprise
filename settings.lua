@@ -383,7 +383,6 @@ return {
 		todo_comments = { enabled = true },
 		trouble = { enabled = true },
 		diffview = { enabled = true },
-		markview = { enabled = true },
 		grug_far = { enabled = true },
 
 		-- ── Code ────────────────────────────────────────────────────
