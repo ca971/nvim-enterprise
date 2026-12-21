@@ -50,6 +50,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Split `core/utils.lua` (1,499 lines → 49-line facade) into seven internal
   modules: tables, strings, files, runtime, icons, validation, misc. The 83
   public exports are unchanged.
+- Add a **Platform Smoke** CI job on macOS and Windows (Neovim 0.13.0) running
+  the core tests and a headless startup smoke; `tests/run.sh` now supports
+  Windows path handling.
 
 ### Removed
 - Trim the default colorscheme registry from 31 to 5 curated themes
