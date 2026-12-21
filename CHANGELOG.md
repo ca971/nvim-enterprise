@@ -8,7 +8,17 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [Unreleased]
 
 ### Added
-- …
+- Track `lazy-lock.json` and `lazyvim.json` so plugin versions are reproducible.
+- Healthcheck now validates `blink.cmp` and language modules whose filetype
+  names differ from their module names.
+
+### Fixed
+- `core.security:validate_path()` now requires a real path boundary instead of
+  accepting sibling directories with the same prefix.
+- README performance and capability claims now reflect measured values.
+
+### Changed
+- Ignore per-user runtime metadata (`lua/users/*/.meta.json`).
 
 ## [1.1.1] - 2026-03-10
 

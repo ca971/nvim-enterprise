@@ -16,9 +16,9 @@ designed for professional developers and team environments.
 [![CI](https://img.shields.io/github/actions/workflow/status/ca971/nvim-enterprise/ci.yml?style=for-the-badge&label=CI&logo=githubactions&logoColor=white)](https://github.com/ca971/nvim-enterprise/actions)
 
 [![Release](https://img.shields.io/github/v/release/ca971/nvim-enterprise?style=flat-square&logo=semanticrelease&logoColor=white&label=Latest)](https://github.com/ca971/nvim-enterprise/releases/latest)
-[![Plugins](https://img.shields.io/badge/Plugins-35%2B-blue?style=flat-square&logo=hackthebox&logoColor=white)](#-plugin-ecosystem)
-[![Languages](https://img.shields.io/badge/Languages-45%2B-purple?style=flat-square&logo=treesitter&logoColor=white)](#-language-support)
-[![Startup](https://img.shields.io/badge/Startup-%3C%2050ms-ff6b6b?style=flat-square&logo=speedtest&logoColor=white)](#-performance-benchmarks)
+[![Plugins](https://img.shields.io/badge/Plugins-148-blue?style=flat-square&logo=hackthebox&logoColor=white)](#-plugin-ecosystem)
+[![Languages](https://img.shields.io/badge/Languages-59-purple?style=flat-square&logo=treesitter&logoColor=white)](#-language-support)
+[![Startup](https://img.shields.io/badge/Startup-measured-ff6b6b?style=flat-square&logo=speedtest&logoColor=white)](#-performance-benchmarks)
 [![Maintained](https://img.shields.io/badge/Status-Active-success?style=flat-square)](https://github.com/ca971/nvim-enterprise)
 [![Changelog](https://img.shields.io/badge/Changelog-Keep%20a%20Changelog-E05735?style=flat-square)](./CHANGELOG.md)
 
@@ -62,7 +62,7 @@ designed for professional developers and team environments.
 - [🌍 Language Support](#-language-support)
 - [🤖 AI Integration](#-ai-integration)
 - [🗺️ Keymap Reference](#%EF%B8%8F-keymap-reference)
-- [🛡️ Security & Sandboxing](#%EF%B8%8F-security--sandboxing)
+- [🛡️ Security model](#%EF%B8%8F-security-model)
 - [⚡ Performance Benchmarks](#-performance-benchmarks)
 - [📋 Versioning & Releases](#-versioning--releases)
 - [🤝 Contributing](#-contributing)
@@ -89,7 +89,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 │  ┌──────────┐   ┌──────────┐  ┌──────────┐  ┌─────────────────┐  │
 │  │  Users   │   │  Langs   │  │ Plugins  │  │       AI        │  │
 │  │Namespace │   │ Modules  │  │ Registry │  │   Providers     │  │
-│  │ default  │   │  45+     │  │  35+     │  │ Copilot·Claude  │  │
+│  │ default  │   │  59     │  │  148     │  │ Copilot·Claude  │  │
 │  │ jane     │   │ per-file │  │ per-file │  │ Avante·Continue │  │
 │  │ john     │   │          │  │          │  │ CodeCompanion   │  │
 │  └────┬─────┘   └────┬─────┘  └────┬─────┘  └──────┬──────────┘  │
@@ -117,9 +117,9 @@ configurations across engineers, or a sysadmin managing shared server environmen
 
 | Principle | Description |
 | :--- | :--- |
-| 🛡️ **Secure** | Path validation, sandbox loading via `core/security.lua`, protected execution |
+| 🛡️ **Secure** | Namespace validation, path checks and `pcall` isolation via `core/security.lua` (not an OS sandbox) |
 | 👥 **Multi-User** | Fully isolated namespaces — per-user settings, keymaps, and plugins |
-| ⚡ **Blazing Fast** | Aggressive lazy-loading with event/cmd/ft triggers — startup **< 50ms** |
+| ⚡ **Blazing Fast** | Lazy-loaded via event/cmd/ft triggers; measured headless startup is ~109ms on macOS with 148 installed plugins |
 | 🧩 **Modular** | Atomic file structure — one language file, one plugin file, one concern |
 | 📈 **Scalable** | From a single laptop to fleet-wide deployment across teams and servers |
 | 🌐 **Portable** | Automatic OS/environment detection via `core/platform.lua` |
@@ -171,7 +171,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 
 ### 🔌 Plugin Ecosystem
 
-- **35+ pre-configured plugins** — best-in-class 2025 stack
+- **148 installed plugins** — lazy-loaded, with per-feature toggles
 - Per-plugin toggle from `settings.lua` via `config/plugin_manager.lua`
 - Categorized: `ui/` · `editor/` · `code/` · `ai/` · `tools/` · `misc/`
 - Optional **LazyVim Extras** integration
@@ -184,7 +184,7 @@ configurations across engineers, or a sysadmin managing shared server environmen
 
 ### 🌍 Language Support
 
-- **45+ languages** with plug-and-play activation
+- **59 languages** with plug-and-play activation
 - Treesitter, LSP, linters, formatters, DAP per language
 - One file per language in `lua/langs/`
 - Template system (`langs/_template.lua`) for new languages
@@ -484,7 +484,7 @@ return {
     │   ├── autocmds.lua            #   Auto-commands
     │   ├── icons.lua               #   Centralized icon/glyph registry
     │   ├── platform.lua            #   OS & environment detection
-    │   ├── security.lua            #   Sandbox & path validation
+    │   ├── security.lua            #   Path validation (not a sandbox)
     │   ├── secrets.lua             #   Secure .env API key loader
     │   ├── logger.lua              #   Structured logging system
     │   ├── health.lua              #   Core health checks
@@ -497,7 +497,7 @@ return {
     │   ├── rust.lua                #   Rust
     │   ├── go.lua                  #   Go
     │   ├── typescript.lua          #   TypeScript / TSX
-    │   └── ...                     #   45+ language modules
+    │   └── ...                     #   59 language modules
     │
     ├── plugins/                    # ── Plugin specs (categorized) ────────
     │   ├── init.lua                #   Plugin registry loader
@@ -539,7 +539,7 @@ formatters, and DAP configuration.
 | 🏗️ **DevOps** | Docker · Terraform · Ansible · Git | 4 |
 | λ **Functional** | Haskell · Elm · Gleam · Lean · OCaml | 5 |
 
-> **Total: 45+ languages** — Add new ones by copying `langs/_template.lua`.
+> **Total: 59 languages** — Add new ones by copying `langs/_template.lua`.
 
 <details>
 <summary><strong>Per-language capabilities</strong></summary>
@@ -607,12 +607,12 @@ plugins = {
 
 ---
 
-## 🛡️ Security & Sandboxing
+## 🛡️ Security model
 
 | Layer | Mechanism |
 | :--- | :--- |
-| 🔒 Sandbox Loading | Every user module loaded via `pcall()` in protected context |
-| 📁 Path Validation | Commands locked to `stdpath()` directories |
+| 🔒 Protected Loading | Every user module loaded via `pcall()` for error isolation (not an OS sandbox) |
+| 📁 Path Validation | Helper checks paths beneath `stdpath("config")`; not an OS security boundary |
 | 🚫 No Telemetry | Zero data leaves your machine unless you enable an AI provider |
 | 🔑 Key Isolation | Secrets in environment variables, never in config or logs |
 | 🛡️ Input Sanitization | Namespace names validated against directory traversal |
@@ -624,9 +624,8 @@ plugins = {
 
 | Metric | Target | Typical |
 | :--- | :---: | :---: |
-| Cold startup | < 80ms | ~45ms |
-| Warm startup | < 50ms | ~30ms |
-| Plugin count | 35+ | All lazy-loaded |
+| Headless startup (macOS, 5 runs) | — | 92–154 ms, average 108.5 ms |
+| Plugin count | — | 148 installed, 26 loaded at startup |
 | Memory usage | < 100MB | ~60MB |
 | LSP attach | < 500ms | ~200ms |
 

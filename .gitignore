@@ -2,10 +2,6 @@
 # ║  .gitignore — Neovim Enterprise configuration                            ║
 # ╚══════════════════════════════════════════════════════════════════════════╝
 
-# Lazy.nvim lock  and LazyVim file 
-lazy-lock.json
-lazyvim.json
-
 # Plugin runtime data
 plugin/
 spell/
@@ -35,8 +31,7 @@ secret.lua
 local.lua
 
 # --- Plugin Manager (Lazy.nvim) ---
-# We track lazy-lock.json but NOT the actual plugin source code
-lazy-lock.json
+# We track lazy-lock.json and lazyvim.json but NOT the actual plugin source code.
 # If you have a local 'dist' or 'build' for some plugins
 build/
 
@@ -66,3 +61,6 @@ Thumbs.db
 # !lua/users/user_manager.lua
 # !lua/users/namespace.lua
 # !lua/users/default/
+
+# Per-user runtime metadata (switch counters and timestamps)
+lua/users/*/.meta.json

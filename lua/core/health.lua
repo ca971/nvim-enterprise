@@ -378,11 +378,31 @@ local critical_plugins = {
 	"lazy.nvim",
 	"nvim-lspconfig",
 	"nvim-treesitter",
-	"nvim-cmp",
+	"blink.cmp",
 	"mason.nvim",
 	"telescope.nvim",
 	"which-key.nvim",
 }
+
+-- Several language modules register keymaps for a filetype name that differs
+-- from the module filename (for example dotnet -> cs).
+---@type table<string, string[]>
+---@private
+local lang_group_aliases = {
+	angular = { "htmlangular" },
+	ansible = { "yaml.ansible" },
+	docker = { "dockerfile", "yaml.docker-compose" },
+	dotnet = { "cs" },
+	ember = { "handlebars", "html.handlebars" },
+	git = { "gitcommit", "gitrebase", "gitconfig" },
+	nushell = { "nu" },
+}
+
+--- Supplementary modules add a nested `lang_group` to existing filetypes
+--- instead of owning a primary group (for example tailwind's `<leader>lw`).
+---@type table<string, boolean>
+---@private
+local supplemental_lang_groups = { tailwind = true }
 
 --- Check plugin ecosystem health and critical plugin availability.
 ---@return nil
@@ -654,7 +674,16 @@ local function check_keymaps()
 		-- Detect enabled languages with a config file but no lang_group
 		local missing = {}
 		for _, lang in ipairs(enabled) do
-			if not lang_groups[lang] then
+			local has_group = lang_groups[lang] ~= nil
+			if not has_group then
+				for _, ft in ipairs(lang_group_aliases[lang] or {}) do
+					if lang_groups[ft] then
+						has_group = true
+						break
+					end
+				end
+			end
+			if not has_group and not supplemental_lang_groups[lang] then
 				local file = vim.fn.stdpath("config") .. "/lua/langs/" .. lang .. ".lua"
 				if vim.fn.filereadable(file) == 1 then missing[#missing + 1] = lang end
 			end
