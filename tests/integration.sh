@@ -32,6 +32,7 @@ export XDG_CONFIG_HOME="$tmp/.config"
 export XDG_DATA_HOME="$tmp/.local/share"
 export XDG_STATE_HOME="$tmp/.local/state"
 export XDG_CACHE_HOME="$tmp/.cache"
+export COLORTERM=truecolor
 
 command -v rg >/dev/null || { echo "❌ integration test requires ripgrep (rg) in PATH"; exit 1; }
 command -v fd >/dev/null || { echo "❌ integration test requires fd in PATH"; exit 1; }
