@@ -64,6 +64,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Split keymaps and their helpers out of nine language modules (`angular`, `c`,
   `cpp`, `csv`, `lua`, `php`, `python`, `terraform`, `xml`) into
   `langs/<lang>/keymaps.lua`; all keymap counts are unchanged.
+- Split the remaining eight >800-line Lua files into focused submodules
+  (codecompanion, cmp, mini-align, core.keymaps, settings_manager, namespace,
+  config.commands, dashboard). No Lua file is over 800 lines now.
 
 ### Removed
 - Trim the default colorscheme registry from 31 to 5 curated themes
