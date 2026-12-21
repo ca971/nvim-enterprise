@@ -460,5 +460,9 @@ return {
 			ensure_installed = {},
 			handlers = {},
 		},
+		config = function(_, opts)
+			if not settings:get("lsp.auto_install", true) then opts.ensure_installed = {} end
+			require("mason-nvim-dap").setup(opts)
+		end,
 	},
 }

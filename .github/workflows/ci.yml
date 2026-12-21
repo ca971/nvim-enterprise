@@ -33,7 +33,7 @@ jobs:
           chmod +x /usr/local/bin/stylua
 
       - name: Check formatting
-        run: stylua --check lua/ tests/run.lua
+        run: stylua --check lua/ tests/run.lua tests/integration.lua
 
       - name: Check for backup files
         run: |
@@ -142,6 +142,35 @@ jobs:
       - name: Run core tests
         run: bash tests/run.sh
 
+  integration:
+    name: Plugin Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install integration prerequisites
+        run: |
+          sudo apt-get update && sudo apt-get install -y ripgrep fd-find
+          sudo ln -sf /usr/bin/fdfind /usr/local/bin/fd
+
+      - name: Install lazygit
+        run: |
+          curl -fsSL "https://github.com/jesseduffield/lazygit/releases/download/v0.68.0/lazygit_0.68.0_linux_x86_64.tar.gz" -o lazygit.tar.gz
+          echo "a6d8b2b1e193f5a51cd69d7f33009d38842e57740a38099deb0a2865cd7c58a4  lazygit.tar.gz" | sha256sum -c -
+          tar xzf lazygit.tar.gz lazygit
+          sudo install -m 755 lazygit /usr/local/bin/lazygit
+
+      - name: Install Neovim
+        run: |
+          curl -fsSL "https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-linux-x86_64.tar.gz" -o nvim.tar.gz
+          echo "c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0  nvim.tar.gz" | sha256sum -c -
+          tar xzf nvim.tar.gz
+          sudo cp -r nvim-linux-x86_64/* /usr/local/
+
+      - name: Install locked plugins and run integration checks
+        run: bash tests/integration.sh
+
   version:
     name: Version Consistency
     if: startsWith(github.ref, 'refs/tags/v')
@@ -197,7 +226,7 @@ jobs:
 
   release:
     name: Create Release
-    needs: [lint, syntax, startup, tests, version]
+    needs: [lint, syntax, startup, tests, integration, version]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
