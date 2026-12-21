@@ -22,6 +22,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 - Ignore per-user runtime metadata (`lua/users/*/.meta.json`).
+- Harden CI: pinned actions and tool downloads with checksums, read-only default
+  token permissions, workflow concurrency cancellation and Dependabot for
+  GitHub Actions.
 
 ## [1.1.1] - 2026-03-10
 
