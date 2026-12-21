@@ -163,5 +163,23 @@ test("treesitter auto_install is a resolved boolean", function()
 	assert(type(spec.opts.auto_install) == "boolean", type(spec.opts.auto_install))
 end)
 
+test("utils facade preserves helpers from every extracted section", function()
+	local utils = require("core.utils")
+	for _, name in ipairs({
+		"deep_merge",
+		"trim",
+		"read_file",
+		"require_or",
+		"defer",
+		"augroup",
+		"icon",
+		"validate_type",
+		"format_ms",
+		"measure",
+	}) do
+		assert(type(utils[name]) == "function", "missing utils." .. name)
+	end
+end)
+
 print(string.format("%d passed, %d failed", total - failed, failed))
 if failed > 0 then vim.cmd("cquit 1") end
