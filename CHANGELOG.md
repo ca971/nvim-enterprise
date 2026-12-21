@@ -28,6 +28,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Defer LuaSnip, dressing and Telescope initialization until they are used. Plugin
   spec collection no longer requires LuaSnip/Telescope; warm headless startup
   median drops from 97 ms to ~72 ms and plugins loaded before VeryLazy from 26 to 9.
+- Run the Neovim Startup and Core Tests jobs against a pinned matrix of Neovim
+  0.10.4 (minimum) and 0.13.0 (latest).
 
 ### Removed
 - Trim the default colorscheme registry from 31 to 5 curated themes
@@ -36,9 +38,6 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Prune the 28 orphaned entries (themes, `neotest-go`, `lush.nvim`) from
   `lazy-lock.json`: 148 → 121 plugins. Warm headless startup median measured
   64.9 ms (12 runs).
-
-
-### Removed
 - Consolidate Markdown rendering on `render-markdown.nvim`; remove the
   duplicate `markview.nvim` and `headlines.nvim` renderers and their keymaps.
 - Prune `markview.nvim` and `headlines.nvim` from `lazy-lock.json`: 121 → 119 plugins.
