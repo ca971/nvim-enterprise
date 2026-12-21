@@ -15,148 +15,6 @@
 ---@see https://github.com/olimorris/codecompanion.nvim
 ---@see https://github.com/ravitemer/mcphub.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/ai/codecompanion.lua — AI coding companion (multi-provider+MCP) ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard chain (3-level):                                          │    ║
---- ║  │  ├─ plugins.codecompanion.enabled = false → return {}            │    ║
---- ║  │  ├─ ai.enabled = false                    → return {}            │    ║
---- ║  │  └─ ai.codecompanion.enabled = false      → return {}            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Provider detection pipeline:                                    │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  1. ai.codecompanion.provider (plugin-specific pref)       │  │    ║
---- ║  │  │  2. ai.provider (global AI preference)                     │  │    ║
---- ║  │  │  3. Auto-detect from env vars (priority order)             │  │    ║
---- ║  │  │  4. Fallback → ollama (no API key needed)                  │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  Settings → adapter name mapping:                          │  │    ║
---- ║  │  │  "claude" → "anthropic" (codecompanion adapter name)       │  │    ║
---- ║  │  │  All others map 1:1 (openai, gemini, deepseek…)            │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Provider registry (8 providers):                                │    ║
---- ║  │  ┌──────────────┬──────────────────────┬──────────────────────┐  │    ║
---- ║  │  │ Adapter      │ Model                │ Type                 │  │    ║
---- ║  │  ├──────────────┼──────────────────────┼──────────────────────┤  │    ║
---- ║  │  │ anthropic    │ claude-sonnet-4      │ Native adapter       │  │    ║
---- ║  │  │ openai       │ gpt-5                │ Native adapter       │  │    ║
---- ║  │  │ gemini       │ gemini-2.5-pro       │ Native adapter       │  │    ║
---- ║  │  │ deepseek     │ deepseek-chat        │ openai_compatible    │  │    ║
---- ║  │  │ qwen         │ qwen-plus            │ openai_compatible    │  │    ║
---- ║  │  │ glm          │ glm-5                │ openai_compatible    │  │    ║
---- ║  │  │ kimi         │ kimi-2.5             │ openai_compatible    │  │    ║
---- ║  │  │ ollama       │ qwen2.5-coder:7b     │ Native adapter       │  │    ║
---- ║  │  └──────────────┴──────────────────────┴──────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  MCP integration (via mcphub.nvim):                              │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  mcphub.nvim (optional dependency)                         │  │    ║
---- ║  │  │  ├─ Extension: mcphub.extensions.codecompanion             │  │    ║
---- ║  │  │  │  → Tools injected as chat actions                       │  │    ║
---- ║  │  │  │  → Variables (#mcp_*) available in prompts              │  │    ║
---- ║  │  │  │  → /slash_commands from MCP servers                     │  │    ║
---- ║  │  │  │                                                         │  │    ║
---- ║  │  │  │  Available MCP tools depend on mcpservers.json:         │  │    ║
---- ║  │  │  │  ├─ filesystem → read/write/search files                │  │    ║
---- ║  │  │  │  ├─ fetch      → HTTP GET/POST any URL                  │  │    ║
---- ║  │  │  │  ├─ github     → issues, PRs, repos                     │  │    ║
---- ║  │  │  │  ├─ memory     → persistent key-value store             │  │    ║
---- ║  │  │  │  └─ (any MCP server)                                    │  │    ║
---- ║  │  │  │                                                         │  │    ║
---- ║  │  │  Without mcphub: CodeCompanion works normally (no tools)   │  │    ║
---- ║  │  │  With mcphub:    AI can call tools autonomously in chat    │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Strategy routing:                                               │    ║
---- ║  │  ├─ chat    → chat_provider (detect_provider)                    │    ║
---- ║  │  ├─ inline  → inline_provider (detect_inline_provider)           │    ║
---- ║  │  └─ cmd     → inline_provider (same as inline)                   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Runtime provider switching:                                     │    ║
---- ║  │  ├─ cycle_provider()   Rotates through PROVIDERS in order        │    ║
---- ║  │  │  Updates all 3 strategies (chat, inline, cmd) at once         │    ║
---- ║  │  └─ select_provider()  Interactive picker (vim.ui.select)        │    ║
---- ║  │     Shows API key availability (✅/❌) per provider              │    ║
---- ║  │                                                                  │    ║
---- ║  │  Features:                                                       │    ║
---- ║  │  ├─ Chat buffer with full conversation history                   │    ║
---- ║  │  ├─ Inline code assistance (edit in place with diff)             │    ║
---- ║  │  ├─ Slash commands: /explain, /fix, /tests, /docs, /optimize     │    ║
---- ║  │  ├─ Variables: #buffer, #lsp, #viewport for context injection    │    ║
---- ║  │  ├─ MCP variables: #mcp_* from active MCP servers                │    ║
---- ║  │  ├─ MCP slash commands: /mcp_* from active MCP servers           │    ║
---- ║  │  ├─ Action palette for quick AI actions                          │    ║
---- ║  │  ├─ Visual selection → AI prompt                                 │    ║
---- ║  │  ├─ Custom prompt library: Code Review, Commit, Error, Arch      │    ║
---- ║  │  └─ Snacks provider for slash command file/buffer pickers        │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Global keymaps (all under <leader>cc prefix):                           ║
---- ║    <leader>cca   Action palette                       (n, v)             ║
---- ║    <leader>ccc   Chat toggle                          (n, v)             ║
---- ║    <leader>ccq   Close chat                           (n)                ║
---- ║    <leader>cch   Chat history                         (n)                ║
---- ║    <leader>cci   Inline assist                        (n, v)             ║
---- ║    <leader>cce   Explain code (/explain)              (n, v)             ║
---- ║    <leader>ccf   Fix code (/fix)                      (n, v)             ║
---- ║    <leader>cct   Generate tests (/tests)              (n, v)             ║
---- ║    <leader>ccd   Generate docs (/docs)                (n, v)             ║
---- ║    <leader>cco   Optimize code (/optimize)            (n, v)             ║
---- ║    <leader>ccr   Refactor code (/refactor)            (n, v)             ║
---- ║    <leader>ccp   Cycle AI provider                    (n)                ║
---- ║    <leader>ccP   Select AI provider (picker)          (n)                ║
---- ║    <leader>ccH   Commands cheatsheet                  (n)                ║
---- ║                                                                          ║
---- ║  Internal keymaps (inside chat/inline windows):                          ║
---- ║    q / <C-c>        Close chat / stop generation                         ║
---- ║    <CR> / <C-s>     Send message (normal / insert)                       ║
---- ║    <leader>ccy/n    Accept / reject inline change                        ║
---- ║                                                                          ║
---- ║  Environment variables:                                                  ║
---- ║    ANTHROPIC_API_KEY   — Claude (Anthropic)                              ║
---- ║    OPENAI_API_KEY      — GPT-5 (OpenAI)                                  ║
---- ║    GEMINI_API_KEY      — Gemini (Google)                                 ║
---- ║    DEEPSEEK_API_KEY    — DeepSeek                                        ║
---- ║    DASHSCOPE_API_KEY   — Qwen (Alibaba DashScope)                        ║
---- ║    GLM_API_KEY         — GLM-5 (Zhipu AI)                                ║
---- ║    MOONSHOT_API_KEY    — Kimi (Moonshot AI)                              ║
---- ║    (none)              — Ollama (local, no key needed)                   ║
---- ║                                                                          ║
---- ║  Design decisions:                                                       ║
---- ║  ├─ 3-level guard chain identical to avante.lua                          ║
---- ║  ├─ SETTINGS_TO_ADAPTER map bridges settings names ("claude") to         ║
---- ║  │  codecompanion adapter names ("anthropic")                            ║
---- ║  ├─ Separate chat vs inline provider detection — allows using a          ║
---- ║  │  fast/cheap model for inline and a capable model for chat             ║
---- ║  ├─ Native adapters for anthropic, openai, gemini, ollama                ║
---- ║  ├─ openai_compatible for deepseek, qwen, glm, kimi                      ║
---- ║  ├─ Provider cycling updates all 3 strategies simultaneously             ║
---- ║  ├─ Slash command pickers use snacks provider for consistency            ║
---- ║  ├─ Prompt library includes 4 battle-tested prompts                      ║
---- ║  ├─ Keymap prefix <leader>cc avoids conflicts with avante (<leader>a)    ║
---- ║  ├─ MCP extension injected via opts.extensions — graceful degradation    ║
---- ║  │  if mcphub is not installed (extensions = {}, no error)               ║
---- ║  └─ pcall(function() vim.cmd(...) end) pattern avoids vim.cmd typing     ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • VeryLazy loading — no startup cost until first use                    ║
---- ║  • Provider detection runs once at spec evaluation time                  ║
---- ║  • cc_cmd() wraps commands in pcall — safe if plugin not loaded          ║
---- ║  • Adapters are factory functions (lazy instantiation)                   ║
---- ║  • Ollama URL and model from central settings (shared with avante)       ║
---- ║  • MCP extension callback is a string (deferred require, zero cost)      ║
---- ║                                                                          ║
---- ║  Changelog:                                                              ║
---- ║  • 1.1.0 — Added MCP integration via mcphub.nvim                         ║
---- ║            mcphub added as optional dependency                           ║
---- ║            Extensions block with mcphub callback                         ║
---- ║            Cheatsheet updated with MCP variables/commands                ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- 3-level guard chain:
@@ -164,7 +22,6 @@
 -- 2. AI master switch: ai.enabled
 -- 3. Plugin-specific: ai.codecompanion.enabled
 -- All three must be true for the plugin to load.
--- ═══════════════════════════════════════════════════════════════════════
 
 local settings_ok, settings = pcall(require, "core.settings")
 if settings_ok then
@@ -173,14 +30,12 @@ if settings_ok then
 	if not settings:get("ai.codecompanion.enabled", false) then return {} end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SAFE REQUIRES
 --
 -- Icons are loaded via pcall with a complete fallback table.
 -- This ensures the plugin spec can be evaluated even during
 -- bootstrap or in minimal environments where core modules
 -- haven't loaded yet.
--- ═══════════════════════════════════════════════════════════════════════
 
 local icons_ok, icons = pcall(require, "core.icons")
 
@@ -207,9 +62,7 @@ if not icons_ok or not icons then
 	}
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- HELPERS
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Safely get an icon from a table with a fallback value.
 --- Prevents crashes when an icon key is missing from the icons module.
@@ -243,13 +96,11 @@ local function setting(key, default)
 	return ok and val or default
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PROVIDER REGISTRY
 --
 -- Static metadata for all supported providers. The `adapter` field
 -- holds the codecompanion adapter name (differs from settings for
 -- "claude" → "anthropic").
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@class CCProviderInfo
 ---@field name string Human-readable provider name
@@ -338,7 +189,6 @@ local SETTINGS_TO_ADAPTER = {
 	ollama = "ollama",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PROVIDER DETECTION
 --
 -- 4-step cascade identical to avante.lua, but with an additional
@@ -347,7 +197,6 @@ local SETTINGS_TO_ADAPTER = {
 --
 -- Separate detection for inline provider allows using a fast/cheap
 -- model for inline suggestions and a more capable model for chat.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Auto-detect the best available provider (adapter name).
 ---
@@ -397,16 +246,12 @@ local function detect_inline_provider()
 	return detect_provider()
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- ICONS
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type string AI icon for keymaps and notifications
 local ai_icon = icon(mi, "AI", "󰧑")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- COMMAND WRAPPER
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Create a safe CodeCompanion command executor.
 ---
@@ -426,9 +271,7 @@ local function cc_cmd(cmd)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PROVIDER SWITCHER
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Cycle to the next provider in the PROVIDERS list and notify.
 ---@private
@@ -516,9 +359,7 @@ local function select_provider()
 	end)
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- OLLAMA SETTINGS
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type string Ollama server URL (from ai.ollama.url)
 local ollama_url = setting("ai.ollama.url", "http://localhost:11434")
@@ -526,9 +367,7 @@ local ollama_url = setting("ai.ollama.url", "http://localhost:11434")
 ---@type string Ollama chat model name (from ai.ollama.chat_model)
 local ollama_chat_model = setting("ai.ollama.chat_model", "qwen2.5-coder:7b")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- RESOLVED PROVIDERS
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type string Resolved chat adapter name
 local chat_provider = detect_provider()
@@ -536,7 +375,6 @@ local chat_provider = detect_provider()
 ---@type string Resolved inline/cmd adapter name
 local inline_provider = detect_inline_provider()
 
--- ═══════════════════════════════════════════════════════════════════════
 -- MCP INTEGRATION
 --
 -- Builds the extensions table for CodeCompanion's MCP support.
@@ -553,7 +391,6 @@ local inline_provider = detect_inline_provider()
 --   extensions = {}  (no error, no tools, normal operation)
 -- When mcphub is present:
 --   extensions.mcphub registered with callback string
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Build the MCP extensions table for CodeCompanion.
 ---
@@ -590,9 +427,7 @@ local function build_mcp_extensions()
 	return {}
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
@@ -623,9 +458,7 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- KEYMAPS
-	-- ═══════════════════════════════════════════════════════════════════
 
 	keys = {
 		-- ── Action palette ────────────────────────────────────────────
@@ -756,9 +589,7 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
-	-- ═══════════════════════════════════════════════════════════════════
 
 	opts = {
 		-- ── Adapters ─────────────────────────────────────────────────

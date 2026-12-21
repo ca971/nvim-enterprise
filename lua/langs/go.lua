@@ -13,82 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.rust               Rust language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/go.lua — Go language support                                      ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("go") → {} if off           │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "go"):                       │    ║
---- ║  │  ├─ LSP          gopls (completions, diagnostics, code lenses)   │    ║
---- ║  │  ├─ Formatter    goimports + gofumpt (via conform.nvim)          │    ║
---- ║  │  ├─ Linter       golangci-lint (via nvim-lint)                   │    ║
---- ║  │  ├─ Treesitter   go · gomod · gowork · gosum · gotmpl parsers    │    ║
---- ║  │  ├─ DAP          delve (via nvim-dap-go + Mason)                 │    ║
---- ║  │  └─ Extras       gomodifytags · impl · gotests · neotest-golang  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  go run               R  Run with arguments      │    ║
---- ║  │  ├─ BUILD     b  go build -v ./...                               │    ║
---- ║  │  ├─ TEST      t  go test (all)        T  Test under cursor       │    ║
---- ║  │  │            p  Benchmark            c  Coverage profile        │    ║
---- ║  │  ├─ DEBUG     d  Debug (delve)        D  Debug test (dap-go)     │    ║
---- ║  │  ├─ NAV       s  Switch test ↔ source                            │    ║
---- ║  │  ├─ TOOLS     e  go generate          x  go mod tidy             │    ║
---- ║  │  │            v  go vet               o  Organize imports        │    ║
---- ║  │  │            a  Add struct tags       A  Remove struct tags     │    ║
---- ║  │  │            f  Fill struct (gopls code action)                 │    ║
---- ║  │  └─ DOCS      i  go doc (under cursor) h  pkg.go.dev (browser)   │    ║
---- ║  │                                                                  │    ║
---- ║  │  DAP integration flow:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. nvim-dap-go loads on ft = "go"                       │    │    ║
---- ║  │  │  2. Configures dap.adapters.go → delve (Mason-installed) │    │    ║
---- ║  │  │  3. <leader>ld → dap.continue() (launch/attach)          │    │    ║
---- ║  │  │  4. <leader>lD → dap_go.debug_test() (test under cursor) │    │    ║
---- ║  │  │  5. All core DAP keymaps become active:                  │    │    ║
---- ║  │  │     <leader>dc · <leader>db · F5 · F9 · etc.             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  gopls features enabled:                                         │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  • gofumpt formatting (stricter than gofmt)              │    │    ║
---- ║  │  │  • Code lenses: gc_details, generate, test, tidy,        │    │    ║
---- ║  │  │    upgrade_dependency, vendor, run_govulncheck           │    │    ║
---- ║  │  │  • Inlay hints: variable types, literal fields, params   │    │    ║
---- ║  │  │  • Analyses: fieldalignment, nilness, shadow,            │    │    ║
---- ║  │  │    unusedparams, unusedwrite, useany                     │    │    ║
---- ║  │  │  • staticcheck integration                               │    │    ║
---- ║  │  │  • Semantic tokens                                       │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType go/gomod/gowork/gosum):             ║
---- ║  • colorcolumn=120, textwidth=120 (Go convention)                        ║
---- ║  • tabstop=4, shiftwidth=4        (Go standard: real tabs)               ║
---- ║  • expandtab=false                (TABS, not spaces — Go convention)     ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .go → go                                                              ║
---- ║  • .mod → gomod, .sum → gosum, .work → gowork                            ║
---- ║  • .tmpl → gotmpl                                                        ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Go support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("go") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -96,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Go Nerd Font icon (trailing whitespace stripped)
 local go_icon = icons.lang.go:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Go buffers.
 -- The group is buffer-local and only visible when filetype == "go".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("go", "Go", go_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN / BUILD
 --
 -- Go execution and build commands.
 -- All keymaps save the buffer before execution.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current Go file with `go run`.
 ---
@@ -147,13 +76,11 @@ keys.lang_map("go", "n", "<leader>lb", function()
 	vim.cmd.terminal("go build -v ./...")
 end, { desc = icons.dev.Build .. " Build" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via `go test`. Supports full-suite, single-function,
 -- benchmark, and coverage testing. Uses treesitter to detect the test
 -- function under cursor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run all tests in the module with `go test -v -race -count=1 ./...`.
 ---
@@ -224,7 +151,6 @@ keys.lang_map("go", "n", "<leader>lc", function()
 	vim.cmd.terminal(string.format("go test -coverprofile=%s ./... && go tool cover -func=%s", cover_file, cover_file))
 end, { desc = icons.dev.Test .. " Coverage profile" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via nvim-dap and nvim-dap-go (delve).
@@ -232,7 +158,6 @@ end, { desc = icons.dev.Test .. " Coverage profile" })
 -- <leader>ld starts or continues a debug session using the delve adapter.
 -- <leader>lD debugs the test function under the cursor using dap-go's
 -- test_method() which auto-detects the test name.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start or continue a DAP debug session.
 ---
@@ -263,11 +188,9 @@ keys.lang_map("go", "n", "<leader>lD", function()
 	dap_go.debug_test()
 end, { desc = icons.dev.Debug .. " Debug test" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — NAVIGATION
 --
 -- Quick file navigation between test and source files.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Switch between test and source files.
 ---
@@ -294,13 +217,11 @@ keys.lang_map("go", "n", "<leader>ls", function()
 	end
 end, { desc = go_icon .. " Switch test ↔ source" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- Go development utilities: code generation, module management,
 -- vetting, import organization, struct tag manipulation, and
 -- struct zero-value filling.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run `go generate ./...` to execute all `//go:generate` directives.
 ---
@@ -423,12 +344,10 @@ keys.lang_map("go", "n", "<leader>lf", function()
 	vim.notify("No fill struct action available here", vim.log.levels.INFO, { title = "Go" })
 end, { desc = go_icon .. " Fill struct" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to Go documentation via `go doc` and pkg.go.dev.
 -- Supports contextual lookup for the word under cursor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show `go doc` output for the symbol under cursor.
 ---
@@ -454,7 +373,6 @@ keys.lang_map("go", "n", "<leader>lh", function()
 	end
 end, { desc = icons.ui.Note .. " Go docs (pkg.go.dev)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Go-specific alignment presets for mini.align:
@@ -464,7 +382,6 @@ end, { desc = icons.ui.Note .. " Go docs (pkg.go.dev)" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -525,7 +442,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -533,9 +449,7 @@ end
 -- parts (servers, formatters, linters, parsers, adapters).
 --
 -- Loading strategy:
--- ┌────────────────────────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin                                 │ How it lazy-loads for Go                     │
--- ├────────────────────────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig                         │ opts merge (gopls server added on require)   │
 -- │ mason.nvim                             │ opts merge (8 tools added to ensure_installed│
 -- │ conform.nvim                           │ opts merge (goimports + gofumpt for ft go)   │
@@ -544,8 +458,6 @@ end
 -- │ neotest                                │ opts fn merge (neotest-golang adapter)       │
 -- │ nvim-dap-go                            │ ft = "go" (true lazy load)                   │
 -- │ mason-nvim-dap                         │ opts merge (delve adapter)                   │
--- └────────────────────────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Go
 return {
@@ -561,7 +473,6 @@ return {
 	-- • analyses (all)           — fieldalignment, nilness, shadow, etc.
 	-- • staticcheck = true       — additional static analysis checks
 	-- • semanticTokens = true    — enhanced syntax highlighting
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -657,7 +568,6 @@ return {
 	-- • gomodifytags   — struct tag manipulation
 	-- • impl           — interface implementation generator
 	-- • gotests         — test generation from functions
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -678,7 +588,6 @@ return {
 	-- goimports: organizes imports (adds missing, removes unused)
 	-- gofumpt:  stricter formatting rules on top of gofmt
 	-- Both run sequentially — imports first, then formatting.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -692,7 +601,6 @@ return {
 	-- ── LINTER ─────────────────────────────────────────────────────────────
 	-- golangci-lint: meta-linter that runs 50+ Go linters in parallel.
 	-- Configured via .golangci.yml in the project root.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -709,7 +617,6 @@ return {
 	-- gowork: go.work workspace files
 	-- gosum:  go.sum checksum files
 	-- gotmpl: Go template files (html/template, text/template)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -726,7 +633,6 @@ return {
 	-- ── NEOTEST (Go adapter) ───────────────────────────────────────────────
 	-- Integrates `go test` with neotest for inline test results,
 	-- diagnostics, and DAP-based test debugging.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-neotest/neotest",
 		optional = true,
@@ -746,7 +652,6 @@ return {
 	--   • dap.adapters.go → delve (Mason-installed)
 	--   • dap.configurations.go → default launch configs
 	--   • debug_test() for test-under-cursor debugging
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"leoluz/nvim-dap-go",
 		ft = "go",
@@ -758,7 +663,6 @@ return {
 
 	-- ── MASON-NVIM-DAP (adapter auto-install) ──────────────────────────────
 	-- Ensures the delve DAP adapter is managed by Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"jay-babu/mason-nvim-dap.nvim",
 		optional = true,

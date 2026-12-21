@@ -14,89 +14,15 @@
 ---@see langs.lua                Lua language support (same architecture)
 ---@see langs.rust               Rust language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/python.lua — Python language support                              ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("python") → {} if off       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "python"):                   │    ║
---- ║  │  ├─ LSP          basedpyright  (type checking + completions)     │    ║
---- ║  │  │               ruff          (fast lint/format language server)│    ║
---- ║  │  ├─ Formatter    ruff_organize_imports + ruff_format (conform)   │    ║
---- ║  │  ├─ Linter       ruff (nvim-lint)                                │    ║
---- ║  │  ├─ Treesitter   python · rst · toml · requirements parsers      │    ║
---- ║  │  ├─ DAP          debugpy (via nvim-dap-python + Mason)           │    ║
---- ║  │  ├─ Neotest      neotest-python (pytest adapter, optional)       │    ║
---- ║  │  └─ Extras       venv-selector                                   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run file             R  Run with arguments      │    ║
---- ║  │  │            e  Execute line/selection                          │    ║
---- ║  │  ├─ TEST      t  Run tests (pytest)   T  Test under cursor       │    ║
---- ║  │  ├─ DEBUG     d  Debug (continue)     D  Debug test method       │    ║
---- ║  │  │            D  Debug selection (visual)                        │    ║
---- ║  │  ├─ VENV      v  Select virtualenv                               │    ║
---- ║  │  ├─ REPL      c  IPython / Python REPL                           │    ║
---- ║  │  ├─ TOOLS     s  Sort imports         p  Pip install             │    ║
---- ║  │  │            x  Reload module        a  Type check (mypy)       │    ║
---- ║  │  └─ DOCS      i  Module info          h  Pydoc documentation     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Neotest integration:                                            │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  This file registers neotest-python as an adapter via    │    │    ║
---- ║  │  │  lazy.nvim spec merging (optional = true).               │    │    ║
---- ║  │  │  The adapter is only loaded when ft = "python" fires.    │    │    ║
---- ║  │  │  Core neotest UI/keymaps live in plugins/code/neotest.lua│    │    ║
---- ║  │  │  All <leader>n keymaps work once the adapter is loaded.  │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  DAP integration flow:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. nvim-dap-python loads on ft = "python"               │    │    ║
---- ║  │  │  2. Configures dap.adapters.python → debugpy (Mason)     │    │    ║
---- ║  │  │  3. Adds default + custom dap.configurations.python      │    │    ║
---- ║  │  │     • Launch with arguments                              │    │    ║
---- ║  │  │     • Launch module                                      │    │    ║
---- ║  │  │     • Django server                                      │    │    ║
---- ║  │  │     • FastAPI (uvicorn)                                  │    │    ║
---- ║  │  │  4. Enables test_method() / debug_selection()            │    │    ║
---- ║  │  │  5. All core DAP keymaps become active:                  │    │    ║
---- ║  │  │     <leader>dc · <leader>db · F5 · F9 · etc.             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType python):                            ║
---- ║  • colorcolumn=88, textwidth=88   (Black / PEP 8 line length)            ║
---- ║  • tabstop=4, shiftwidth=4        (PEP 8 indentation)                    ║
---- ║  • expandtab=true                 (spaces, never tabs)                   ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .pyi, .pyw, .pyx → python                                             ║
---- ║  • Pipfile → toml, pyproject.toml → toml                                 ║
---- ║  • requirements*.txt → requirements                                      ║
---- ║                                                                          ║
---- ║  Changelog:                                                              ║
---- ║  • 1.1.0 — Neotest adapter registered via optional spec merge pattern    ║
---- ║            Header updated with neotest integration docs                  ║
---- ║            Loading strategy table updated                                ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Python support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("python") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -104,21 +30,17 @@ local icons = require("core.icons")
 ---@type string Python Nerd Font icon (trailing whitespace stripped)
 local py_icon = icons.lang.python:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Python buffers.
 -- The group is buffer-local and only visible when filetype == "python".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("python", "Python", py_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the best available Python interpreter.
 ---
@@ -157,12 +79,10 @@ local function notify_no_python()
 	vim.notify("No Python interpreter found", vim.log.levels.ERROR, { title = "Python" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
 --
 -- File execution and line/selection evaluation.
 -- All keymaps open a terminal split for output.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current Python file in a terminal split.
 ---
@@ -226,12 +146,10 @@ keys.lang_map("python", "v", "<leader>le", function()
 	vim.cmd.terminal(python .. " -c " .. vim.fn.shellescape(code))
 end, { desc = py_icon .. " Execute selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via pytest. Supports both full-suite and single-function
 -- testing. Uses treesitter to detect the function name under cursor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the full test suite with pytest.
 ---
@@ -298,7 +216,6 @@ keys.lang_map("python", "n", "<leader>lT", function()
 	vim.cmd.terminal(cmd)
 end, { desc = icons.dev.Test .. " Test under cursor" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via nvim-dap and nvim-dap-python.
@@ -310,7 +227,6 @@ end, { desc = icons.dev.Test .. " Test under cursor" })
 -- <leader>lD debugs the test method under the cursor (normal) or the
 -- visual selection (visual). Uses nvim-dap-python's test_method() and
 -- debug_selection() which auto-detect pytest/unittest.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start or continue a DAP debug session.
 ---
@@ -354,12 +270,10 @@ keys.lang_map("python", "v", "<leader>lD", function()
 	dap_python.debug_selection()
 end, { desc = icons.dev.Debug .. " Debug selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — VIRTUAL ENVIRONMENT
 --
 -- Virtualenv selection via venv-selector.nvim (if available) or a
 -- built-in fallback that scans common venv directories and pyenv.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Select and activate a Python virtual environment.
 ---
@@ -418,12 +332,10 @@ keys.lang_map("python", "n", "<leader>lv", function()
 	end)
 end, { desc = py_icon .. " Select virtualenv" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL
 --
 -- Opens an interactive Python REPL in a terminal split.
 -- Prefers IPython when available for a better interactive experience.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a Python REPL in a terminal split.
 ---
@@ -442,12 +354,10 @@ keys.lang_map("python", "n", "<leader>lc", function()
 	vim.cmd.terminal(cmd)
 end, { desc = icons.ui.Terminal .. " REPL" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- Development utilities: import sorting, pip install, module reload,
 -- and static type checking via mypy.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Sort imports using ruff's isort-compatible rule (`--select I`).
 ---
@@ -535,12 +445,10 @@ keys.lang_map("python", "n", "<leader>la", function()
 	vim.cmd.terminal("mypy " .. vim.fn.shellescape(file))
 end, { desc = py_icon .. " Type check (mypy)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to Python module metadata and pydoc documentation
 -- without leaving the editor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show pip package info for the word under cursor.
 ---
@@ -570,7 +478,6 @@ keys.lang_map("python", "n", "<leader>lh", function()
 	vim.cmd.terminal(python .. " -m pydoc " .. vim.fn.shellescape(word))
 end, { desc = icons.ui.Note .. " Documentation (pydoc)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Python-specific alignment presets for mini.align:
@@ -579,7 +486,6 @@ end, { desc = icons.ui.Note .. " Documentation (pydoc)" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -622,7 +528,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -630,9 +535,7 @@ end
 -- parts (servers, formatters, linters, parsers, adapters).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Python                 │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (servers added on require)        │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.python)         │
@@ -641,15 +544,12 @@ end
 -- │ nvim-dap-python    │ ft = "python" (true lazy load)               │
 -- │ venv-selector      │ ft = "python" (true lazy load)               │
 -- │ neotest            │ optional = true (adapter injected via merge) │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Python
 return {
 	-- ── LSP SERVERS ────────────────────────────────────────────────────────
 	-- basedpyright: fast type checker with auto-import completions
 	-- ruff: extremely fast Python linter + formatter (Rust-based)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -722,7 +622,6 @@ return {
 
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures basedpyright, ruff, and debugpy are installed via Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -737,7 +636,6 @@ return {
 	-- ── FORMATTER ──────────────────────────────────────────────────────────
 	-- Runs ruff_organize_imports first (isort-compatible), then ruff_format.
 	-- Both are sub-commands of the ruff binary (no extra install needed).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -750,7 +648,6 @@ return {
 
 	-- ── LINTER ─────────────────────────────────────────────────────────────
 	-- Ruff as a standalone linter via nvim-lint (complements the LSP).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -766,7 +663,6 @@ return {
 	-- rst:          reStructuredText (docstrings, Sphinx)
 	-- toml:         pyproject.toml, ruff.toml
 	-- requirements: requirements.txt highlighting
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -792,7 +688,6 @@ return {
 	--
 	-- After loading, ALL core DAP keymaps work in Python files:
 	--   <leader>dc, <leader>db, <leader>di, <leader>do, F5, F9, etc.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-dap-python",
 		ft = "python",
@@ -886,7 +781,6 @@ return {
 
 	-- ── MASON-NVIM-DAP (adapter auto-install) ──────────────────────────────
 	-- Ensures the Python DAP adapter is managed by Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"jay-babu/mason-nvim-dap.nvim",
 		optional = true,
@@ -898,7 +792,6 @@ return {
 	-- ── VENV SELECTOR ──────────────────────────────────────────────────────
 	-- Telescope-based virtualenv picker. Lazy-loaded on ft = "python".
 	-- Scans common venv directories and provides a fuzzy-searchable list.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"linux-cultist/venv-selector.nvim",
 		ft = { "python" },
@@ -921,7 +814,6 @@ return {
 	--   optional = true   → only merges if neotest core is installed
 	--   opts function     → appends adapter to opts.adapters table
 	--   dependencies      → ensures neotest-python is available
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-neotest/neotest",
 		optional = true,

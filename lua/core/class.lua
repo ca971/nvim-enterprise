@@ -11,70 +11,7 @@
 ---@see config.plugin_manager PluginManager (extends Class)
 ---@see config.settings_manager SettingsManager (extends Class)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  core/class.lua — OOP class system (single inheritance + mixins)         ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Class (base metatable)                                          │    ║
---- ║  │                                                                  │    ║
---- ║  │  • Single inheritance via :extend("Name")                        │    ║
---- ║  │  • Constructor pattern: :new(...) delegates to :init(...)        │    ║
---- ║  │  • Callable syntax: MyClass(...) ≡ MyClass:new(...)              │    ║
---- ║  │  • Mixin composition via :include(mixin_table)                   │    ║
---- ║  │  • Runtime type checking via :instanceof(klass)                  │    ║
---- ║  │  • Parent delegation via :super_call("method", ...)              │    ║
---- ║  │  • Automatic metamethod inheritance (__tostring, __eq, …)        │    ║
---- ║  │  • Human-readable repr: <ClassName instance> / <class Name>      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Inheritance chain (this config):                                │    ║
---- ║  │    Class                                                         │    ║
---- ║  │    ├─ Settings         (core/settings.lua)                       │    ║
---- ║  │    ├─ Logger           (core/logger.lua)                         │    ║
---- ║  │    ├─ Platform         (core/platform.lua)                       │    ║
---- ║  │    ├─ PluginManager    (config/plugin_manager.lua)               │    ║
---- ║  │    ├─ SettingsManager  (config/settings_manager.lua)             │    ║
---- ║  │    └─ UserManager      (users/user_manager.lua)                  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ Metamethods (__*) are shallow-copied into subclasses so      │    ║
---- ║  │  │  Lua can resolve them without walking the __index chain       │    ║
---- ║  │  │  (Lua only checks the immediate metatable for __tostring)     │    ║
---- ║  │  ├─ :include() protects core methods (init, new, extend,         │    ║
---- ║  │  │  include) to prevent accidental override from mixins          │    ║
---- ║  │  ├─ :instanceof() walks __super (not __index) to verify          │    ║
---- ║  │  │  actual class lineage, not just method availability           │    ║
---- ║  │  └─ No multiple inheritance — keeps the system predictable       │    ║
---- ║  │     and debuggable for a Neovim configuration context            │    ║
---- ║  │                                                                  │    ║
---- ║  │  LuaLS annotations:                                              │    ║
---- ║  │  ├─ :extend() and :new() use @generic T to propagate the         │    ║
---- ║  │  │  concrete @class type declared by consumers (Platform, etc.)  │    ║
---- ║  │  ├─ :include() uses @generic T for fluent chaining               │    ║
---- ║  │  └─ This eliminates assign-type-mismatch / param-type-mismatch   │    ║
---- ║  │     warnings in all subclass files without per-site casts        │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Zero external dependencies (pure Lua metatable manipulation)          ║
---- ║  • No runtime allocation beyond initial class/instance tables            ║
---- ║  • Loaded once at startup, cached by require() module system             ║
---- ║  • Metamethod copy is O(n) on class fields, runs once per :extend()      ║
---- ║                                                                          ║
---- ║  Public API:                                                             ║
---- ║    Class:extend(name)              Create a named subclass               ║
---- ║    Class:new(...)                  Instantiate → calls :init(...)        ║
---- ║    Class:init(...)                 Override in subclasses (no-op base)   ║
---- ║    Class:include(mixin)           Mix in methods from a table            ║
---- ║    Class:instanceof(klass)        Walk __super chain for type check      ║
---- ║    Class:class_name()             Return __name string                   ║
---- ║    Class:super()                  Return __super reference               ║
---- ║    Class:super_call(method, ...)  Delegate to parent implementation      ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════
 -- CLASS DEFINITION
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@class Class
 ---@field __name string Human-readable class name used in tostring() and error messages
@@ -84,7 +21,6 @@ Class.__index = Class
 Class.__name = "Class"
 Class.__super = nil
 
--- ═══════════════════════════════════════════════════════════════════════
 -- INHERITANCE
 --
 -- Subclassing is the primary extension mechanism. Each call to
@@ -92,7 +28,6 @@ Class.__super = nil
 -- parent via __index, while metamethods are shallow-copied so
 -- Lua can resolve them on the immediate metatable (required by
 -- the Lua spec for __tostring, __eq, __len, etc.).
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Create a new subclass that inherits from this class.
 ---
@@ -142,13 +77,11 @@ function Class:extend(name)
 	})
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- INSTANTIATION
 --
 -- Two-phase construction: :new() allocates the instance table and
 -- sets the metatable, then delegates to :init() for state setup.
 -- Subclasses override :init(), never :new().
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Create a new instance of this class.
 ---
@@ -187,12 +120,10 @@ end
 ---@param ... any Subclass-defined initialization arguments
 function Class:init(...) end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- COMPOSITION
 --
 -- Mixins provide horizontal code reuse without multiple inheritance.
 -- Core methods are protected to preserve class system integrity.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Mix in methods from another table (mixin / trait pattern).
 ---
@@ -225,12 +156,10 @@ function Class:include(mixin)
 	return self
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- INTROSPECTION
 --
 -- Runtime type checking and class metadata access. :instanceof()
 -- walks the __super chain (not __index) to verify actual lineage.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Check whether this instance belongs to a given class or any ancestor.
 ---
@@ -292,9 +221,7 @@ function Class:super_call(method, ...)
 	error(string.format("No method '%s' on super class of %s", method, self.__name))
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- METAMETHODS
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Human-readable string representation for instances.
 ---

@@ -5,54 +5,13 @@
 ---@since 2026-03
 ---@see https://github.com/monaqa/dial.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/dial.lua — Smart increment/decrement                     ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  dial.nvim                                                       │    ║
---- ║  │  ├─ Augend groups (what can be incremented/decremented)          │    ║
---- ║  │  │  ├─ default       All filetypes (numbers, booleans, dates)    │    ║
---- ║  │  │  ├─ typescript    JS/TS-specific (===, let/const, ||/&&)      │    ║
---- ║  │  │  ├─ python        Python-specific (True/False, and/or)        │    ║
---- ║  │  │  ├─ lua           Lua-specific (true/false, ~=, and/or)       │    ║
---- ║  │  │  ├─ rust          Rust-specific (i32/u32/f64..., mut)         │    ║
---- ║  │  │  ├─ css           CSS-specific (units, positions)             │    ║
---- ║  │  │  ├─ markdown      Markdown-specific (headers, checkboxes)     │    ║
---- ║  │  │  └─ yaml          YAML-specific (true/false, on/off)          │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Keymaps                                                      │    ║
---- ║  │  │  ┌────────────┬──────────────────────────────────────────┐    │    ║
---- ║  │  │  │ Key        │ Action                                   │    │    ║
---- ║  │  │  ├────────────┼──────────────────────────────────────────┤    │    ║
---- ║  │  │  │ <C-a>      │ Increment (replaces default)             │    │    ║
---- ║  │  │  │ <C-x>      │ Decrement (replaces default)             │    │    ║
---- ║  │  │  │ g<C-a>     │ Increment additive (visual: sequencing)  │    │    ║
---- ║  │  │  │ g<C-x>     │ Decrement additive (visual: sequencing)  │    │    ║
---- ║  │  │  └────────────┴──────────────────────────────────────────┘    │    ║
---- ║  │  │                                                               │    ║
---- ║  │  │  NOTE: <C-a> was previously "Select all" — relocated to       │    ║
---- ║  │  │  <leader>A to free <C-a> for increment (standard Vim).        │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ Per-filetype augend groups (no CSS cycling in Rust files)    │    ║
---- ║  │  ├─ Additive mode for visual sequences (1,2,3... from selection) │    ║
---- ║  │  ├─ Semver support (1.2.3 → 1.2.4 / 1.3.0 / 2.0.0)               │    ║
---- ║  │  ├─ Date cycling in multiple formats (ISO, US, EU)               │    ║
---- ║  │  ├─ Boolean word boundaries (won't match "falsehood")            │    ║
---- ║  │  └─ keys event loading (zero cost until first use)               │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("dial") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- AUGEND BUILDER
 --
 -- Builds all augend groups at config time (deferred require).
 -- Organized by filetype for targeted cycling behavior.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Build augend group definitions.
 ---
@@ -372,12 +331,10 @@ local function build_augend_groups()
 	}
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- FILETYPE → GROUP MAPPING
 --
 -- Maps filetypes to their augend group name.
 -- Filetypes not listed here use the "default" group.
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type table<string, string>
 ---@private
@@ -420,11 +377,9 @@ local FT_GROUP_MAP = {
 	fish = "shell",
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- KEYMAP HELPERS
 --
 -- Wraps dial's manipulate functions with filetype-aware group selection.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Create a dial manipulate function that auto-selects the augend group
 --- based on the current buffer's filetype.
@@ -441,9 +396,7 @@ local function dial_map(direction, mode)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════
 
 return {
 	"monaqa/dial.nvim",

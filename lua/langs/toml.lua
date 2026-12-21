@@ -13,85 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.prisma             Prisma language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/toml.lua — TOML language support                                  ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("toml") → {} if off         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "toml"):                     │    ║
---- ║  │  ├─ LSP          taplo  (completions, diagnostics, hover,        │    ║
---- ║  │  │               schema validation)                              │    ║
---- ║  │  ├─ Formatter    taplo  (via conform.nvim)                       │    ║
---- ║  │  ├─ Treesitter   toml parser (syntax + folding)                  │    ║
---- ║  │  └─ Extras       conversion · sorting · path copy · stats        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ VALIDATE  r  Validate (taplo check)                          │    ║
---- ║  │  │            p  Pretty-print / format (taplo fmt)               │    ║
---- ║  │  ├─ CONVERT   j  Convert to JSON (yq > taplo > python3)          │    ║
---- ║  │  │            y  Convert to YAML (yq)                            │    ║
---- ║  │  ├─ SORT      s  Sort keys (taplo fmt --reorder_keys)            │    ║
---- ║  │  ├─ PATH      c  Copy TOML key path at cursor to clipboard       │    ║
---- ║  │  ├─ FOLD      f  Toggle fold level (collapse/expand all)         │    ║
---- ║  │  ├─ STATS     i  Document statistics (tables, arrays, KV, etc.)  │    ║
---- ║  │  └─ DOCS      h  TOML specification (toml.io v1.0.0)             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Taplo CLI resolution:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. taplo executable → taplo (installed via Mason/cargo) │    │    ║
---- ║  │  │  2. nil              → user notification with install cmd│    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  TOML → JSON conversion resolution:                              │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. yq executable    → yq -p=toml -o=json                │    │    ║
---- ║  │  │  2. taplo executable → taplo get -o json                 │    │    ║
---- ║  │  │  3. python3          → tomllib + json (stdlib)           │    │    ║
---- ║  │  │  4. nil              → user notification                 │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  TOML → YAML conversion:                                         │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. yq executable → yq -p=toml -o=yaml                   │    │    ║
---- ║  │  │  2. nil           → user notification                    │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Key path copy algorithm:                                        │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. Walk lines 1..cursor_row for [table] / [[array]]     │    │    ║
---- ║  │  │  2. Parse section header into path segments              │    │    ║
---- ║  │  │  3. If cursor line has key=value → append key            │    │    ║
---- ║  │  │  4. Copy "section.subsection.key" to system clipboard    │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType toml):                              ║
---- ║  • colorcolumn=100                 (TOML convention)                     ║
---- ║  • tabstop=2, shiftwidth=2         (2-space indentation)                 ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • commentstring="# %s"           (TOML uses # comments)                 ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .toml → toml                                                          ║
---- ║  • Cargo.toml, pyproject.toml, Pipfile, stylua.toml, .taplo.toml → toml  ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if TOML support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("toml") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -99,21 +29,17 @@ local icons = require("core.icons")
 ---@type string TOML Nerd Font icon (trailing whitespace stripped)
 local toml_icon = icons.lang.toml:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for TOML buffers.
 -- The group is buffer-local and only visible when filetype == "toml".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("toml", "TOML", toml_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the taplo CLI is available in PATH.
 ---
@@ -162,13 +88,11 @@ local function get_buffer_content()
 	return table.concat(lines, "\n")
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — VALIDATE / FORMAT
 --
 -- TOML validation and formatting via the taplo CLI.
 -- Validate uses `taplo check` for pass/fail diagnostics.
 -- Format uses `taplo fmt` for in-place canonical formatting.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Validate the current TOML file.
 ---
@@ -207,13 +131,11 @@ keys.lang_map("toml", "n", "<leader>lp", function()
 	end
 end, { desc = toml_icon .. " Format (taplo)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CONVERSION
 --
 -- Format conversion from TOML to JSON or YAML.
 -- Results are displayed in a vertical split scratch buffer.
 -- Multiple conversion tools are supported with automatic fallback.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Convert the current TOML file to JSON.
 ---
@@ -272,13 +194,11 @@ keys.lang_map("toml", "n", "<leader>ly", function()
 	open_conversion_buffer(result, "yaml")
 end, { desc = icons.file.Yaml .. " To YAML" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SORT / PATH
 --
 -- Key sorting via taplo and TOML key path extraction.
 -- Sort uses taplo's `reorder_keys` option for canonical ordering.
 -- Path copy walks the AST-like structure to build a dotted path.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Sort all TOML keys alphabetically.
 ---
@@ -348,12 +268,10 @@ keys.lang_map("toml", "n", "<leader>lc", function()
 	vim.notify("Copied: " .. path, vim.log.levels.INFO, { title = "TOML" })
 end, { desc = toml_icon .. " Copy key path" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FOLD / STATS / DOCUMENTATION
 --
 -- Fold management, document statistics, and TOML specification access.
 -- Stats are computed by parsing the buffer with pattern matching.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Toggle fold level between fully collapsed and fully expanded.
 ---
@@ -431,7 +349,6 @@ keys.lang_map("toml", "n", "<leader>lh", function()
 	vim.ui.open("https://toml.io/en/v1.0.0")
 end, { desc = icons.ui.Note .. " TOML spec" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers TOML-specific alignment presets for mini.align:
@@ -439,7 +356,6 @@ end, { desc = icons.ui.Note .. " TOML spec" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -471,7 +387,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -479,15 +394,11 @@ end
 -- parts (servers, formatters, parsers, filetype extensions).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for TOML                   │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (taplo server + settings)         │
 -- │ mason.nvim         │ opts merge (taplo ensured)                   │
 -- │ conform.nvim       │ opts merge (taplo formatter for toml)        │
 -- │ nvim-treesitter    │ opts merge (toml parser ensured)             │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for TOML
 return {
@@ -498,7 +409,6 @@ return {
 	-- Settings:
 	-- • formatting.alignEntries: false (don't align = signs by default)
 	-- • schema.enabled: true (validate against known TOML schemas)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -558,7 +468,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures taplo is installed via Mason.
 	-- Taplo serves as both the LSP server and the CLI formatter.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -571,7 +480,6 @@ return {
 	-- ── FORMATTER ──────────────────────────────────────────────────────────
 	-- Taplo as formatter via conform.nvim.
 	-- Uses taplo's built-in formatting engine (same as `taplo fmt`).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -584,7 +492,6 @@ return {
 
 	-- ── TREESITTER PARSER ──────────────────────────────────────────────────
 	-- toml: syntax highlighting, folding, indentation
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

@@ -13,85 +13,15 @@
 ---@see langs.python               Python support (Ansible runtime dependency)
 ---@see langs.yaml                 YAML support (shared treesitter / formatter tooling)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/ansible.lua — Ansible automation language support                 ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("ansible") → {} if off      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Detection layers:                                               │    ║
---- ║  │  ├─ Filetype    yaml.ansible (pattern-based heuristic)           │    ║
---- ║  │  ├─ Patterns    playbooks/, roles/*/tasks/, group_vars/, etc.    │    ║
---- ║  │  ├─ Inventory   12 candidate paths (auto-detected for -i flag)   │    ║
---- ║  │  └─ Galaxy reqs requirements.yml in project root, roles/, colls/ │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (lazy-loaded on ft = "yaml.ansible"):                 │    ║
---- ║  │  ├─ LSP         ansiblels (ansible-language-server)              │    ║
---- ║  │  ├─ Formatter   prettier (YAML formatting via conform.nvim)      │    ║
---- ║  │  ├─ Linter      ansible-lint (nvim-lint)                         │    ║
---- ║  │  └─ Treesitter  yaml · json parsers                              │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps (buffer-local, <leader>l group, 15 bindings):           │    ║
---- ║  │  ├─ RUN         r  Run playbook         R  Run with extra args   │    ║
---- ║  │  │              c  Check mode (dry run)  s  Syntax check         │    ║
---- ║  │  ├─ TAGS        t  List tags             T  List tasks           │    ║
---- ║  │  ├─ VAULT       v  Encrypt               V  Decrypt              │    ║
---- ║  │  │              w  View (read-only)                              │    ║
---- ║  │  ├─ DOCS        d  ansible-doc (module)  h  Browser docs         │    ║
---- ║  │  ├─ INVENTORY   i  Inventory graph       p  Ping hosts           │    ║
---- ║  │  ├─ GALAXY      g  Galaxy actions (install, list, init)          │    ║
---- ║  │  └─ LINT        l  ansible-lint                                  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Inventory auto-detection (12 candidate paths):                  │    ║
---- ║  │  ├─ inventory/ inventory/hosts inventory/hosts.{yml,yaml,ini}    │    ║
---- ║  │  ├─ inventory.{yml,yaml,ini}                                     │    ║
---- ║  │  └─ hosts hosts.{yml,yaml,ini}                                   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Galaxy actions (dynamic + static):                              │    ║
---- ║  │  ├─ Dynamic: auto-detect requirements files → install actions    │    ║
---- ║  │  │  ├─ requirements.{yml,yaml}            → role install         │    ║
---- ║  │  │  ├─ collections/requirements.{yml,yaml} → collection install  │    ║
---- ║  │  │  └─ roles/requirements.{yml,yaml}       → role install        │    ║
---- ║  │  └─ Static: install/list/init roles and collections              │    ║
---- ║  │                                                                  │    ║
---- ║  │  Filetype detection patterns (9):                                │    ║
---- ║  │  ├─ playbooks/*.yml      → yaml.ansible                          │    ║
---- ║  │  ├─ roles/*/tasks/*.yml  → yaml.ansible                          │    ║
---- ║  │  ├─ roles/*/handlers/*   → yaml.ansible                          │    ║
---- ║  │  ├─ roles/*/defaults/*   → yaml.ansible                          │    ║
---- ║  │  ├─ roles/*/vars/*       → yaml.ansible                          │    ║
---- ║  │  ├─ roles/*/meta/*       → yaml.ansible                          │    ║
---- ║  │  ├─ inventory/*.yml      → yaml.ansible                          │    ║
---- ║  │  ├─ group_vars/*.yml     → yaml.ansible                          │    ║
---- ║  │  └─ host_vars/*.yml      → yaml.ansible                          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Mini.align integration:                                         │    ║
---- ║  │  ├─ Preset: ansible_vars (align on ':')                          │    ║
---- ║  │  └─ <leader>aL  Align Ansible vars / task options                │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (set on FileType yaml.ansible):                          ║
---- ║  • 2 spaces, expandtab        (YAML standard indentation)                ║
---- ║  • colorcolumn=120             (Ansible style guide line length)         ║
---- ║  • conceallevel=0              (show all characters, no hiding)          ║
---- ║  • treesitter foldexpr         (foldmethod=expr, foldlevel=99)           ║
---- ║  • commentstring="# %s"       (YAML comment syntax)                      ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Ansible support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("ansible") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -99,16 +29,13 @@ local icons = require("core.icons")
 ---@type string Ansible Nerd Font icon (trailing whitespace stripped)
 local ans_icon = icons.lang.ansible:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group as " Ansible" in which-key for
 -- yaml.ansible buffers. All lang_map() calls below bind into this group.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("yaml.ansible", "Ansible", ans_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS — EXECUTABLE GUARDS
 --
 -- Ansible ships multiple CLI tools (ansible-playbook, ansible-vault,
@@ -117,7 +44,6 @@ keys.lang_group("yaml.ansible", "Ansible", ans_icon)
 --
 -- These helpers centralize the executable check + notification pattern
 -- to avoid repetition across 15+ keymap callbacks.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check if an Ansible CLI tool is available on the system PATH.
 ---
@@ -138,7 +64,6 @@ local function check_tool(tool)
 	return false
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS — INVENTORY DETECTION
 --
 -- Ansible commands accept an optional `-i <inventory>` flag. These
@@ -150,7 +75,6 @@ end
 -- ├─ YAML-based:       inventory/hosts.yml, inventory.yml, hosts.yml
 -- ├─ INI-based:        inventory/hosts.ini, inventory.ini, hosts.ini
 -- └─ Legacy:           hosts (bare filename)
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the inventory file or directory in the current project.
 ---
@@ -205,7 +129,6 @@ local function inventory_flag()
 	return ""
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
 --
 -- Playbook execution commands. All commands auto-detect the inventory
@@ -216,7 +139,6 @@ end
 -- ├─ With args:    ansible-playbook <file> <user-provided args>
 -- ├─ Check mode:   ansible-playbook --check --diff <file>  (dry run)
 -- └─ Syntax check: ansible-playbook --syntax-check <file>  (parse only)
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current playbook.
 ---
@@ -276,13 +198,11 @@ keys.lang_map("yaml.ansible", "n", "<leader>ls", function()
 	vim.cmd.terminal("ansible-playbook --syntax-check " .. inv .. vim.fn.shellescape(file))
 end, { desc = ans_icon .. " Syntax check" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TAGS / TASKS
 --
 -- Playbook introspection: list tags and tasks without execution.
 -- Useful for understanding complex playbooks and selecting specific
 -- tags to run with `--tags` or `--skip-tags`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- List all tags defined in the current playbook.
 ---
@@ -309,7 +229,6 @@ keys.lang_map("yaml.ansible", "n", "<leader>lT", function()
 	vim.cmd.terminal("ansible-playbook --list-tasks " .. inv .. vim.fn.shellescape(file))
 end, { desc = icons.ui.List .. " List tasks" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — VAULT
 --
 -- Ansible Vault operations for managing encrypted secrets.
@@ -319,7 +238,6 @@ end, { desc = icons.ui.List .. " List tasks" })
 -- ├─ Encrypt: convert plaintext → encrypted (AES-256)
 -- ├─ Decrypt: convert encrypted → plaintext (destructive!)
 -- └─ View:    display decrypted content without modifying the file
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Encrypt the current file with Ansible Vault.
 ---
@@ -364,7 +282,6 @@ keys.lang_map("yaml.ansible", "n", "<leader>lw", function()
 	vim.cmd.terminal("ansible-vault view " .. vim.fn.shellescape(file))
 end, { desc = ans_icon .. " Vault view" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Module documentation via `ansible-doc` (offline, terminal-based)
@@ -374,7 +291,6 @@ end, { desc = ans_icon .. " Vault view" })
 -- 1. Try to match FQCN on the current line (e.g. ansible.builtin.copy)
 -- 2. Fall back to the word under cursor (e.g. copy, apt, file)
 -- 3. If both fail, prompt the user for a module name
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show `ansible-doc` for the module under cursor or on the current line.
 ---
@@ -420,12 +336,10 @@ keys.lang_map("yaml.ansible", "n", "<leader>lh", function()
 	vim.ui.open("https://docs.ansible.com/ansible/latest/")
 end, { desc = icons.ui.Note .. " Documentation (browser)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — INVENTORY
 --
 -- Inventory inspection and host connectivity testing.
 -- Both commands auto-detect the inventory file via detect_inventory().
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Display the inventory as a tree graph.
 ---
@@ -458,7 +372,6 @@ keys.lang_map("yaml.ansible", "n", "<leader>lp", function()
 	end)
 end, { desc = ans_icon .. " Ping hosts" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — GALAXY
 --
 -- Ansible Galaxy role and collection management.
@@ -472,7 +385,6 @@ end, { desc = ans_icon .. " Ping hosts" })
 -- ├─ requirements.{yml,yaml}             → role install
 -- ├─ collections/requirements.{yml,yaml} → collection install
 -- └─ roles/requirements.{yml,yaml}       → role install
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Ansible Galaxy action menu.
 ---
@@ -554,13 +466,11 @@ keys.lang_map("yaml.ansible", "n", "<leader>lg", function()
 	)
 end, { desc = icons.ui.Package .. " Galaxy" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — LINT
 --
 -- Standalone ansible-lint execution for the current file.
 -- Complements the nvim-lint integration (which runs automatically)
 -- by providing a full terminal output with context.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run ansible-lint on the current file in a terminal split.
 ---
@@ -578,7 +488,6 @@ keys.lang_map("yaml.ansible", "n", "<leader>ll", function()
 	vim.cmd.terminal("ansible-lint " .. vim.fn.shellescape(file))
 end, { desc = ans_icon .. " Lint (ansible-lint)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Ansible-specific alignment presets when mini.align is
@@ -587,7 +496,6 @@ end, { desc = ans_icon .. " Lint (ansible-lint)" })
 -- Preset: ansible_vars — align Ansible variable definitions and task
 -- options on the ':' character (YAML key-value separator).
 -- Applies to both yaml.ansible and ansible filetypes.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -622,7 +530,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -630,16 +537,12 @@ end
 -- parts (servers, formatters, linters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Ansible                │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (ansiblels added to servers)      │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.yaml.ansible)   │
 -- │ nvim-lint          │ opts merge (linters_by_ft.yaml.ansible)      │
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed)│
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Ansible
 return {
@@ -652,7 +555,6 @@ return {
 	-- • useFullyQualifiedCollectionNames: enforce FQCN for all modules
 	-- • validation.lint.enabled: run ansible-lint through the LSP
 	-- • completion.provideRedirectModules: suggest module redirects
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -746,7 +648,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────
 	-- Ensures Ansible Language Server, ansible-lint, and Prettier are
 	-- installed and managed by Mason.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -761,7 +662,6 @@ return {
 	-- ── FORMATTER ──────────────────────────────────────────────────────
 	-- Prettier for Ansible YAML files. Prettier auto-detects YAML syntax
 	-- and handles Jinja2 template strings within YAML values.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -779,7 +679,6 @@ return {
 	--
 	-- NOTE: Uses "ansible_lint" (underscore) as the linter name per
 	-- nvim-lint's naming convention.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -794,7 +693,6 @@ return {
 	-- yaml: syntax highlighting, folding, indentation for Ansible files
 	-- json: ansible-lint config (.ansible-lint.json), Galaxy metadata
 	--       (galaxy.yml → JSON schema), inventory plugins
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

@@ -13,98 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.ruby               Ruby language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/solidity.lua — Solidity language support                          ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("solidity") → {} if off     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "solidity"):                 │    ║
---- ║  │  ├─ LSP          solidity_ls_nomicfoundation (conditional)       │    ║
---- ║  │  ├─ Formatter    forge fmt (Foundry) or prettier (Hardhat)       │    ║
---- ║  │  ├─ Linter       solhint (conditional, requires global install)  │    ║
---- ║  │  ├─ Treesitter   solidity parser (syntax + folding)              │    ║
---- ║  │  ├─ DAP          manual (no standard Mason adapter)              │    ║
---- ║  │  └─ Extras       gas reports · contract flattening · commands    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ BUILD     b  Compile contracts (framework-aware)             │    ║
---- ║  │  ├─ TEST      t  Run tests (forge test / hardhat test)           │    ║
---- ║  │  ├─ DEPLOY    r  Deploy to local network                         │    ║
---- ║  │  │            s  Forge script (Foundry only)                     │    ║
---- ║  │  ├─ ANALYSIS  g  Gas report         f  Flatten contract          │    ║
---- ║  │  │            l  Lint (solhint)                                  │    ║
---- ║  │  ├─ DEPS      p  Install dependency (forge install / npm)        │    ║
---- ║  │  ├─ COMMANDS  c  Commands picker (framework-specific)            │    ║
---- ║  │  ├─ DEBUG     d  Debug (manual DAP continue)                     │    ║
---- ║  │  ├─ INFO      i  Project info + tools availability               │    ║
---- ║  │  └─ DOCS      h  Documentation browser (Solidity, Foundry,       │    ║
---- ║  │                  Hardhat, OpenZeppelin, Solidity by Example)     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Framework auto-detection:                                       │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. foundry.toml exists      → "foundry" (Forge/Anvil)   │    │    ║
---- ║  │  │  2. hardhat.config.ts/.js    → "hardhat"                 │    │    ║
---- ║  │  │  3. nil                      → user notification         │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Package runner auto-detection:                                  │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. pnpm-lock.yaml → pnpm                                │    │    ║
---- ║  │  │  2. yarn.lock      → yarn                                │    │    ║
---- ║  │  │  3. bun.lockb      → bun                                 │    │    ║
---- ║  │  │  4. fallback       → npx                                 │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Formatter resolution:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. forge executable → forge fmt (stdin, Foundry)        │    │    ║
---- ║  │  │  2. prettier         → prettier (with solidity plugin)   │    │    ║
---- ║  │  │  3. none             → no formatter configured           │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Commands picker (framework-specific):                           │    ║
---- ║  │  ┌─────────────────────┬────────────────────────────────────┐    │    ║
---- ║  │  │  Foundry (8 cmds)   │  Hardhat (5 cmds)                  │    │    ║
---- ║  │  │  build · test · fmt │  compile · test · node             │    │    ║
---- ║  │  │  snapshot · coverage│  clean · flatten                   │    │    ║
---- ║  │  │  inspect · anvil    │                                    │    │    ║
---- ║  │  │  cast call          │                                    │    │    ║
---- ║  │  └─────────────────────┴────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType solidity):                          ║
---- ║  • colorcolumn=120, textwidth=120  (common Solidity convention)          ║
---- ║  • tabstop=4, shiftwidth=4         (4-space indentation)                 ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • commentstring="// %s"           (Solidity uses // comments)           ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .sol → solidity                                                       ║
---- ║                                                                          ║
---- ║  Conditional loading:                                                    ║
---- ║  • LSP only configured when `nomicfoundation-solidity-ls` is in PATH     ║
---- ║  • Formatter: forge fmt OR prettier (whichever is available)             ║
---- ║  • Linter: solhint only when executable is in PATH                       ║
---- ║  • No Mason spec (nomicfoundation-solidity-ls not in Mason registry)     ║
---- ║  • DAP: no standard adapter — manual configuration required              ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Solidity support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("solidity") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -112,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Solidity Nerd Font icon (trailing whitespace stripped)
 local sol_icon = icons.lang.solidity:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Solidity buffers.
 -- The group is buffer-local and only visible when filetype == "solidity".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("solidity", "Solidity", sol_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the Solidity development framework used by the current project.
 ---
@@ -192,13 +105,11 @@ local function notify_no_framework()
 	vim.notify("No foundry.toml or hardhat.config found", vim.log.levels.WARN, { title = "Solidity" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — BUILD / TEST
 --
 -- Smart contract compilation and testing using the auto-detected
 -- framework. Foundry uses `forge`, Hardhat uses the detected
 -- package runner.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Compile all contracts in the project.
 ---
@@ -242,13 +153,11 @@ keys.lang_map("solidity", "n", "<leader>lt", function()
 	end
 end, { desc = icons.dev.Test .. " Test" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEPLOY / SCRIPT
 --
 -- Contract deployment and Forge script execution.
 -- Deploy targets the local network (localhost:8545 / Anvil).
 -- Forge scripts are Foundry-specific (.s.sol files).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Deploy contracts to the local network.
 ---
@@ -287,12 +196,10 @@ keys.lang_map("solidity", "n", "<leader>ls", function()
 	vim.cmd.terminal("forge script " .. vim.fn.shellescape(file) .. " -vvvv")
 end, { desc = sol_icon .. " Forge script" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — ANALYSIS (GAS / FLATTEN / LINT)
 --
 -- Contract analysis tools: gas consumption reports, source flattening
 -- for verification, and static analysis via solhint.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Generate a gas consumption report.
 ---
@@ -348,13 +255,11 @@ keys.lang_map("solidity", "n", "<leader>ll", function()
 	vim.cmd.terminal("solhint " .. vim.fn.shellescape(file))
 end, { desc = sol_icon .. " Lint (solhint)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEPS / COMMANDS
 --
 -- Dependency installation and unified command palette.
 -- Dependencies are installed via the framework's native package
 -- manager (forge install for Foundry, npm/pnpm/yarn for Hardhat).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Install a project dependency.
 ---
@@ -452,7 +357,6 @@ keys.lang_map("solidity", "n", "<leader>lc", function()
 	)
 end, { desc = sol_icon .. " Commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration for Solidity. Currently manual — no standard Mason
@@ -461,7 +365,6 @@ end, { desc = sol_icon .. " Commands" })
 --
 -- For Foundry: consider using `forge test --debug <TestContract>`
 -- for interactive EVM debugging (not DAP-based).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start or continue a DAP debug session (manual).
 ---
@@ -481,13 +384,11 @@ keys.lang_map("solidity", "n", "<leader>ld", function()
 	dap.continue()
 end, { desc = icons.dev.Debug .. " Debug (manual)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — INFO / DOCUMENTATION
 --
 -- Project environment information and external documentation access.
 -- Info displays the detected framework, CWD, and tool availability.
 -- Documentation links open in the system browser via `vim.ui.open()`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Display Solidity project information.
 ---
@@ -552,7 +453,6 @@ keys.lang_map("solidity", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Solidity-specific alignment presets for mini.align:
@@ -560,7 +460,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -592,7 +491,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -600,21 +498,17 @@ end
 -- parts (servers, formatters, linters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Solidity               │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts fn (server added if LS executable)     │
 -- │ conform.nvim       │ opts fn (forge_fmt or prettier, conditional)│
 -- │ nvim-lint          │ opts fn (solhint, conditional)              │
 -- │ nvim-treesitter    │ opts merge (solidity parser ensured)        │
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- Notable omissions:
 -- • No Mason spec — nomicfoundation-solidity-ls is NOT in the Mason
 --   registry. Install it manually: `npm i -g @nomicfoundation/solidity-language-server`
 -- • No DAP spec — no standard Solidity DAP adapter exists. For EVM-level
 --   debugging, use `forge test --debug <TestContract>` (Foundry).
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Solidity
 return {
@@ -623,7 +517,6 @@ return {
 	-- Server (completions, diagnostics, hover, go-to-definition).
 	-- Only configured when the LS executable is available in PATH.
 	-- Install manually: npm i -g @nomicfoundation/solidity-language-server
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = function(_, opts)
@@ -675,7 +568,6 @@ return {
 	--
 	-- Custom formatter definition for forge fmt since it's not a
 	-- standard conform formatter.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -701,7 +593,6 @@ return {
 	-- solhint: Solidity linter (security, best practices, style).
 	-- Only configured when solhint is available in PATH.
 	-- Install: npm i -g solhint
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -714,7 +605,6 @@ return {
 
 	-- ── TREESITTER PARSER ──────────────────────────────────────────────────
 	-- solidity: syntax highlighting, folding, indentation
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -730,5 +620,4 @@ return {
 	--   forge test --debug <TestContract>
 	-- To enable DAP integration, configure dap.adapters.solidity and
 	-- dap.configurations.solidity manually.
-	-- ───────────────────────────────────────────────────────────────────────
 }

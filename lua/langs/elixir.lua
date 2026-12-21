@@ -13,71 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.docker             Docker language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/elixir.lua — Elixir language support                              ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("elixir") → {} if off       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "elixir" / "heex" /          │    ║
---- ║  │             "eelixir"):                                          │    ║
---- ║  │  ├─ LSP          elixirls (ElixirLS — completions, dialyzer)     │    ║
---- ║  │  ├─ Formatter    mix format (via keymap, not conform)            │    ║
---- ║  │  ├─ Linter       credo (via mix, keymap-triggered)               │    ║
---- ║  │  ├─ Treesitter   elixir · heex · eex parsers                     │    ║
---- ║  │  ├─ DAP          — (not configured, see elixir-ls debugger)      │    ║
---- ║  │  └─ Extras       Phoenix-aware mix commands                      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run file (elixir)     R  Mix run / phx.server   │    ║
---- ║  │  │            e  Eval line              e  Eval selection (vis)  │    ║
---- ║  │  ├─ REPL      c  IEx REPL (with mix context if available)        │    ║
---- ║  │  ├─ TEST      t  mix test (all)        T  Test current file      │    ║
---- ║  │  ├─ MIX       d  deps.get              m  Mix commands (picker)  │    ║
---- ║  │  │            p  Phoenix tasks (picker, Phoenix projects only)   │    ║
---- ║  │  ├─ FORMAT    s  mix format                                      │    ║
---- ║  │  ├─ LINT      l  credo (current file)                            │    ║
---- ║  │  └─ DOCS      i  Module info           h  HexDocs (browser)      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Phoenix detection:                                              │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. Reads mix.exs from CWD                               │    │    ║
---- ║  │  │  2. Scans for :phoenix dependency                        │    │    ║
---- ║  │  │  3. If found: Mix run → phx.server, extra mix commands   │    │    ║
---- ║  │  │     • phx.server, phx.routes, phx.digest                 │    │    ║
---- ║  │  │     • phx.gen.html/json/live/context                     │    │    ║
---- ║  │  │     • ecto.migrate/rollback/reset/gen.migration          │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType elixir/heex/eelixir):               ║
---- ║  • colorcolumn=98, textwidth=98   (Elixir formatter default)             ║
---- ║  • tabstop=2, shiftwidth=2        (Elixir convention: 2-space indent)    ║
---- ║  • expandtab=true                 (spaces, never tabs)                   ║
---- ║  • commentstring="# %s"          (Elixir comments)                       ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .ex, .exs → elixir                                                    ║
---- ║  • .heex → heex                                                          ║
---- ║  • .leex, .eex → eelixir                                                 ║
---- ║  • mix.exs, mix.lock, .formatter.exs, .credo.exs → elixir                ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Elixir support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("elixir") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -85,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Elixir Nerd Font icon (trailing whitespace stripped)
 local ex_icon = icons.lang.elixir:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Elixir buffers.
 -- The group is buffer-local and only visible when filetype == "elixir".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("elixir", "Elixir", ex_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect if the current project is a Phoenix application.
 ---
@@ -123,12 +63,10 @@ local function is_phoenix()
 	return content:match(":phoenix") ~= nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
 --
 -- File execution and expression evaluation.
 -- All keymaps open a terminal split for output.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current Elixir file in a terminal split.
 ---
@@ -181,12 +119,10 @@ keys.lang_map("elixir", "v", "<leader>le", function()
 	vim.cmd.terminal("elixir -e " .. vim.fn.shellescape(code))
 end, { desc = ex_icon .. " Eval selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL
 --
 -- Opens an interactive IEx session in a terminal split.
 -- Automatically loads the mix project context if mix.exs is present.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open an IEx REPL in a terminal split.
 ---
@@ -200,12 +136,10 @@ keys.lang_map("elixir", "n", "<leader>lc", function()
 	vim.cmd.terminal(cmd)
 end, { desc = icons.ui.Terminal .. " IEx REPL" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via `mix test`. Supports both full-suite and
 -- single-file testing with automatic test file detection.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the full test suite with `mix test`.
 keys.lang_map("elixir", "n", "<leader>lt", function()
@@ -242,12 +176,10 @@ keys.lang_map("elixir", "n", "<leader>lT", function()
 	end
 end, { desc = icons.dev.Test .. " Test file" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — MIX
 --
 -- Mix task management: dependency installation, comprehensive task picker,
 -- and Phoenix-specific operations.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Install project dependencies with `mix deps.get`.
 keys.lang_map("elixir", "n", "<leader>ld", function()
@@ -360,12 +292,10 @@ keys.lang_map("elixir", "n", "<leader>lp", function()
 	)
 end, { desc = ex_icon .. " Phoenix tasks" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FORMAT / LINT
 --
 -- Manual formatting and linting via mix tasks.
 -- These complement the LSP diagnostics from ElixirLS.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Format the current file with `mix format`.
 ---
@@ -394,12 +324,10 @@ keys.lang_map("elixir", "n", "<leader>ll", function()
 	vim.cmd.terminal("mix credo " .. vim.fn.shellescape(file))
 end, { desc = ex_icon .. " Lint (credo)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to Elixir module metadata and HexDocs documentation
 -- without leaving the editor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show module info for the word under cursor.
 ---
@@ -455,7 +383,6 @@ keys.lang_map("elixir", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " HexDocs" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Elixir-specific alignment presets for mini.align:
@@ -464,7 +391,6 @@ end, { desc = icons.ui.Note .. " HexDocs" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -507,7 +433,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -515,18 +440,14 @@ end
 -- parts (servers, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin                                 │ How it lazy-loads for Elixir                 │
--- ├────────────────────────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig                         │ opts merge (elixirls server added on require)│
 -- │ mason.nvim                             │ opts merge (elixir-ls added to ensure_installed)│
 -- │ nvim-treesitter                        │ opts merge (elixir/heex/eex parsers added)   │
--- └────────────────────────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: Formatting and linting are handled via mix tasks (keymaps above)
 -- rather than conform.nvim / nvim-lint, because mix format and credo are
 -- tightly integrated with the project's mix.exs configuration.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Elixir
 return {
@@ -539,7 +460,6 @@ return {
 	-- • fetchDeps = false        — does not auto-fetch deps on startup
 	-- • enableTestLenses = true  — shows "Run test" code lenses
 	-- • suggestSpecs = true      — suggests @spec annotations
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -599,7 +519,6 @@ return {
 
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures elixir-ls is installed via Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -613,7 +532,6 @@ return {
 	-- elixir: syntax highlighting, folding, text objects for Elixir source
 	-- heex:   Phoenix HEEx templates (HTML + Elixir expressions)
 	-- eex:    Embedded Elixir templates (EEx / LEEx)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

@@ -13,78 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.rust               Rust language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/julia.lua — Julia language support                                ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("julia") → {} if off        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "julia"):                    │    ║
---- ║  │  ├─ LSP          julials  (LanguageServer.jl)                    │    ║
---- ║  │  │               Completions, diagnostics, lint, go-to-def       │    ║
---- ║  │  ├─ Formatter    JuliaFormatter.jl (CLI, not conform)            │    ║
---- ║  │  ├─ Treesitter   julia parser                                    │    ║
---- ║  │  └─ Debug        Debugger.jl (CLI, not DAP)                      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run file              R  Run with arguments     │    ║
---- ║  │  │            e  Eval line/selection                             │    ║
---- ║  │  ├─ TEST      t  Test (Pkg.test)                                 │    ║
---- ║  │  ├─ DEBUG     d  Debug (Debugger.jl @enter)                      │    ║
---- ║  │  ├─ REPL      c  Julia REPL (--project if available)             │    ║
---- ║  │  ├─ TOOLS     s  Format (JuliaFormatter.jl)                      │    ║
---- ║  │  │            b  Benchmark file                                  │    ║
---- ║  │  │            p  Pkg commands (status/update/add/rm/gc/…)        │    ║
---- ║  │  └─ DOCS      i  @doc (inline)          h  Documentation picker  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Project detection:                                              │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  Project.toml present → --project=. flag added to:       │    │    ║
---- ║  │  │    • REPL launch                                         │    │    ║
---- ║  │  │    • Pkg commands                                        │    │    ║
---- ║  │  │    • Benchmark                                           │    │    ║
---- ║  │  │    • Debug                                               │    │    ║
---- ║  │  │  No Project.toml → standalone file execution             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Pkg commands picker:                                            │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  status       → Pkg.status()                             │    │    ║
---- ║  │  │  update       → Pkg.update()                             │    │    ║
---- ║  │  │  instantiate  → Pkg.instantiate()                        │    │    ║
---- ║  │  │  resolve      → Pkg.resolve()                            │    │    ║
---- ║  │  │  add…         → Pkg.add("name")    (prompts for name)    │    │    ║
---- ║  │  │  remove…      → Pkg.rm("name")     (prompts for name)    │    │    ║
---- ║  │  │  gc           → Pkg.gc()                                 │    │    ║
---- ║  │  │  precompile   → Pkg.precompile()                         │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType julia):                             ║
---- ║  • colorcolumn=92, textwidth=92  (Julia style guide line length)         ║
---- ║  • tabstop=4, shiftwidth=4       (Julia standard indentation)            ║
---- ║  • expandtab=true                (spaces, never tabs)                    ║
---- ║  • commentstring="# %s"          (Julia single-line comment)             ║
---- ║  • Treesitter folding            (foldmethod=expr, foldlevel=99)         ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .jl  → julia                                                          ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Julia support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("julia") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -92,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Julia Nerd Font icon (trailing whitespace stripped)
 local jl_icon = icons.lang.julia:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Julia buffers.
 -- The group is buffer-local and only visible when filetype == "julia".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("julia", "Julia", jl_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Julia availability check, project detection, and command execution.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the `julia` binary is available in `$PATH`.
 ---
@@ -177,12 +110,10 @@ local function run_julia_cmd(cmd, prepend_julia)
 	vim.cmd.terminal(full_cmd)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
 --
 -- File execution and line/selection evaluation.
 -- All keymaps open a terminal split for output.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current Julia file in a terminal split.
 ---
@@ -236,13 +167,11 @@ keys.lang_map("julia", "v", "<leader>le", function()
 	vim.cmd.terminal("julia -e " .. vim.fn.shellescape(code))
 end, { desc = jl_icon .. " Eval selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL
 --
 -- Opens an interactive Julia REPL in a terminal split.
 -- Automatically activates the project environment when
 -- Project.toml is present.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a Julia REPL in a terminal split.
 ---
@@ -253,12 +182,10 @@ keys.lang_map("julia", "n", "<leader>lc", function()
 	run_julia_cmd("julia" .. get_project_flag())
 end, { desc = icons.ui.Terminal .. " Julia REPL" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via Julia's built-in Pkg.test().
 -- Falls back to running the current file if no Project.toml is found.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the project test suite via `Pkg.test()`.
 ---
@@ -276,12 +203,10 @@ keys.lang_map("julia", "n", "<leader>lt", function()
 	end
 end, { desc = icons.dev.Test .. " Test (Pkg.test)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — BENCHMARK / DEBUG
 --
 -- Benchmark execution and Debugger.jl integration.
 -- Both commands use the project environment when available.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current file as a benchmark.
 ---
@@ -313,11 +238,9 @@ keys.lang_map("julia", "n", "<leader>ld", function()
 	run_julia_cmd(string.format('julia%s -e "using Debugger; @enter include(\\"%s\\")"', get_project_flag(), file))
 end, { desc = icons.dev.Debug .. " Debug" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- Formatting via JuliaFormatter.jl and package management via Pkg.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Format the current file using JuliaFormatter.jl.
 ---
@@ -399,12 +322,10 @@ keys.lang_map("julia", "n", "<leader>lp", function()
 	)
 end, { desc = icons.ui.Package .. " Pkg commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to Julia's @doc macro for inline help and curated
 -- documentation links for the Julia ecosystem.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show `@doc` documentation for the word under cursor.
 ---
@@ -448,7 +369,6 @@ keys.lang_map("julia", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Julia-specific alignment presets for mini.align:
@@ -456,7 +376,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -488,7 +407,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -496,20 +414,16 @@ end
 -- parts (servers, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Julia                  │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (julials server added on require) │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: Julia's tooling ecosystem differs from most languages:
 -- • Formatting is done via JuliaFormatter.jl (CLI), not conform
 -- • Linting is built into julials (LanguageServer.jl)
 -- • Debugging uses Debugger.jl (CLI), not DAP
 -- • No separate linter tool — julials handles all diagnostics
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Julia
 return {
@@ -521,7 +435,6 @@ return {
 	-- Settings:
 	--   • lint.missingrefs = "all" — report all missing references
 	--   • completionmode = "qualify" — show qualified names in completions
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -575,7 +488,6 @@ return {
 	--
 	-- NOTE: JuliaFormatter.jl and Debugger.jl are managed via Julia's
 	-- own package manager (Pkg), not Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -589,7 +501,6 @@ return {
 	-- julia: syntax highlighting, folding, text objects, indentation.
 	-- Julia's complex syntax (Unicode operators, macros, type annotations,
 	-- string interpolation) benefits significantly from treesitter parsing.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

@@ -11,74 +11,18 @@
 ---@see plugins.editor.lazygit    Terminal-based Git (complementary)
 ---@see https://github.com/NeogitOrg/neogit
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/neogit.lua — Magit-like Git interface                    ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌─────────────────────────────────────────────────────────────────┐     ║
---- ║  │  neogit                                                         │     ║
---- ║  │                                                                 │     ║
---- ║  │  • Magit-like interactive Git UI                                │     ║
---- ║  │  • Full staging/unstaging, commit, push/pull, rebase, stash     │     ║
---- ║  │  • Integrates with diffview.nvim for diff viewing               │     ║
---- ║  │  • Integrates with telescope.nvim for branch/commit pickers     │     ║
---- ║  │  • Icons from core/icons.lua (single source of truth)           │     ║
---- ║  │                                                                 │     ║
---- ║  │  Complements (does NOT replace):                                │     ║
---- ║  │  ├─ <leader>gg  Lazygit (terminal-based, quick operations)      │     ║
---- ║  │  ├─ <leader>gs  Git status (Snacks)                             │     ║
---- ║  │  ├─ <leader>gd  Diff index (Diffview)                           │     ║
---- ║  │  └─ <leader>gl  Blame line (Snacks)                             │     ║
---- ║  └─────────────────────────────────────────────────────────────────┘     ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • cmd + keys loading (zero startup cost)                                ║
---- ║  • Dependencies not forced (diffview/telescope load independently)       ║
---- ║  • Static opts table (no function wrapper needed)                        ║
---- ║  • No explicit config function (lazy.nvim auto-calls setup)              ║
---- ║  • All buffer-local mappings (zero global keymap pollution)              ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║    <leader>gn   Open Neogit status (project root)            (n)         ║
---- ║    <leader>gN   Open Neogit status (file cwd)                (n)         ║
---- ║    <leader>gH   Open Neogit log                              (n)         ║
---- ║    <leader>gZ   Open Neogit stash                            (n)         ║
---- ║                                                                          ║
---- ║  Buffer-local keymaps (inside Neogit buffers only):                      ║
---- ║    q / <Esc>    Close                                                    ║
---- ║    s / S        Stage / Stage unstaged                                   ║
---- ║    u / U        Unstage / Unstage staged                                 ║
---- ║    <C-s>        Stage all                                                ║
---- ║    x            Discard                                                  ║
---- ║    <Tab>        Toggle section                                           ║
---- ║    1–4          Fold depth                                               ║
---- ║    <CR>         Go to file                                               ║
---- ║    <C-v>        Open in vsplit                                           ║
---- ║    <C-x>        Open in hsplit                                           ║
---- ║    <C-t>        Open in tab                                              ║
---- ║    { / }        Prev / next hunk header                                  ║
---- ║    Y            Yank selected                                            ║
---- ║    Popup keys:  ? b c d f l m p P r t v w X Z A B                        ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("neogit") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 ---@type Icons
 local icons = require("core.icons")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAP HANDLERS
 --
 -- Extracted for consistency with other Elite specs.
 -- Only the `<leader>gN` handler needs a function; the others use `<Cmd>`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open Neogit scoped to the current file's directory.
 --- Useful when working in a monorepo or multi-project workspace.
@@ -87,16 +31,13 @@ local function open_neogit_cwd()
 	require("neogit").open({ cwd = vim.fn.expand("%:p:h") })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
 	"NeogitOrg/neogit",
 	version = false,
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- DEPENDENCIES
 	--
 	-- plenary is a hard dependency (required for async operations).
@@ -104,7 +45,6 @@ return {
 	-- in the config and loaded separately. Declaring them here would
 	-- force them to load whenever neogit loads, adding unnecessary
 	-- startup cost.
-	-- ═══════════════════════════════════════════════════════════════════
 	dependencies = {
 		"nvim-lua/plenary.nvim",
 	},

@@ -13,64 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.lua                Lua language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/prisma.lua — Prisma ORM schema support                            ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("prisma") → {} if off       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "prisma"):                   │    ║
---- ║  │  ├─ LSP          prismals  (Prisma Language Server)              │    ║
---- ║  │  ├─ Formatter    prisma format (built-in CLI formatter)          │    ║
---- ║  │  ├─ Treesitter   prisma parser (syntax + folding)                │    ║
---- ║  │  └─ Extras       schema stats · commands picker · docs browser   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ GENERATE   r  Generate Prisma client                         │    ║
---- ║  │  ├─ MIGRATE    d  Migrate dev (named)   D  Migrate deploy        │    ║
---- ║  │  │             e  Reset database                                 │    ║
---- ║  │  ├─ STUDIO     s  Open Prisma Studio (background, port 5555)     │    ║
---- ║  │  ├─ DATABASE   p  DB push               P  DB pull (introspect)  │    ║
---- ║  │  │             t  DB seed                                        │    ║
---- ║  │  ├─ FORMAT     f  Format schema (prisma format)                  │    ║
---- ║  │  ├─ VALIDATE   v  Validate schema                                │    ║
---- ║  │  ├─ COMMANDS   c  Prisma commands picker (12 actions)            │    ║
---- ║  │  ├─ STATS      i  Schema stats (models/enums/fields/relations)   │    ║
---- ║  │  └─ DOCS       h  Documentation browser (Prisma docs links)      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Prisma CLI resolution:                                          │    ║
---- ║  │  ┌───────────────────────────────────────────────────────────┐   │    ║
---- ║  │  │  1. node_modules/.bin/prisma → npx prisma (project-local) │   │    ║
---- ║  │  │  2. prisma                   → global install             │   │    ║
---- ║  │  │  3. nil                      → user notification          │   │    ║
---- ║  │  └───────────────────────────────────────────────────────────┘   │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType prisma):                            ║
---- ║  • colorcolumn=100, textwidth=100  (Prisma schema convention)            ║
---- ║  • tabstop=2, shiftwidth=2         (2-space indentation)                 ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • commentstring="// %s"           (Prisma uses // comments)             ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .prisma → prisma                                                      ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Prisma support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("prisma") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -78,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Prisma Nerd Font icon (trailing whitespace stripped)
 local prisma_icon = icons.lang.prisma:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Prisma buffers.
 -- The group is buffer-local and only visible when filetype == "prisma".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("prisma", "Prisma", prisma_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the best available Prisma CLI binary.
 ---
@@ -133,12 +80,10 @@ local function check_prisma()
 	return cmd
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — GENERATE / MIGRATE
 --
 -- Client generation and database migration workflows.
 -- All keymaps save the buffer before executing CLI commands.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Generate the Prisma client from the current schema.
 ---
@@ -190,12 +135,10 @@ keys.lang_map("prisma", "n", "<leader>le", function()
 	vim.cmd.terminal(cmd .. " migrate reset")
 end, { desc = icons.diagnostics.Warn .. " Reset database" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — STUDIO / DATABASE
 --
 -- Prisma Studio GUI and direct database operations.
 -- Studio runs as a detached background process on port 5555.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open Prisma Studio in the background.
 ---
@@ -244,13 +187,11 @@ keys.lang_map("prisma", "n", "<leader>lt", function()
 	vim.cmd.terminal(cmd .. " db seed")
 end, { desc = icons.dev.Database .. " Seed" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FORMAT / VALIDATE
 --
 -- Schema formatting and validation using the Prisma CLI.
 -- Format runs in-place and reloads the buffer.
 -- Validate provides pass/fail feedback via notifications.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Format the current Prisma schema file.
 ---
@@ -286,13 +227,11 @@ keys.lang_map("prisma", "n", "<leader>lv", function()
 	end
 end, { desc = icons.ui.Check .. " Validate" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — COMMANDS PICKER
 --
 -- Unified command palette for all Prisma CLI operations.
 -- Presents a fuzzy-searchable list via `vim.ui.select()`.
 -- Some commands prompt for additional input (e.g. migration name).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Prisma commands picker.
 ---
@@ -347,13 +286,11 @@ keys.lang_map("prisma", "n", "<leader>lc", function()
 	)
 end, { desc = prisma_icon .. " Prisma commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — STATS / DOCUMENTATION
 --
 -- Schema analysis and external documentation access.
 -- Stats are computed by parsing the current buffer with pattern matching.
 -- Documentation links open in the system browser via `vim.ui.open()`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Display schema statistics for the current Prisma file.
 ---
@@ -445,7 +382,6 @@ keys.lang_map("prisma", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Prisma-specific alignment presets for mini.align:
@@ -453,7 +389,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -485,7 +420,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -493,21 +427,16 @@ end
 -- parts (servers, parsers, filetype extensions, buffer options).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Prisma                 │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (prismals server added)           │
 -- │ mason.nvim         │ opts merge (prisma-language-server ensured)  │
 -- │ nvim-treesitter    │ opts merge (prisma parser ensured)           │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Prisma
 return {
 	-- ── LSP SERVER ─────────────────────────────────────────────────────────
 	-- prismals: Prisma Language Server (completions, diagnostics, hover,
 	-- go-to-definition for models/enums/relations)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -553,7 +482,6 @@ return {
 
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures prisma-language-server is installed via Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -565,7 +493,6 @@ return {
 
 	-- ── TREESITTER PARSER ──────────────────────────────────────────────────
 	-- prisma: syntax highlighting, folding, indentation
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

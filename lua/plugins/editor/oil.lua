@@ -10,78 +10,16 @@
 ---@see plugins.editor.telescope Fuzzy file finder (complementary)
 ---@see https://github.com/stevearc/oil.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/oil.lua — File explorer as a buffer                      ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌─────────────────────────────────────────────────────────────────┐     ║
---- ║  │  oil.nvim                                                       │     ║
---- ║  │                                                                 │     ║
---- ║  │  • Edit filesystem like a Vim buffer (create/delete/rename)     │     ║
---- ║  │  • Replaces netrw completely (disabled in init)                 │     ║
---- ║  │  • Icons via mini.icons (sole icon provider)                    │     ║
---- ║  │  • LSP-aware file rename (willRenameFiles)                      │     ║
---- ║  │  • Trash support (safe deletes, toggle with g\)                 │     ║
---- ║  │  • Float mode for quick navigation (<leader>eo)                 │     ║
---- ║  │  • Auto-refresh on external filesystem changes                  │     ║
---- ║  └─────────────────────────────────────────────────────────────────┘     ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Lazy-loaded via keys (-) and cmd (Oil)                                ║
---- ║  • Auto-loads only when nvim opens a directory (uv.fs_stat)              ║
---- ║  • netrw fully disabled in init (4 globals)                              ║
---- ║  • Conflicting buffer-local keymaps remapped (C-s, C-h, C-l)             ║
---- ║  • Colorscheme-agnostic highlights (link-based, survive :colorscheme)    ║
---- ║  • Borders from core/icons.lua (single source of truth)                  ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║    -            Open parent directory                         (n)        ║
---- ║    <leader>eo   Open oil float                                (n)        ║
---- ║                                                                          ║
---- ║  Buffer-local keymaps (inside oil buffer):                               ║
---- ║    <CR>         Open file / enter directory                              ║
---- ║    -            Go to parent directory                                   ║
---- ║    _            Open cwd                                                 ║
---- ║    `            :cd to directory                                         ║
---- ║    ~            :tcd to directory                                        ║
---- ║    q            Close oil                                                ║
---- ║    g?           Show keymap help                                         ║
---- ║    g.           Toggle hidden files                                      ║
---- ║    g\           Toggle trash view                                        ║
---- ║    gs           Change sort order                                        ║
---- ║    gp           Preview file                                             ║
---- ║    gx           Open in system app                                       ║
---- ║    gy           Yank absolute path to clipboard                          ║
---- ║    gY           Yank relative path to clipboard                          ║
---- ║    <C-v>        Open in vsplit        (replaces default <C-s>)           ║
---- ║    <C-x>        Open in hsplit        (replaces default <C-h>)           ║
---- ║    <C-r>        Refresh               (replaces default <C-l>)           ║
---- ║    <C-t>        Open in new tab                                          ║
---- ║    <C-p>        Preview                                                  ║
---- ║    <C-c>        Close                                                    ║
---- ║                                                                          ║
---- ║  Disabled defaults (conflict with global keymaps):                       ║
---- ║    <C-s>  → global: Save file       → replaced by <C-v>                  ║
---- ║    <C-h>  → global: Left window     → replaced by <C-x>                  ║
---- ║    <C-l>  → global: Right window    → replaced by <C-r>                  ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("oil") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 ---@type Icons
 local icons = require("core.icons")
 local uv = vim.uv or vim.loop
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CONSTANTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Files that should always be hidden in oil buffers.
 --- Uses a set for O(1) lookup.
@@ -92,9 +30,7 @@ local ALWAYS_HIDDEN = {
 	[".git"] = true,
 }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Send a notification with the "Oil" title and icon.
 ---@param msg string Notification message body
@@ -123,9 +59,7 @@ local function yank_path(fmt)
 	notify(string.format("%s  Copied: %s", icons.ui.Check, path))
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAP HANDLERS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open oil in a floating window.
 ---@private
@@ -133,9 +67,7 @@ local function open_float()
 	require("oil").open_float()
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
@@ -152,7 +84,6 @@ return {
 		{ "<leader>eo",  open_float,     desc = icons.documents.FileTree .. " Oil (float)" },
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- INIT — runs before plugin loads
 	--
 	-- 1. Disable netrw completely (4 globals)
@@ -161,7 +92,6 @@ return {
 	-- The directory detection uses uv.fs_stat (cheap syscall) and
 	-- defers the require("oil") to VimEnter to avoid race conditions
 	-- with lazy.nvim's plugin resolution.
-	-- ═══════════════════════════════════════════════════════════════════
 	init = function()
 		vim.g.loaded_netrw = 1
 		vim.g.loaded_netrwPlugin = 1

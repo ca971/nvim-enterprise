@@ -14,92 +14,6 @@
 ---@see users.user_manager       CRUD operations orchestrator (uses Namespace internally)
 ---@see config.settings_manager  High-level user management (switch, create, delete commands)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  users/namespace.lua — User namespace class                              ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Namespace (Class-based, one instance per user)                  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Directory Structure:                                            │    ║
---- ║  │  └─ lua/users/<name>/                                            │    ║
---- ║  │     ├─ init.lua          Post-plugin initialization              │    ║
---- ║  │     ├─ settings.lua      User overrides (deep-merged over root)  │    ║
---- ║  │     ├─ keymaps.lua       User-specific key mappings              │    ║
---- ║  │     ├─ .meta.json        Metadata (profile, switches, tags)      │    ║
---- ║  │     ├─ .lock             Lock marker (prevents deletion)         │    ║
---- ║  │     └─ plugins/          Custom lazy.nvim plugin specs           │    ║
---- ║  │        └─ init.lua       Plugin spec return table                │    ║
---- ║  │                                                                  │    ║
---- ║  │  Lifecycle:                                                      │    ║
---- ║  │  ├─ create(profile?)  Build directory + template files           │    ║
---- ║  │  ├─ delete()          Remove directory (if unlocked, not default)│    ║
---- ║  │  ├─ clone(new_name)   Export → import with name substitution     │    ║
---- ║  │  ├─ lock() / unlock() Protect / unprotect against deletion       │    ║
---- ║  │  └─ _clear_module_cache() Purge package.loaded entries           │    ║
---- ║  │                                                                  │    ║
---- ║  │  Data Access:                                                    │    ║
---- ║  │  ├─ exists()          Directory existence check                  │    ║
---- ║  │  ├─ has_settings()    Settings file existence                    │    ║
---- ║  │  ├─ has_keymaps()     Keymaps file existence                     │    ║
---- ║  │  ├─ has_plugins()     Plugin dir with ≥1 .lua file               │    ║
---- ║  │  ├─ is_locked()       Lock file existence                        │    ║
---- ║  │  ├─ load_settings()   Require and return settings table          │    ║
---- ║  │  ├─ load_keymaps()    Require and call setup()                   │    ║
---- ║  │  ├─ load_init()       Require and call setup()                   │    ║
---- ║  │  └─ info()            Detailed summary (size, counts, meta)      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Metadata (.meta.json):                                          │    ║
---- ║  │  ├─ load_meta()       Parse JSON → table                         │    ║
---- ║  │  ├─ save_meta(meta)   Table → pretty JSON → file                 │    ║
---- ║  │  ├─ record_switch()   Increment switch_count + update timestamp  │    ║
---- ║  │  └─ Fields:                                                      │    ║
---- ║  │     ├─ created_at     ISO timestamp                              │    ║
---- ║  │     ├─ profile        Profile name used at creation              │    ║
---- ║  │     ├─ description    Human-readable description                 │    ║
---- ║  │     ├─ switch_count   Number of times activated                  │    ║
---- ║  │     ├─ last_active    Last activation timestamp                  │    ║
---- ║  │     ├─ tags           User-defined tags array                    │    ║
---- ║  │     ├─ cloned_from    Source namespace (if cloned)               │    ║
---- ║  │     └─ imported_from  Source namespace (if imported)             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Export / Import:                                                │    ║
---- ║  │  ├─ export()              → JSON-serializable table              │    ║
---- ║  │  ├─ export_to_file(path)  → JSON file on disk                    │    ║
---- ║  │  └─ import_from_file(path, name?)  ← JSON file → new namespace   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Health Check:                                                   │    ║
---- ║  │  └─ health_check() → { ok, checks[] }                            │    ║
---- ║  │     ├─ Directory existence                                       │    ║
---- ║  │     ├─ init.lua loads without errors                             │    ║
---- ║  │     ├─ settings.lua returns a table                              │    ║
---- ║  │     ├─ keymaps.lua has setup() function                          │    ║
---- ║  │     ├─ plugins/ files all valid                                  │    ║
---- ║  │     └─ Metadata present and populated                            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Profiles (5 predefined templates):                              │    ║
---- ║  │  ├─ minimal    Fast startup, essential plugins only              │    ║
---- ║  │  ├─ developer  Full IDE features, copilot, animations            │    ║
---- ║  │  ├─ writer     Prose mode, soft wrap, spell check                │    ║
---- ║  │  ├─ devops     Docker, Helm, Terraform focus                     │    ║
---- ║  │  └─ presenter  Large font, clean UI, no distractions             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Template Generators (private):                                  │    ║
---- ║  │  ├─ _template_init()               → init.lua boilerplate        │    ║
---- ║  │  ├─ _template_settings(profile?)   → settings.lua with overrides │    ║
---- ║  │  ├─ _template_keymaps()            → keymaps.lua boilerplate     │    ║
---- ║  │  └─ _template_plugins()            → plugins/init.lua            │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Security:                                                               ║
---- ║  • Namespace names validated via core.security:validate_namespace()      ║
---- ║  • Prevents path traversal (../, absolute paths, special chars)          ║
---- ║  • "default" namespace cannot be deleted                                 ║
---- ║  • Locked namespaces cannot be deleted until unlocked                    ║
---- ║  • Import validates name before creating directories                     ║
---- ║  • Clone substitutes namespace name in file content                      ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local Class = require("core.class")
 local utils = require("core.utils")
 local platform = require("core.platform")
@@ -108,9 +22,7 @@ local Logger = require("core.logger")
 
 local log = Logger:for_module("users.namespace")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CLASS DEFINITION
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@class Namespace : Class
 ---@field name string          User namespace name (alphanumeric + hyphens)
@@ -123,7 +35,6 @@ local log = Logger:for_module("users.namespace")
 ---@field lock_path string     Absolute path to the user's .lock file
 local Namespace = Class:extend("Namespace")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PROFILES
 --
 -- Predefined settings templates applied during namespace creation.
@@ -137,7 +48,6 @@ local Namespace = Class:extend("Namespace")
 --   writer     — Prose mode, soft wrap, spell check
 --   devops     — Docker, Helm, Terraform focus
 --   presenter  — Large font, clean UI, no distractions
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type table<string, {description: string, settings: table}>
 Namespace.PROFILES = {
@@ -240,9 +150,7 @@ Namespace.PROFILES = {
 	},
 }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CONSTRUCTOR
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Initialize a user namespace instance.
 ---
@@ -261,13 +169,11 @@ function Namespace:init(name)
 	self.lock_path = platform:path_join(self.path, ".lock")
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- EXISTENCE CHECKS
 --
 -- Fast boolean queries for namespace directory and file existence.
 -- Used by user_manager for listing, settings_manager for validation,
 -- and health_check for detailed reporting.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check if this namespace directory exists.
 ---@return boolean exists True if the directory exists on disk
@@ -298,14 +204,12 @@ function Namespace:has_plugins()
 	return false
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LOCK MANAGEMENT
 --
 -- Lock files (.lock) protect namespaces against accidental deletion.
 -- The lock file contains the timestamp of when it was created.
 -- Locking is advisory — it is enforced by delete() and the
 -- :UserDelete command, not by file system permissions.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check if the namespace is locked (protected against deletion).
 ---@return boolean is_locked True if .lock file exists
@@ -342,7 +246,6 @@ function Namespace:unlock()
 	return false, "Failed to remove lock file"
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- METADATA
 --
 -- Metadata is stored as .meta.json in the namespace directory.
@@ -351,7 +254,6 @@ end
 --
 -- Metadata is never required for the namespace to function —
 -- legacy namespaces without .meta.json get sensible defaults.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Load namespace metadata from .meta.json.
 ---
@@ -412,13 +314,11 @@ function Namespace:record_switch()
 	self:save_meta(meta)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MODULE LOADING
 --
 -- Functions to load user-specific Lua modules (settings, keymaps, init).
 -- All loading is done via safe_require to prevent errors in one
 -- namespace from breaking the entire configuration.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Load user settings (returns the table or empty table).
 ---
@@ -462,7 +362,6 @@ function Namespace:load_init()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HEALTH CHECK
 --
 -- Validates the integrity of a namespace by checking:
@@ -474,7 +373,6 @@ end
 -- 6. Metadata is present and populated
 --
 -- Used by :UserHealth command and during namespace diagnostics.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run a health check on this namespace.
 ---
@@ -575,7 +473,6 @@ function Namespace:health_check()
 	return { ok = all_ok, checks = checks }
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- EXPORT / IMPORT
 --
 -- Serializes/deserializes a namespace to/from JSON.
@@ -586,7 +483,6 @@ end
 -- The export format is self-contained — it includes file contents
 -- as strings, not file paths, so it can be transferred between
 -- machines or stored in version control.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Export namespace to a JSON-serializable table.
 ---
@@ -700,13 +596,11 @@ function Namespace:import_from_file(import_path, target_name)
 	return true, nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CLONE
 --
 -- Creates a deep copy of a namespace under a new name.
 -- Uses export() → import pattern with name substitution in file
 -- content (replaces all occurrences of the old name with the new one).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Clone this namespace to a new name.
 ---
@@ -759,13 +653,11 @@ function Namespace:clone(new_name)
 	return true, nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CREATE / DELETE
 --
 -- Lifecycle operations that create or destroy namespace directories.
 -- create() generates the full directory structure with template files.
 -- delete() removes the directory recursively after safety checks.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Create the namespace directory structure and template files.
 ---
@@ -858,9 +750,7 @@ function Namespace:delete()
 	return true, nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- INTERNAL HELPERS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Clear Lua require cache for this namespace's modules.
 ---
@@ -876,9 +766,7 @@ function Namespace:_clear_module_cache()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- INFO
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Get a detailed summary of this namespace.
 ---
@@ -932,7 +820,6 @@ function Namespace:info()
 	}
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- TEMPLATE GENERATORS
 --
 -- Private methods that produce boilerplate file content for new
@@ -943,7 +830,6 @@ end
 --   _template_settings(profile?) → settings.lua with profile overrides
 --   _template_keymaps()          → keymaps.lua with setup() stub
 --   _template_plugins()          → plugins/init.lua with examples
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Generate init.lua template content.
 ---@return string content Template file content
@@ -953,7 +839,6 @@ function Namespace:_template_init()
 		[=[-- ╔══════════════════════════════════════════════════════════════════╗
 -- ║  User namespace: %s
 -- ║  This file is loaded when this user is active.
--- ╚══════════════════════════════════════════════════════════════════╝
 
 local M = {}
 
@@ -1010,7 +895,6 @@ function Namespace:_template_settings(profile_settings)
 -- ║                                                                  ║
 -- ║  These values are deep-merged over the root settings.lua.        ║
 -- ║  Only include keys you want to override.                         ║
--- ╚══════════════════════════════════════════════════════════════════╝
 
 ---@type NvimEnterpriseSettings
 return {
@@ -1036,7 +920,6 @@ function Namespace:_template_keymaps()
 -- ║  User keymaps: %s
 -- ║                                                                  ║
 -- ║  Applied AFTER default keymaps. Can override or extend them.     ║
--- ╚══════════════════════════════════════════════════════════════════╝
 
 local M = {}
 
@@ -1068,7 +951,6 @@ function Namespace:_template_plugins()
 -- ║  Add custom lazy.nvim plugin specs here.                         ║
 -- ║  These are loaded IN ADDITION to the default plugins.            ║
 -- ║  To override a default plugin's config, use the same repo name. ║
--- ╚══════════════════════════════════════════════════════════════════╝
 
 return {
   -- Example: add a new plugin

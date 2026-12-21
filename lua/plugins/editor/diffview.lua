@@ -13,94 +13,23 @@
 ---
 ---@see https://github.com/sindrets/diffview.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/diffview.lua — Git diff viewer & merge tool              ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  diffview.nvim                                                   │    ║
---- ║  │                                                                  │    ║
---- ║  │  • Side-by-side diff for all modified files (diff2_horizontal)   │    ║
---- ║  │  �� File history: git log for any file, directory, or selection  │    ║
---- ║  │  • 3-way merge tool with conflict resolution keymaps             │    ║
---- ║  │  • File panel: stage/unstage/restore with tree-style listing     │    ║
---- ║  │  • Enhanced diff highlighting (beyond built-in diff mode)        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Diff targets:                                                   │    ║
---- ║  │  ├─ Working tree vs index      (DiffviewOpen)                    │    ║
---- ║  │  ├─ HEAD~1 vs HEAD             (DiffviewOpen HEAD~1)             │    ║
---- ║  │  ├─ Branch vs origin/main      (DiffviewOpen origin/main...HEAD) │    ║
---- ║  │  └─ Branch vs origin/master    (DiffviewOpen origin/master...HEAD│    ║
---- ║  │                                                                  │    ║
---- ║  │  File history modes:                                             │    ║
---- ║  │  ├─ Current file               (DiffviewFileHistory %)           │    ║
---- ║  │  ├─ Entire repo                (DiffviewFileHistory)             │    ║
---- ║  │  ├─ Visual selection           ('<,'>DiffviewFileHistory)        │    ║
---- ║  │  └─ Branch range vs main/master (--range=origin/main...HEAD)     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Merge conflict resolution (buffer-local in diff view):          │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  [x / ]x      Navigate conflicts (prev / next)           │    │    ║
---- ║  │  │  <leader>co    Choose OURS                               │    │    ║
---- ║  │  │  <leader>ct    Choose THEIRS                             │    │    ║
---- ║  │  │  <leader>cb    Choose BASE                               │    │    ║
---- ║  │  │  <leader>ca    Choose ALL (merge both sides)             │    │    ║
---- ║  │  │  <leader>cO/T/B/A  Same for ALL conflicts in file        │    │    ║
---- ║  │  │  dx            Delete conflict region entirely           │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Cmd-based lazy loading (never loaded until a :Diffview* command)      ║
---- ║  • Diagnostics disabled in diff buffers (reduces noise)                  ║
---- ║  • wrap/list/colorcolumn disabled in diff buffers (cleaner display)      ║
---- ║  • GC triggered on view_closed to free diff buffer memory                ║
---- ║  • Icons from core/icons.lua (single source of truth)                    ║
---- ║  • `q` mapped in DiffviewFiles/History for quick close                   ║
---- ║                                                                          ║
---- ║  Key allocation (under <leader>g — Git group):                           ║
---- ║  ┌─────────────────────────────────────────────────────────────────────┐ ║
---- ║  │  OCCUPIED KEYS (do NOT use — claimed by other plugins)              │ ║
---- ║  │    Telescope:  gb gc gC gt                                          │ ║
---- ║  │    Lazygit:    gg gG gF                                             │ ║
---- ║  │    Gitsigns:   gh* (sub-group)                                      │ ║
---- ║  │    Neo-tree:   ge                                                   │ ║
---- ║  │    Snacks:     gB gf gl gL gs                                       │ ║
---- ║  ├─────────────────────────────────────────────────────────────────────┤ ║
---- ║  │  DIFFVIEW KEYS                                                      │ ║
---- ║  │    gd  Diff index (working tree)    gD  Diff last commit            │ ║
---- ║  │    gm  Diff vs main                 gM  Diff vs master              │ ║
---- ║  │    gv  File history (current)       gV  File history (repo)         │ ║
---- ║  │    gv  Selection history (visual)                                   │ ║
---- ║  │    go  Branch history vs main       gO  Branch history vs master    │ ║
---- ║  │    gq  Close diff view              gp  Toggle file panel           │ ║
---- ║  │    gR  Refresh diff view                                            │ ║
---- ║  └─────────────────────────────────────────────────────────────────────┘ ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Diffview plugin is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("diffview") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type Icons
 local icons = require("core.icons")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by hooks and autocommands in this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Configure a diff buffer for optimal viewing.
 ---
@@ -142,31 +71,24 @@ local function schedule_gc()
 	end)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPEC
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Trigger            │ Details                                      │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ cmd                │ All :Diffview* commands (true lazy load)     │
 -- │ keys               │ <leader>g{d,D,m,M,v,V,o,O,q,p,R} mappings    │
 -- │ dependencies       │ plenary.nvim (async utilities)               │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
 	"sindrets/diffview.nvim",
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- LAZY LOADING STRATEGY
 	--
 	-- Cmd-based loading ensures the plugin is never loaded until a
 	-- :Diffview* command is triggered (via keymap or cmdline).
 	-- This is optimal because diffview is used infrequently and
 	-- its initialization cost is non-trivial.
-	-- ═══════════════════════════════════════════════════════════════════
 	cmd = {
 		"DiffviewOpen",
 		"DiffviewClose",
@@ -181,13 +103,11 @@ return {
 		"nvim-lua/plenary.nvim",
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- GLOBAL KEYMAPS
 	--
 	-- All keymaps live under <leader>g (Git group, defined in
 	-- which-key.lua). Keys are chosen to avoid conflicts with
 	-- Telescope, Lazygit, Gitsigns, Neo-tree, and Snacks.
-	-- ═══════════════════════════════════════════════════════════════════
 	keys = {
 		-- ── Diff View ────────────────────────────────────────────────
 		{
@@ -257,12 +177,10 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
 	--
 	-- Returned as a function to defer `require("diffview.actions")`
 	-- until the plugin is actually loaded (lazy-safe).
-	-- ═══════════════════════════════════════════════════════════════════
 	opts = function()
 		local actions = require("diffview.actions")
 
@@ -365,7 +283,6 @@ return {
 				end,
 			},
 
-			-- ═══════════════════════════════════════════════════════════
 			-- PANEL-LOCAL KEYMAPS
 			--
 			-- These keymaps are buffer-local to Diffview panels only.
@@ -376,7 +293,6 @@ return {
 			-- ├─ file_panel        File list keymaps (stage, fold, nav)
 			-- ├─ file_history_panel  History keymaps (log, hash, nav)
 			-- └─ option_panel      Settings panel keymaps
-			-- ═══════════════════════════════════════════════════════════
 			keymaps = {
 				disable_defaults = false,
 
@@ -510,14 +426,12 @@ return {
 		}
 	end,
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- CONFIG
 	--
 	-- Post-setup hook: registers an autocommand to map `q` for quick
 	-- close in DiffviewFiles and DiffviewFileHistory buffers.
 	-- This provides a consistent "press q to quit" experience across
 	-- all Diffview panel types.
-	-- ═══════════════════════════════════════════════════════════════════
 	config = function(_, opts)
 		require("diffview").setup(opts)
 

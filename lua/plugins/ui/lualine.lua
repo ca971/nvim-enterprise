@@ -16,33 +16,7 @@
 ---@see plugins.ui.noice           Noice command/mode display in section C
 ---@see plugins.editor.navic       Winbar breadcrumb navigation
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/ui/lualine.lua — Power-user statusline                          ║
---- ║                                                                          ║
---- ║  Section Layout:                                                         ║
---- ║  ╭─A──╮ ◗──B──◖ ───C─────────────── │─X─│─X─│ ◗──Y──◖ ╭──Z──╮            ║
---- ║  │MODE│  GIT    FILE+DIAG+NOICE       STATUS     META    DATE            ║
---- ║                                                                          ║
---- ║  Design Rules:                                                           ║
---- ║  • Section B: ALWAYS visible (branch or project dir) → clean A→B→C       ║
---- ║  • Section X: user_component ALWAYS LAST → clean X→Y transition          ║
---- ║  • lang_runtime: reads executables from core.platform (single source)    ║
---- ║  • Every custom component wrapped in safe() (pcall)                      ║
---- ║  • Every condition wrapped in safe_cond() (pcall)                        ║
---- ║  • Expensive data cached per-session (versions, env, hostname)           ║
---- ║                                                                          ║
---- ║  Runtime Architecture:                                                   ║
---- ║  ┌─────────────────────┐     ┌────────────────────────────────┐          ║
---- ║  │  core/platform.lua  │────▶│  plugins/ui/lualine.lua        │          ║
---- ║  │  RUNTIME_EXECUTABLES│     │  FT_TO_RUNTIME + VERSION_ARGS  │          ║
---- ║  │  platform.runtimes  │     │  lang_runtime() component      │          ║
---- ║  │  :get_runtime_exe() │     │  Cached per-language/session   │          ║
---- ║  └─────────────────────┘     └────────────────────────────────┘          ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════
 -- GUARD & DEPENDENCIES
--- ═══════════════════════════════════════════════════════════════
 
 local settings_ok, settings = pcall(require, "core.settings")
 if settings_ok and not settings:is_plugin_enabled("lualine") then return {} end
@@ -74,12 +48,10 @@ if not icons_ok or not icons then
 	}
 end
 
--- ═══════════════════════════════════════════════════════════════
 -- LOCAL REFERENCES
 --
 -- Module-level locals for frequently accessed globals.
 -- Avoids repeated table lookups on every statusline refresh.
--- ═══════════════════════════════════════════════════════════════
 
 ---@type fun(formatstring: string, ...: any): string
 local fmt = string.format
@@ -98,9 +70,7 @@ local mi = icons.misc or {}
 ---@type table<string, string>
 local app = icons.app or {}
 
--- ═══════════════════════════════════════════════════════════════
 -- HELPERS
--- ═══════════════════════════════════════════════════════════════
 
 --- Safely access an icon from a table with fallback.
 ---
@@ -245,13 +215,11 @@ local function get_os_icon()
 	return ""
 end
 
--- ═══════════════════════════════════════════════════════════════
 -- SEPARATORS & LAYOUT CONSTANTS
 --
 -- Pre-resolved separator characters and reusable layout shorthands.
 -- Used throughout the lualine configuration to ensure consistent
 -- visual language and reduce table allocation per-component.
--- ═══════════════════════════════════════════════════════════════
 
 --- Pre-resolved powerline separator characters from icons.powerline.
 ---@class LualineSeparators
@@ -288,12 +256,10 @@ local PAD_STD = { left = 1, right = 1 }
 ---@type table<string, integer>
 local PAD_L = { left = 1, right = 0 }
 
--- ═══════════════════════════════════════════════════════════════
 -- COMPONENT FACTORY
 --
 -- Reduces boilerplate for custom function components.
 -- Every function goes through safe(), every condition through safe_cond().
--- ═══════════════════════════════════════════════════════════════
 
 ---@class CompOpts
 ---@field color? table Lualine color table (e.g. `{ fg = "#89b4fa" }`)
@@ -328,7 +294,6 @@ local function comp(fn, opts)
 	}
 end
 
--- ═══════════════════════════════════════════════════════════════
 -- CACHE
 --
 -- Performance cache for expensive operations. Prevents repeated
@@ -340,7 +305,6 @@ end
 --   • runtime_versions: session lifetime per-language (checked once)
 --   • hostname:         session lifetime (resolved once)
 --   • lazy_updates:     TTL-based (refreshed every LAZY_TTL seconds)
--- ═══════════════════════════════════════════════════════════════
 
 ---@class LualineCache
 ---@field env_string string|nil        Cached environment indicator string
@@ -365,12 +329,10 @@ local cache = {
 ---@type integer
 local LAZY_TTL = 300
 
--- ═══════════════════════════════════════════════════════════════
 -- LOOKUP TABLES
 --
 -- Pre-built lookup tables for O(1) filetype checks.
 -- Used by conditions and components to avoid string comparisons.
--- ═══════════════════════════════════════════════════════════════
 
 --- Filetypes considered "prose" for word count display.
 ---@type table<string, boolean>
@@ -390,7 +352,6 @@ local PROSE_FILETYPES = {
 ---@type table<string, boolean>
 local LSP_IGNORED = { copilot = true, ["null-ls"] = true, ["none-ls"] = true }
 
--- ═══════════════════════════════════════════════════════════════
 -- LANGUAGE RUNTIME — CONTEXTUAL VERSION DISPLAY
 --
 -- Shows the icon + version of the runtime matching the current
@@ -408,7 +369,6 @@ local LSP_IGNORED = { copilot = true, ["null-ls"] = true, ["none-ls"] = true }
 --   1. Ensure runtime exists in platform.lua RUNTIME_EXECUTABLES
 --   2. Add filetype → runtime mapping in FT_TO_RUNTIME
 --   3. Add version extraction rule in VERSION_ARGS
--- ═══════════════════════════════════════════════════════════════
 
 --- Mapping from Neovim filetype to platform runtime key.
 ---
@@ -565,13 +525,11 @@ local function lang_runtime()
 	return ""
 end
 
--- ═══════════════════════════════════════════════════════════════
 -- COMPONENTS — Git (Section B)
 --
 -- Section B is designed to NEVER be empty. When no git branch is
 -- available, it falls back to the project directory name. This
 -- prevents separator glitches between sections A and C.
--- ═══════════════════════════════════════════════════════════════
 
 --- Show git branch name or project directory as fallback.
 ---
@@ -604,9 +562,7 @@ local function branch_or_cwd()
 	return "📂 " .. vim.fn.fnamemodify(vim.fn.getcwd(), ":t")
 end
 
--- ═══════════════════════════════════════════════════════════════
 -- COMPONENTS — File Info (Sections C & Y)
--- ═══════════════════════════════════════════════════════════════
 
 --- Show the current file size in human-readable format.
 ---
@@ -699,13 +655,11 @@ local function bufnr_component()
 	return "󰓩 " .. vim.api.nvim_get_current_buf()
 end
 
--- ═══════════════════════════════════════════════════════════════
 -- COMPONENTS — Environment & Context (Section X)
 --
 -- Components that show the execution environment and session state.
 -- Environment string is built once per session (doesn't change at
 -- runtime). Session name is checked on every refresh.
--- ═══════════════════════════════════════════════════════════════
 
 --- Build a cached display string showing the current execution environment.
 ---
@@ -818,13 +772,11 @@ local function venv_component()
 	return venv and ("󰏖 " .. vim.fn.fnamemodify(venv, ":t")) or ""
 end
 
--- ═══════════════════════════════════════════════════════════════
 -- COMPONENTS — Tools: LSP, AI, DAP, Macro, Search, Lazy, User
 --
 -- Components that display development tool information.
 -- Each returns a string (empty if inactive/unavailable).
 -- All external requires are wrapped in pcall.
--- ═══════════════════════════════════════════════════════════════
 
 --- Show active LSP client names for the current buffer.
 ---
@@ -1020,12 +972,10 @@ local function user_component()
 	return ic(ui, "User", "U") .. " " .. user
 end
 
--- ═══════════════════════════════════════════════════════════════
 -- COMPONENTS — Noice (Section C)
 --
 -- Displays noice.nvim command and mode indicators inline in the
 -- file section. Conditional: only shown when noice has content.
--- ═══════════════════════════════════════════════════════════════
 
 --- Show the last noice.nvim command display.
 ---
@@ -1067,13 +1017,11 @@ local function noice_mode()
 	return (ok and noice.api.status.mode.has()) and noice.api.status.mode.get() or ""
 end
 
--- ═══════════════════════════════════════════════════════════════
 -- COMPONENTS — DateTime (Section Z)
 --
 -- Section Z uses a dynamic accent color derived from the active
 -- colorscheme. The accent is applied by overriding lualine_z_*
 -- highlight groups for all modes.
--- ═══════════════════════════════════════════════════════════════
 
 --- Show date and time in European 24h format.
 ---
@@ -1130,7 +1078,6 @@ local function apply_datetime_hl()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════
 -- CONDITIONS
 --
 -- Boolean functions that control component visibility in lualine.
@@ -1143,7 +1090,6 @@ end
 --   • Environment (session, env string, venv, lang runtime)
 --   • Filetype checks (prose)
 --   • Encoding/format anomalies (non-UTF-8, non-Unix)
--- ═══════════════════════════════════════════════════════════════
 
 ---@class LualineConditions
 ---@field has_lsp fun(): boolean          At least one LSP client attached to current buffer
@@ -1257,14 +1203,12 @@ local cond = {
 	end,
 }
 
--- ═══════════════════════════════════════════════════════════════
 -- COLORS
 --
 -- Static Catppuccin Mocha hex colors for component highlighting.
 -- Theme-independent: they provide consistent color coding
 -- regardless of the active colorscheme. Lualine handles section
 -- backgrounds via `theme = "auto"`.
--- ═══════════════════════════════════════════════════════════════
 
 ---@class LualineColors
 ---@field env table      Environment string: pink `#f5c2e7`
@@ -1304,13 +1248,11 @@ local C = {
 	noice = { fg = "#cdd6f4" },
 }
 
--- ═══════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
 --
 -- Loaded on VeryLazy. On dashboard launches (argc == 0), the
 -- statusline is hidden (laststatus = 0) until a real file opens.
 -- On file launches, a minimal " " statusline prevents flicker.
--- ═══════════════════════════════════════════════════════════════
 
 return {
 	"nvim-lualine/lualine.nvim",
@@ -1404,9 +1346,7 @@ return {
 				refresh = { statusline = 1000, tabline = 1000, winbar = 1000 },
 			},
 
-			-- ═══════════════════════════════════════════════════
 			-- ACTIVE SECTIONS
-			-- ═══════════════════════════════════════════════════
 
 			sections = {
 
@@ -1515,9 +1455,7 @@ return {
 				},
 			},
 
-			-- ═══════════════════════════════════════════════════
 			-- INACTIVE SECTIONS
-			-- ═══════════════════════════════════════════════════
 
 			inactive_sections = {
 				lualine_a = {},
@@ -1528,9 +1466,7 @@ return {
 				lualine_z = {},
 			},
 
-			-- ═══════════════════════════════════════════════════
 			-- WINBAR & EXTENSIONS
-			-- ═══════════════════════════════════════════════════
 
 			winbar = winbar,
 			inactive_winbar = {},

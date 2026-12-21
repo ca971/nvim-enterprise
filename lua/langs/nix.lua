@@ -14,73 +14,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.docker             Docker language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/nix.lua — Nix language support                                    ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("nix") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "nix"):                      │    ║
---- ║  │  ├─ LSP          nil_ls (Nix language server — completions,      │    ║
---- ║  │  │                       diagnostics, flake support)             │    ║
---- ║  │  ├─ Formatter    nixpkgs-fmt (via conform.nvim + nil_ls)         │    ║
---- ║  │  ├─ Linter       statix (anti-pattern linter, if available)      │    ║
---- ║  │  │               deadnix (unused binding detector, if available) │    ║
---- ║  │  ├─ Treesitter   nix parser                                      │    ║
---- ║  │  ├─ DAP          — (not applicable for Nix)                      │    ║
---- ║  │  └─ Extras       flake commands, nix search, garbage collection  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ BUILD     b  nix build             r  nix run                │    ║
---- ║  │  │            e  nix eval (expression prompt)                    │    ║
---- ║  │  ├─ REPL      c  nix repl (with flake context if available)      │    ║
---- ║  │  │            d  nix develop (dev shell)                         │    ║
---- ║  │  ├─ FLAKE     t  flake check           s  flake show             │    ║
---- ║  │  │            u  flake update                                    │    ║
---- ║  │  ├─ SEARCH    p  nix search nixpkgs                              │    ║
---- ║  │  ├─ LINT      l  statix (lint)         x  deadnix (unused)       │    ║
---- ║  │  │            g  nix-collect-garbage -d                          │    ║
---- ║  │  └─ DOCS      i  Nix info (tools)      h  Documentation          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Flake detection:                                                │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. Checks for flake.nix in CWD                          │    │    ║
---- ║  │  │  2. If found: nix build/run/repl use flake commands      │    │    ║
---- ║  │  │  3. If not:   fallback to legacy nix-build / nixpkgs#    │    │    ║
---- ║  │  │  4. Flake-only commands (check/show/update/develop)      │    │    ║
---- ║  │  │     warn if no flake.nix is present                      │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType nix):                               ║
---- ║  • colorcolumn=100, textwidth=100 (Nix convention)                       ║
---- ║  • tabstop=2, shiftwidth=2        (Nix standard: 2-space indent)         ║
---- ║  • expandtab=true                 (spaces, never tabs)                   ║
---- ║  • commentstring="# %s"          (shell-style comments)                  ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .nix → nix                                                            ║
---- ║  • flake.lock → json                                                     ║
---- ║                                                                          ║
---- ║  NOTE: nil_ls (nix LSP) is typically installed via nix itself, not       ║
---- ║  Mason. Only nixpkgs-fmt is managed by Mason as a formatter tool.        ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Nix support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("nix") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -89,21 +31,17 @@ local has_executable = require("core.utils").has_executable
 ---@type string Nix Nerd Font icon (trailing whitespace stripped)
 local nix_icon = icons.lang.nix:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Nix buffers.
 -- The group is buffer-local and only visible when filetype == "nix".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("nix", "Nix", nix_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the nix binary is available in PATH.
 ---
@@ -142,12 +80,10 @@ local function has_flake()
 	return vim.fn.filereadable(vim.fn.getcwd() .. "/flake.nix") == 1
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — BUILD / RUN
 --
 -- Nix build and evaluation commands. Uses flake commands when a flake.nix
 -- is detected, otherwise falls back to legacy nix-build.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Build the current Nix project or file.
 ---
@@ -202,12 +138,10 @@ keys.lang_map("nix", "n", "<leader>le", function()
 	end)
 end, { desc = nix_icon .. " Eval expression" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL / DEVELOP
 --
 -- Interactive Nix REPL and development shell.
 -- The REPL loads flake context when available for project-aware evaluation.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Nix REPL in a terminal split.
 ---
@@ -236,13 +170,11 @@ keys.lang_map("nix", "n", "<leader>ld", function()
 	vim.cmd.terminal("nix develop")
 end, { desc = nix_icon .. " Develop shell" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FLAKE
 --
 -- Nix flake lifecycle operations: check, show, and update.
 -- All flake commands require a `flake.nix` in the current directory
 -- and notify the user if none is found.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run `nix flake check` to validate the flake.
 ---
@@ -287,11 +219,9 @@ keys.lang_map("nix", "n", "<leader>lu", function()
 	vim.cmd.terminal("nix flake update")
 end, { desc = icons.ui.Refresh .. " Flake update" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SEARCH
 --
 -- Package discovery via `nix search nixpkgs`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Search nixpkgs for a package by name or description.
 ---
@@ -306,14 +236,12 @@ keys.lang_map("nix", "n", "<leader>lp", function()
 	end)
 end, { desc = icons.ui.Search .. " Search nixpkgs" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — LINT / ANALYSIS
 --
 -- Static analysis tools for Nix code quality:
 -- • statix  — anti-pattern linter (suggests idiomatic alternatives)
 -- • deadnix — detects unused bindings (let-in, function args, etc.)
 -- Both tools are optional and checked for availability before use.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run statix linter on the current file.
 ---
@@ -358,12 +286,10 @@ keys.lang_map("nix", "n", "<leader>lg", function()
 	vim.cmd.terminal("nix-collect-garbage -d")
 end, { desc = nix_icon .. " Garbage collect" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Nix project information and quick access to documentation
 -- via the system browser.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show Nix project and tool information in a notification.
 ---
@@ -427,7 +353,6 @@ keys.lang_map("nix", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Nix-specific alignment presets for mini.align:
@@ -435,7 +360,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -467,7 +391,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -475,22 +398,18 @@ end
 -- parts (servers, formatters, linters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin                                 │ How it lazy-loads for Nix                    │
--- ├────────────────────────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig                         │ opts fn merge (nil_ls if nix available)      │
 -- │ mason.nvim                             │ opts fn merge (nixpkgs-fmt if nix available) │
 -- │ conform.nvim                           │ opts merge (nixpkgs_fmt for ft nix)          │
 -- │ nvim-lint                              │ opts fn merge (statix/deadnix if available)  │
 -- │ nvim-treesitter                        │ opts merge (nix parser added)                │
--- └────────────────────────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: nil_ls (the Nix language server) is typically installed via nix
 -- itself (`nix profile install nixpkgs#nil`), not via Mason. Only
 -- nixpkgs-fmt is managed by Mason as a standalone formatter tool.
 -- Statix and deadnix are also installed via nix and conditionally
 -- registered as nvim-lint linters based on runtime availability.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Nix
 return {
@@ -504,7 +423,6 @@ return {
 	-- • flake.autoEvalInputs = true      — evaluate flake inputs for completions
 	--
 	-- Only configured if the nix binary is available.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = function(_, opts)
@@ -564,7 +482,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Only nixpkgs-fmt is managed by Mason. nil_ls, statix, and deadnix
 	-- are typically installed via nix itself.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = function(_, opts)
@@ -577,7 +494,6 @@ return {
 	-- nixpkgs-fmt: the standard Nix formatter used by the nixpkgs repository.
 	-- An alternative is alejandra (more opinionated), which can be swapped
 	-- by changing this to { "alejandra" }.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -593,7 +509,6 @@ return {
 	-- availability. Both are optional tools installed via nix:
 	-- • statix  — detects anti-patterns and suggests improvements
 	-- • deadnix — finds unused let bindings, function args, and with imports
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -612,7 +527,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- nix: syntax highlighting, folding, text objects and indentation
 	--      for Nix expression language files (.nix).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

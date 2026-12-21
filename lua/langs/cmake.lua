@@ -13,77 +13,15 @@
 ---@see langs.c                    C support (shared CMake tooling, compile_commands.json)
 ---@see langs.cpp                  C++ support (shared CMake tooling)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/cmake.lua — CMake build system support                            ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("cmake") → {} if off        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Detection layers:                                               │    ║
---- ║  │  ├─ Build dir   build > cmake-build-debug > cmake-build-release  │    ║
---- ║  │  │              > out/build (auto-detected, fallback: build)     │    ║
---- ║  │  ├─ Filetype    CMakeLists.txt, *.cmake, *.cmake.in → cmake      │    ║
---- ║  │  ├─ Presets     CMakePresets.json (--list-presets discovery)     │    ║
---- ║  │  └─ Targets     cmake --build <dir> --target help (dynamic)      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (lazy-loaded on ft = "cmake"):                        │    ║
---- ║  │  ├─ LSP         cmake-language-server (conditional on Python)    │    ║
---- ║  │  ├─ Formatter   cmake-format (cmakelang, via conform.nvim)       │    ║
---- ║  │  ├─ Linter      cmakelint (nvim-lint)                            │    ║
---- ║  │  └─ Treesitter  cmake parser                                     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps (buffer-local, <leader>l group, 12 bindings):           │    ║
---- ║  │  ├─ BUILD       c  Configure            b  Build (--parallel)    │    ║
---- ║  │  │              C  Clean                                         │    ║
---- ║  │  ├─ TEST/RUN    t  Test (ctest)          r  Run target           │    ║
---- ║  │  ├─ CONFIG      p  Select preset         s  Select build type    │    ║
---- ║  │  ├─ TOOLS       g  Generate compile_commands.json                │    ║
---- ║  │  │              i  Install               e  Edit CMakeCache      │    ║
---- ║  │  └─ DOCS        d  CMake help            h  Documentation        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Build directory detection (4 candidates):                       │    ║
---- ║  │  ├─ build/                  (CMake default)                      │    ║
---- ║  │  ├─ cmake-build-debug/     (CLion convention)                    │    ║
---- ║  │  ├─ cmake-build-release/   (CLion convention)                    │    ║
---- ║  │  └─ out/build/             (Visual Studio convention)            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Target discovery strategy:                                      │    ║
---- ║  │  ├─ 1. cmake --build <dir> --target help → parse target list     │    ║
---- ║  │  ├─ 2. Filter out meta-targets (all, clean, help)                │    ║
---- ║  │  ├─ 3. Present via vim.ui.select()                               │    ║
---- ║  │  └─ 4. Fallback: prompt for target name manually                 │    ║
---- ║  │                                                                  │    ║
---- ║  │  Mason install conditions:                                       │    ║
---- ║  │  ├─ cmake-language-server: requires Python 3.8–3.13              │    ║
---- ║  │  ├─ cmakelang + cmakelint: requires cmake in PATH                │    ║
---- ║  │  └─ Tools are conditionally added to ensure_installed            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Mini.align integration:                                         │    ║
---- ║  │  ├─ Preset: cmake_set (align set() arguments by whitespace)      │    ║
---- ║  │  └─ <leader>aL  Align CMake set                                  │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (set on FileType cmake):                                 ║
---- ║  • 2 spaces, expandtab        (CMake convention)                         ║
---- ║  • colorcolumn=120             (CMake style guide line length)           ║
---- ║  • commentstring="# %s"       (CMake comment syntax)                     ║
---- ║  • treesitter foldexpr         (foldmethod=expr, foldlevel=99)           ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if CMake support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("cmake") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -91,16 +29,13 @@ local icons = require("core.icons")
 ---@type string CMake Nerd Font icon (trailing whitespace stripped)
 local cmake_icon = icons.lang.cmake:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group as " CMake" in which-key for
 -- cmake buffers. All lang_map() calls below bind into this group.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("cmake", "CMake", cmake_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS — BUILD DIRECTORY & CMAKE GUARD
 --
 -- CMake commands need to know where the build directory is located.
@@ -112,7 +47,6 @@ keys.lang_group("cmake", "CMake", cmake_icon)
 --
 -- The detect function scans these in order and returns the first
 -- existing directory, falling back to "build" if none exist yet.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the CMake build directory in the current project.
 ---
@@ -156,7 +90,6 @@ local function check_cmake()
 	return true
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CONFIGURE / BUILD
 --
 -- Core CMake workflow: configure (generate build system), build
@@ -165,7 +98,6 @@ end
 -- All commands auto-detect the build directory via detect_build_dir().
 -- The configure command always exports compile_commands.json for
 -- clangd LSP integration.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Configure the project (generate build system).
 ---
@@ -273,7 +205,6 @@ keys.lang_map("cmake", "n", "<leader>lC", function()
 	vim.cmd.terminal("cmake --build " .. vim.fn.shellescape(build) .. " --target clean")
 end, { desc = cmake_icon .. " Clean" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — PRESETS / BUILD TYPE
 --
 -- CMake presets (CMakePresets.json) provide named configurations for
@@ -285,7 +216,6 @@ end, { desc = cmake_icon .. " Clean" })
 -- ├─ Release        — full optimization, no debug (-O3 -DNDEBUG)
 -- ├─ RelWithDebInfo — optimization + debug (-O2 -g)
 -- └─ MinSizeRel     — optimize for binary size (-Os -DNDEBUG)
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Select and apply a CMake preset.
 ---
@@ -349,12 +279,10 @@ keys.lang_map("cmake", "n", "<leader>ls", function()
 	end)
 end, { desc = cmake_icon .. " Select build type" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- Development utilities: compile_commands.json generation, install,
 -- and CMakeCache editing.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Generate compile_commands.json and symlink to project root.
 ---
@@ -404,12 +332,10 @@ keys.lang_map("cmake", "n", "<leader>le", function()
 	end
 end, { desc = cmake_icon .. " Edit CMakeCache" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- CMake command documentation via the built-in `--help-command` flag
 -- and browser-based reference access.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show CMake help for the command under cursor.
 ---
@@ -441,7 +367,6 @@ keys.lang_map("cmake", "n", "<leader>lh", function()
 	vim.ui.open("https://cmake.org/cmake/help/latest/")
 end, { desc = icons.ui.Note .. " Documentation (browser)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers CMake-specific alignment presets when mini.align is
@@ -456,7 +381,6 @@ end, { desc = icons.ui.Note .. " Documentation (browser)" })
 --       utils.c
 --       parser.c
 --   )
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -488,7 +412,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -496,22 +419,18 @@ end
 -- parts (servers, formatters, linters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for CMake                  │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (cmake added to servers)          │
 -- │ mason.nvim         │ opts fn (conditional Python version check)   │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.cmake)          │
 -- │ nvim-lint          │ opts merge (linters_by_ft.cmake)             │
 -- │ nvim-treesitter    │ opts merge (cmake parser to ensure_installed)│
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: Mason tool installation is conditional:
 -- • cmake-language-server requires Python ≥ 3.8 and < 3.14
 -- • cmakelang + cmakelint require cmake in PATH
 -- This prevents install failures in environments that don't meet
 -- the prerequisites.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for CMake
 return {
@@ -519,7 +438,6 @@ return {
 	-- cmake-language-server: provides completions for CMake commands,
 	-- variables, and targets. Includes built-in linting support that
 	-- runs on file open and save.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -602,7 +520,6 @@ return {
 	--
 	-- This conditional approach prevents Mason install failures in
 	-- environments that don't meet the prerequisites.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = function(_, opts)
@@ -630,7 +547,6 @@ return {
 	-- cmake-format (from the cmakelang package) for consistent CMake
 	-- file formatting. Handles command casing, argument alignment,
 	-- and keyword spacing.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -645,7 +561,6 @@ return {
 	-- cmakelint: static analysis for CMake files. Checks for common
 	-- issues like deprecated commands, missing minimum version,
 	-- and style violations.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -659,7 +574,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────
 	-- cmake: syntax highlighting, folding, and indentation for
 	-- CMakeLists.txt and .cmake files.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

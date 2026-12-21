@@ -13,88 +13,15 @@
 ---@see langs.json                 JSON support (conversion target from CSV)
 ---@see langs.markdown             Markdown support (table conversion target)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/csv.lua — CSV / TSV / PSV file support                            ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("csv") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Data file module (not a programming language):                  │    ║
---- ║  │  ├─ No LSP server (structural data, not code)                    │    ║
---- ║  │  ├─ No formatter (alignment is handled manually)                 │    ║
---- ║  │  ├─ No linter (no syntax rules beyond RFC 4180)                  │    ║
---- ║  │  └─ No DAP (not executable code)                                 │    ║
---- ║  │                                                                  │    ║
---- ║  │  Detection layers:                                               │    ║
---- ║  │  ├─ Filetype    .csv .tsv .psv → csv                             │    ║
---- ║  │  └─ Delimiter   auto-detected from first line:                   │    ║
---- ║  │     tab > semicolon > pipe > comma (by frequency)                │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (lazy-loaded on ft = "csv"):                          │    ║
---- ║  │  ├─ Plugin      rainbow_csv (syntax highlighting + RBQL)         │    ║
---- ║  │  └─ Treesitter  csv parser                                       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps (buffer-local, <leader>l group, 14 bindings):           │    ║
---- ║  │  ├─ ALIGN       a  Align columns          A  Unalign             │    ║
---- ║  │  ├─ SORT        s  Sort by column          r  Reverse sort       │    ║
---- ║  │  ├─ QUERY       q  RBQL query (rainbow_csv)                      │    ║
---- ║  │  │              f  Filter rows by pattern                        │    ║
---- ║  │  ├─ CONVERT     t  To markdown table       j  To JSON            │    ║
---- ║  │  ├─ COLUMN      c  Column info + stats     d  Set delimiter      │    ║
---- ║  │  │              H  Toggle header highlight  n  Column count      │    ║
---- ║  │  ├─ STATS       i  File stats                                    │    ║
---- ║  │  └─ DOCS        h  CSV reference (RFC 4180)                      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Delimiter auto-detection algorithm:                             │    ║
---- ║  │  ├─ Parse first line of file                                     │    ║
---- ║  │  ├─ Count occurrences of: TAB, comma, semicolon, pipe            │    ║
---- ║  │  ├─ Highest count wins (stable: TAB > ; > | > , on ties)         │    ║
---- ║  │  └─ Default: comma (if no delimiters found)                      │    ║
---- ║  │                                                                  │    ║
---- ║  │  CSV line parser (RFC 4180 compliant):                           │    ║
---- ║  │  ├─ Handles quoted fields ("hello, world")                       │    ║
---- ║  │  ├─ Handles escaped quotes ("say ""hello""")                     │    ║
---- ║  │  └─ Handles empty fields                                         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Column statistics (computed on <leader>lc):                     │    ║
---- ║  │  ├─ Row count, non-empty count                                   │    ║
---- ║  │  ├─ Numeric detection and count                                  │    ║
---- ║  │  └─ Sum and average (for numeric columns)                        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Conversion outputs:                                             │    ║
---- ║  │  ├─ Markdown table → vsplit scratch buffer (filetype: markdown)  │    ║
---- ║  │  └─ JSON array     → vsplit scratch buffer (filetype: json)      │    ║
---- ║  │     ├─ Numbers preserved as JSON numbers                         │    ║
---- ║  │     ├─ Booleans preserved as JSON booleans                       │    ║
---- ║  │     └─ Strings properly JSON-encoded                             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Mini.align integration:                                         │    ║
---- ║  │  ├─ Preset: csv_columns (align on ',')                           │    ║
---- ║  │  └─ <leader>aL  Align CSV columns                                │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (set on FileType csv):                                   ║
---- ║  • wrap=false                  (horizontal scrolling for wide data)      ║
---- ║  • relativenumber=false        (absolute line numbers for row reference) ║
---- ║  • cursorline=true             (highlight current row for readability)   ║
---- ║  • sidescroll=5, sidescrolloff=10 (smooth horizontal scrolling)          ║
---- ║  • expandtab=false             (preserve TAB delimiters in TSV files)    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if CSV support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("csv") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -102,16 +29,13 @@ local icons = require("core.icons")
 ---@type string CSV Nerd Font icon (trailing whitespace stripped)
 local csv_icon = icons.lang.csv:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group as " CSV" in which-key for csv buffers.
 -- All lang_map() calls below bind into this group.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("csv", "CSV", csv_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS — DELIMITER DETECTION & CSV PARSING
 --
 -- CSV files use different delimiters depending on locale and tool:
@@ -123,7 +47,6 @@ keys.lang_group("csv", "CSV", csv_icon)
 -- The detect function counts delimiter occurrences in the first line
 -- and returns the most frequent one. On ties, the priority order is:
 -- TAB > semicolon > pipe > comma.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Auto-detect the delimiter from the first line of the buffer.
 ---
@@ -212,13 +135,11 @@ local function split_csv_line(line, delim)
 	return fields
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — ALIGN / UNALIGN
 --
 -- Column alignment pads each field to the maximum width in its column,
 -- making tabular data visually inspectable without a spreadsheet.
 -- Unalign strips the padding to restore minimal file size.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Align all columns to fixed width for visual inspection.
 ---
@@ -286,13 +207,11 @@ keys.lang_map("csv", "n", "<leader>lA", function()
 	vim.notify("Alignment removed", vim.log.levels.INFO, { title = "CSV" })
 end, { desc = csv_icon .. " Unalign" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SORT
 --
 -- Column-based sorting with automatic type detection.
 -- Numeric values are sorted numerically, strings are sorted
 -- case-insensitively. The header row (first line) is always preserved.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Sort rows by a selected column (ascending).
 ---
@@ -386,7 +305,6 @@ keys.lang_map("csv", "n", "<leader>lr", function()
 	end)
 end, { desc = csv_icon .. " Reverse sort" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — QUERY / FILTER
 --
 -- Data querying via RBQL (rainbow_csv's SQL-like query language) and
@@ -395,7 +313,6 @@ end, { desc = csv_icon .. " Reverse sort" })
 -- RBQL supports:
 -- SELECT, WHERE, ORDER BY, GROUP BY, DISTINCT, JOIN, UPDATE
 -- with Python or JavaScript expressions.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the RBQL query console (rainbow_csv).
 ---
@@ -457,13 +374,11 @@ keys.lang_map("csv", "n", "<leader>lf", function()
 	end)
 end, { desc = icons.ui.Search .. " Filter rows" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CONVERSION
 --
 -- Format conversion to Markdown tables and JSON arrays.
 -- Both outputs are displayed in new scratch buffers (vsplit)
 -- with the appropriate filetype for syntax highlighting.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Convert CSV to a Markdown table in a scratch buffer (vsplit).
 ---
@@ -587,13 +502,11 @@ keys.lang_map("csv", "n", "<leader>lj", function()
 	vim.api.nvim_win_set_buf(0, buf)
 end, { desc = icons.file.Json .. " To JSON" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — COLUMN INFO / DELIMITER
 --
 -- Column introspection and delimiter management.
 -- Column info includes header name, row counts, and numeric statistics
 -- (sum, average) when the column contains numeric data.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show detailed information about the column under the cursor.
 ---
@@ -745,11 +658,9 @@ keys.lang_map("csv", "n", "<leader>ln", function()
 	)
 end, { desc = csv_icon .. " Column count" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — STATS / HELP
 --
 -- File-level statistics and RFC 4180 documentation access.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show comprehensive file statistics.
 ---
@@ -805,7 +716,6 @@ keys.lang_map("csv", "n", "<leader>lh", function()
 	vim.ui.open("https://datatracker.ietf.org/doc/html/rfc4180")
 end, { desc = icons.ui.Note .. " CSV reference (RFC 4180)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers CSV-specific alignment presets when mini.align is available.
@@ -814,7 +724,6 @@ end, { desc = icons.ui.Note .. " CSV reference (RFC 4180)" })
 -- Preset: csv_columns — align CSV fields on the comma delimiter.
 -- For more advanced alignment, use the built-in <leader>la keymap
 -- which respects quoted fields and multi-character delimiters.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -846,7 +755,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -858,14 +766,10 @@ end
 -- buffer option registration.
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for CSV                    │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ init only (filetype + buffer opts, no LSP)  │
 -- │ rainbow_csv        │ ft = "csv" (true lazy load)                  │
 -- │ nvim-treesitter    │ opts merge (csv parser to ensure_installed)  │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for CSV
 return {
@@ -883,7 +787,6 @@ return {
 	-- • relativenumber=false for absolute row references
 	-- • cursorline=true for row tracking
 	-- • expandtab=false to preserve TAB delimiters in TSV files
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		init = function()
@@ -931,7 +834,6 @@ return {
 	-- • rainbow_csv_autodetect = 1 — auto-detect delimiter on file open
 	--
 	-- RBQL commands: :RainbowQuery, :RainbowDelim, :NoRainbowDelim
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"mechatroner/rainbow_csv",
 		ft = { "csv" },
@@ -945,7 +847,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────
 	-- csv: basic syntax highlighting and folding for CSV files.
 	-- Complements rainbow_csv's column-based coloring.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

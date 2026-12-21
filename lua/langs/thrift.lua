@@ -13,70 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.prisma             Prisma language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/thrift.lua — Apache Thrift IDL support                            ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("thrift") → {} if off       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "thrift"):                   │    ║
---- ║  │  ├─ LSP          none (no standard Thrift LS available)          │    ║
---- ║  │  ├─ Formatter    none (Thrift IDL has no standard formatter)     │    ║
---- ║  │  ├─ Linter       thrift --audit (built-in validation)            │    ║
---- ║  │  ├─ Treesitter   thrift parser (syntax highlighting)             │    ║
---- ║  │  └─ Extras       code generation (10 target languages)           │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ GENERATE  g  Generate code (10-language picker)              │    ║
---- ║  │  ├─ VALIDATE  v  Validate / audit (thrift --audit)               │    ║
---- ║  │  ├─ COMMANDS  c  Commands picker (5 generators + validate)       │    ║
---- ║  │  ├─ INFO      i  Thrift compiler info (version + CWD)            │    ║
---- ║  │  └─ DOCS      h  Documentation browser (IDL spec, docs, GitHub)  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Thrift CLI resolution:                                          │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. thrift executable → thrift compiler                  │    │    ║
---- ║  │  │  2. nil               → user notification with error     │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Supported code generation targets (10):                         │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  go · java · py · cpp · js · rust · rb · csharp ·        │    │    ║
---- ║  │  │  erlang · ocaml                                          │    │    ║
---- ║  │  │                                                          │    │    ║
---- ║  │  │  Output directory: gen-<lang>/ (e.g. gen-go/, gen-java/) │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType thrift):                            ║
---- ║  • colorcolumn=100, textwidth=100  (Thrift convention)                   ║
---- ║  • tabstop=2, shiftwidth=2         (2-space indentation)                 ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • commentstring="// %s"           (Thrift uses // comments)             ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .thrift → thrift                                                      ║
---- ║                                                                          ║
---- ║  Notable omissions:                                                      ║
---- ║  • No LSP — no standard Thrift language server exists                    ║
---- ║  • No formatter — Thrift IDL has no widely-adopted formatter             ║
---- ║  • No DAP — Thrift is an IDL, not a runtime language                     ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Thrift support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("thrift") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -84,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Thrift Nerd Font icon (trailing whitespace stripped)
 local thrift_icon = icons.lang.thrift:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Thrift buffers.
 -- The group is buffer-local and only visible when filetype == "thrift".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("thrift", "Thrift", thrift_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the Thrift compiler (`thrift`) is available in PATH.
 ---
@@ -120,13 +61,11 @@ local function check_thrift()
 	return true
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — GENERATE
 --
 -- Code generation from Thrift IDL files.
 -- The Thrift compiler supports 10 target languages.
 -- Generated code is output to `gen-<lang>/` directories.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Generate code from the current Thrift file.
 ---
@@ -150,12 +89,10 @@ keys.lang_map("thrift", "n", "<leader>lg", function()
 	end)
 end, { desc = thrift_icon .. " Generate code" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — VALIDATE
 --
 -- Thrift IDL validation using the built-in `--audit` flag.
 -- Reports pass/fail via notifications.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Validate the current Thrift file.
 ---
@@ -179,12 +116,10 @@ keys.lang_map("thrift", "n", "<leader>lv", function()
 	end
 end, { desc = icons.ui.Check .. " Validate" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — COMMANDS PICKER
 --
 -- Unified command palette for common Thrift operations.
 -- Combines the top 5 code generation targets with validation.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Thrift commands picker.
 ---
@@ -221,13 +156,11 @@ keys.lang_map("thrift", "n", "<leader>lc", function()
 	)
 end, { desc = thrift_icon .. " Commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — INFO / DOCUMENTATION
 --
 -- Thrift compiler information and external documentation access.
 -- Info displays the compiler version and CWD.
 -- Documentation links open in the system browser via `vim.ui.open()`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Display Thrift compiler information.
 ---
@@ -281,7 +214,6 @@ keys.lang_map("thrift", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Thrift-specific alignment presets for mini.align:
@@ -289,7 +221,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -321,7 +252,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -329,12 +259,9 @@ end
 -- parts (filetype detection, buffer options, treesitter parser).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Thrift                 │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ init only (filetype + buffer options)       │
 -- │ nvim-treesitter    │ opts merge (thrift parser ensured)          │
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- Notable omissions:
 -- • No LSP server — no standard Thrift language server exists.
@@ -346,14 +273,12 @@ end
 -- • No linter spec — validation is done via `thrift --audit` keymap.
 -- • No DAP — Thrift is an Interface Definition Language (IDL),
 --   not a runtime language.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Thrift
 return {
 	-- ── FILETYPE + BUFFER OPTIONS ──────────────────────────────────────────
 	-- nvim-lspconfig is used here ONLY for filetype registration and
 	-- buffer-local options. No Thrift LSP server is configured.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		init = function()
@@ -391,7 +316,6 @@ return {
 	-- ── TREESITTER PARSER ──────────────────────────────────────────────────
 	-- thrift: syntax highlighting for Thrift IDL files
 	-- (structs, services, enums, typedefs, namespaces)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

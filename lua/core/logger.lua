@@ -13,71 +13,9 @@
 ---@see config.plugin_manager PluginManager logs plugin enable/disable events
 ---@see users.user_manager UserManager logs user profile switching
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  core/logger.lua — Structured logging with file + notification output    ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Logger (extends Class)                                          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Features:                                                       │    ║
---- ║  │  • Four log levels: DEBUG < INFO < WARN < ERROR                  │    ║
---- ║  │  • Configurable minimum level (messages below are discarded)     │    ║
---- ║  │  • File output: async append to stdpath("state")/nvimenterprise.log   ║
---- ║  │  • vim.notify integration: WARN+ shown as notifications          │    ║
---- ║  │  • Contextual scoping: each logger carries a module name tag     │    ║
---- ║  │  • string.format varargs: log:info("loaded %d plugins", count)   │    ║
---- ║  │  • Factory pattern: Logger:for_module("core.settings")           │    ║
---- ║  │                                                                  │    ║
---- ║  │  Log format:                                                     │    ║
---- ║  │    [2026-02-15 14:32:01] [INFO ] [core.settings] Settings loaded │    ║
---- ║  │    [2026-02-15 14:32:01] [ERROR] [core.lsp] Server crashed       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Output routing:                                                 │    ║
---- ║  │  ├─ DEBUG → file only (never notifies)                           │    ║
---- ║  │  ├─ INFO  → file only (never notifies)                           │    ║
---- ║  │  ├─ WARN  → file + vim.notify (if _notify_enabled)               │    ║
---- ║  │  └─ ERROR → file + vim.notify (if _notify_enabled)               │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ Extends Class (not standalone) for consistency with the      │    ║
---- ║  │  │  OOP system — enables instanceof checks and super_call        │    ║
---- ║  │  ├─ Async file writes via vim.schedule + vim.uv.fs_* to avoid    │    ║
---- ║  │  │  blocking the editor during high-frequency logging            │    ║
---- ║  │  ├─ Level check is the first operation in _log() — zero cost     │    ║
---- ║  │  │  for messages below the configured threshold                  │    ║
---- ║  │  ├─ Factory :for_module() returns a NEW instance per module,     │    ║
---- ║  │  │  not a singleton — each module gets its own name/config       │    ║
---- ║  │  ├─ File permissions 0o666 (438 decimal) for multi-user envs     │    ║
---- ║  │  └─ vim.notify only for WARN+ to avoid notification fatigue      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Usage:                                                          │    ║
---- ║  │    local log = require("core.logger"):for_module("core.settings")│    ║
---- ║  │    log:info("Settings loaded in %dms", elapsed)                  │    ║
---- ║  │    log:warn("Deprecated option: %s", key)                        │    ║
---- ║  │    log:error("Failed to load: %s", err)                          │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Level gate in _log(): sub-threshold messages cost one integer compare ║
---- ║  • Varargs formatting deferred: string.format only runs if level passes  ║
---- ║  • File I/O is fully async (vim.schedule + vim.uv non-blocking API)      ║
---- ║  • No external dependencies beyond core/class.lua                        ║
---- ║  • Module cached by require() — Logger class loaded once                 ║
---- ║                                                                          ║
---- ║  Public API:                                                             ║
---- ║    Logger:for_module(name, opts)   Factory: create a scoped logger       ║
---- ║    logger:debug(msg, ...)          Log at DEBUG level                    ║
---- ║    logger:info(msg, ...)           Log at INFO level                     ║
---- ║    logger:warn(msg, ...)           Log at WARN level                     ║
---- ║    logger:error(msg, ...)          Log at ERROR level                    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local Class = require("core.class")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CLASS DEFINITION
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@alias LogLevel "DEBUG"|"INFO"|"WARN"|"ERROR"
 
@@ -88,12 +26,10 @@ local Class = require("core.class")
 ---@field _notify_enabled boolean Whether to show WARN+ messages via vim.notify
 local Logger = Class:extend("Logger")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- LEVEL CONSTANTS
 --
 -- Numeric levels for internal comparison and the VIM_LEVELS map
 -- for translating to vim.log.levels.* when calling vim.notify().
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Numeric log level constants for threshold comparison.
 ---
@@ -122,13 +58,11 @@ Logger.VIM_LEVELS = {
 	ERROR = vim.log.levels.ERROR,
 }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CONSTRUCTOR
 --
 -- Each Logger instance is scoped to a module name and carries its
 -- own level/output configuration. The factory :for_module() is the
 -- preferred entry point for consumers.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Initialize a new Logger instance.
 ---
@@ -147,13 +81,11 @@ function Logger:init(name, opts)
 	self._notify_enabled = opts.notify ~= false
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- INTERNAL METHODS
 --
 -- Private methods handle log file path resolution, message formatting,
 -- async file writes, and the core routing logic. All prefixed with
 -- underscore to signal internal use.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Get the absolute path to the log file.
 ---
@@ -240,12 +172,10 @@ function Logger:_log(level, msg, ...)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PUBLIC API — LOG METHODS
 --
 -- Convenience methods for each log level. All delegate to _log()
 -- with the appropriate level string. Supports string.format varargs.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Log a DEBUG message.
 ---
@@ -307,13 +237,11 @@ function Logger:error(msg, ...)
 	self:_log("ERROR", msg, ...)
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- FACTORY
 --
 -- Preferred entry point for consumers. Creates a new Logger instance
 -- scoped to a specific module name. Each module gets its own logger
 -- with independent configuration (not a singleton — unlike Platform).
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Create a namespaced logger for a specific module.
 ---

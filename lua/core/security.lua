@@ -13,80 +13,19 @@
 ---@see users.user_manager UserManager uses Security:validate_namespace()
 ---@see users.namespace Namespace resolution uses Security:validate_path()
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  core/security.lua — Security utilities for safe file/module loading     ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Security (singleton, extends Class)                             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Security layers:                                                │    ║
---- ║  │  ├─ Path validation                                              │    ║
---- ║  │  │  • Resolves symlinks and normalizes to absolute path          │    ║
---- ║  │  │  • Rejects paths outside stdpath("config") (traversal guard)  │    ║
---- ║  │  │  • Prevents ../../etc/passwd style attacks                    │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Namespace validation                                         │    ║
---- ║  │  │  • Alphanumeric + hyphens + underscores only                  │    ║
---- ║  │  │  • Must start with a letter (no leading digits/symbols)       │    ║
---- ║  │  │  • Max 64 characters (prevents filesystem issues)             │    ║
---- ║  │  │  • Reserved names blocked: init, core, config, plugins, etc.  │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Safe file loading                                            │    ║
---- ║  │  │  • safe_dofile(): path validation + pcall(dofile, ...)        │    ║
---- ║  │  │  • safe_require(): delegates to utils.safe_require()          │    ║
---- ║  │  │  • Both return nil + error string on failure (no throws)      │    ║
---- ║  │  │                                                               │    ║
---- ║  │  └─ Settings validation                                          │    ║
---- ║  │     • Type-checks critical settings keys after merge             │    ║
---- ║  │     • Returns list of validation errors (not assertions)         │    ║
---- ║  │     • Allows nil values (only checks type when present)          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ Singleton pattern — one Security instance for the lifetime   │    ║
---- ║  │  ├─ All methods return (value, error) tuples — never throw       │    ║
---- ║  │  │  Callers decide whether to log, notify, or abort              │    ║
---- ║  │  ├─ Path validation uses vim.fn.resolve() to follow symlinks     │    ║
---- ║  │  │  before comparison (symlink outside config → rejected)        │    ║
---- ║  │  ├─ Namespace blocked list excludes "default" intentionally —    │    ║
---- ║  │  │  it's a valid user profile name, not a system module          │    ║
---- ║  │  ├─ validate_settings() checks type-when-present (not required)  │    ║
---- ║  │  │  so partial settings tables (user overrides) are valid        │    ║
---- ║  │  └─ Extends Class for consistency with the OOP system, even      │    ║
---- ║  │     though Security has no mutable state                         │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Singleton: instantiated once, cached by require()                     ║
---- ║  • No file I/O in validation methods (only path string operations)       ║
---- ║  • Reserved name check uses sequential scan (6 entries - O(1) in practice║
---- ║  • validate_settings() collects all errors in one pass (no early exit)   ║
---- ║                                                                          ║
---- ║  Public API:                                                             ║
---- ║    security:validate_path(path)            Reject paths outside config   ║
---- ║    security:validate_namespace(name)        Sanitize user namespace names║
---- ║    security:safe_dofile(path)              Path-validated dofile()       ║
---- ║    security:safe_require(modname)           Error-safe require()         ║
---- ║    security:validate_settings(settings)     Type-check settings table    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local Class = require("core.class")
 local utils = require("core.utils")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- CLASS DEFINITION
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@class Security : Class
 local Security = Class:extend("Security")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PATH VALIDATION
 --
 -- Prevents directory traversal attacks by ensuring all loaded files
 -- reside within the Neovim config directory. Symlinks are resolved
 -- before comparison so a symlink pointing outside config is rejected.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Validate that a path is within the Neovim config directory.
 ---
@@ -117,7 +56,6 @@ function Security:validate_path(path)
 	return true, nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- NAMESPACE VALIDATION
 --
 -- Sanitizes user profile names to prevent filesystem and Lua module
@@ -126,7 +64,6 @@ end
 -- • Only [a-zA-Z0-9_-] (filesystem-safe, no spaces or special chars)
 -- • Max 64 characters (prevents long path issues on some OS)
 -- • Reserved system module names are blocked
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Validate a user namespace name for safety and correctness.
 ---
@@ -171,13 +108,11 @@ function Security:validate_namespace(name)
 	return true, nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SAFE FILE LOADING
 --
 -- Wrappers around dofile() and require() that add path validation
 -- and error handling. Both return (result, nil) on success or
 -- (nil, error_string) on failure — never throw.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Safely load a Lua file using `dofile()` with path validation.
 ---
@@ -217,7 +152,6 @@ function Security:safe_require(modname)
 	return utils.safe_require(modname)
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SETTINGS VALIDATION
 --
 -- Type-checks critical keys in a settings table after merge.
@@ -225,7 +159,6 @@ end
 -- rather than at plugin load time. Checks type-when-present:
 -- nil values are allowed (the key may be optional or provided
 -- by defaults), but wrong types are flagged.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Validate a settings table structure and types.
 ---
@@ -294,11 +227,9 @@ function Security:validate_settings(settings)
 	return #errors == 0, errors
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SINGLETON
 --
 -- Security has no mutable state, but is instantiated as a singleton
 -- for consistency with the OOP system and to enable instanceof checks.
--- ═══════════════════════════════════════════════════════════════════════
 
 return Security:new() --[[@as Security]]

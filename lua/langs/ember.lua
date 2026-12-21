@@ -12,71 +12,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.elm                Elm language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/ember.lua — Ember.js / Handlebars template support                ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("ember") → {} if off        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "handlebars" /               │    ║
---- ║  │             "html.handlebars"):                                  │    ║
---- ║  │  ├─ LSP          ember-language-server (completions, diagnostics)│    ║
---- ║  │  ├─ Formatter    prettier --parser glimmer (via conform.nvim)    │    ║
---- ║  │  ├─ Linter       — (via ember-language-server diagnostics)       │    ║
---- ║  │  ├─ Treesitter   glimmer parser (Handlebars/Glimmer templates)   │    ║
---- ║  │  ├─ DAP          — (not applicable for templates)                │    ║
---- ║  │  └─ Extras       ember-cli integration (serve, build, generate)  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ SERVE     r  ember serve           R  ember build (env picker│    ║
---- ║  │  ├─ TEST      t  ember test            T  ember test --server    │    ║
---- ║  │  ├─ GENERATE  g  Generate (blueprint picker + name prompt)       │    ║
---- ║  │  │            d  Destroy (blueprint picker + name prompt)        │    ║
---- ║  │  ├─ ADDON     i  Install addon                                   │    ║
---- ║  │  ├─ COMMANDS  c  Ember commands (picker)                         │    ║
---- ║  │  ├─ TOOLS     e  Ember Inspector (browser)                       │    ║
---- ║  │  │            s  Format (prettier --parser glimmer)              │    ║
---- ║  │  └─ DOCS      h  Documentation (browser)                         │    ║
---- ║  │                                                                  │    ║
---- ║  │  ember-cli resolution:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. ./node_modules/.bin/ember — project-local (highest)  │    │    ║
---- ║  │  │  2. npx ember — if ember-cli-build.js exists in CWD      │    │    ║
---- ║  │  │  3. ember — globally installed                           │    │    ║
---- ║  │  │  4. nil — not found, notify with install instructions    │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Ember project detection:                                        │    ║
---- ║  │  • ember-cli-build.js in CWD                                     │    ║
---- ║  │  • .ember-cli in CWD                                             │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType handlebars/html.handlebars):        ║
---- ║  • colorcolumn=120, textwidth=120 (template line length)                 ║
---- ║  • tabstop=2, shiftwidth=2        (Ember convention: 2-space indent)     ║
---- ║  • expandtab=true                 (spaces, never tabs)                   ║
---- ║  • commentstring="{{!-- %s --}}"  (Handlebars block comments)            ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .hbs → handlebars                                                     ║
---- ║  • app/templates/*.hbs → handlebars                                      ║
---- ║  • app/components/*.hbs → handlebars                                     ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Ember support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("ember") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -84,31 +28,25 @@ local icons = require("core.icons")
 ---@type string Ember Nerd Font icon (trailing whitespace stripped)
 local ember_icon = icons.lang.ember:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUPS
 --
 -- Registers the <leader>l group label for Handlebars buffers.
 -- Both groups are buffer-local and only visible in their respective filetypes.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("handlebars", "Ember", ember_icon)
 keys.lang_group("html.handlebars", "Ember", ember_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CONSTANTS
 --
 -- Shared constants used throughout the module.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type string[] Filetypes that receive Ember keymaps
 local hbs_fts = { "handlebars", "html.handlebars" }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the ember-cli binary to use.
 ---
@@ -164,11 +102,9 @@ local function check_ember()
 	return cmd
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SERVE / BUILD
 --
 -- Ember development server and production build commands.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start the Ember development server.
 ---
@@ -202,12 +138,10 @@ keys.lang_map(hbs_fts, "n", "<leader>lR", function()
 	end)
 end, { desc = icons.dev.Build .. " Ember build" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Ember test execution via ember-cli.
 -- Supports both single-run and persistent server modes.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the Ember test suite (single run).
 ---
@@ -230,13 +164,11 @@ keys.lang_map(hbs_fts, "n", "<leader>lT", function()
 	vim.cmd.terminal(cmd .. " test --server")
 end, { desc = icons.dev.Test .. " Test --server" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — GENERATE / DESTROY
 --
 -- Ember blueprint scaffolding and teardown.
 -- Uses ember-cli's generate and destroy commands with a blueprint picker
 -- and name prompt.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Generate an Ember artifact from a blueprint.
 ---
@@ -307,11 +239,9 @@ keys.lang_map(hbs_fts, "n", "<leader>ld", function()
 	end)
 end, { desc = ember_icon .. " Destroy" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — ADDON / COMMANDS
 --
 -- Ember addon management and general command picker.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Install an Ember addon.
 ---
@@ -365,11 +295,9 @@ keys.lang_map(hbs_fts, "n", "<leader>lc", function()
 	)
 end, { desc = ember_icon .. " Commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- Development utilities: Ember Inspector and manual formatting.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Ember Inspector GitHub page in the system browser.
 ---
@@ -405,12 +333,10 @@ keys.lang_map(hbs_fts, "n", "<leader>ls", function()
 	end
 end, { desc = ember_icon .. " Format (glimmer)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to Ember.js documentation and ecosystem resources
 -- via the system browser.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open Ember documentation in the system browser.
 ---
@@ -441,7 +367,6 @@ keys.lang_map(hbs_fts, "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -449,20 +374,16 @@ end, { desc = icons.ui.Note .. " Documentation" })
 -- parts (servers, formatters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin                                 │ How it lazy-loads for Ember                  │
--- ├────────────────────────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig                         │ opts merge (ember server added on require)   │
 -- │ mason.nvim                             │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim                           │ opts merge (prettier for handlebars ft)      │
 -- │ nvim-treesitter                        │ opts merge (glimmer parser added)            │
--- └────────────────────────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: The conform.nvim spec uses a custom `prepend_args` function
 -- for prettier to auto-detect .hbs files and pass `--parser glimmer`.
 -- This ensures correct formatting for both Handlebars templates and
 -- other file types that also use prettier.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Ember
 return {
@@ -470,7 +391,6 @@ return {
 	-- ember-language-server: provides completions, diagnostics,
 	-- go-to-definition, and find-references for Ember.js projects
 	-- (components, helpers, routes, services, models).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -512,7 +432,6 @@ return {
 
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures ember-language-server and prettier are installed via Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -528,7 +447,6 @@ return {
 	-- The `prepend_args` function auto-detects `.hbs` files and passes
 	-- `--parser glimmer` to ensure correct template formatting.
 	-- This avoids breaking prettier's behavior for non-Handlebars files.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -551,7 +469,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- glimmer: syntax highlighting, folding, text objects for
 	--          Handlebars/Glimmer templates (.hbs files).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

@@ -13,65 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.ember              Ember language support (Handlebars templates)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/html.lua — HTML language support                                  ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("html") → {} if off         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "html"):                     │    ║
---- ║  │  ├─ LSP          html (vscode-html-languageservice)              │    ║
---- ║  │  │               emmet_language_server (abbreviation expansion)  │    ║
---- ║  │  ├─ Formatter    prettier (via conform.nvim)                     │    ║
---- ║  │  ├─ Linter       htmlhint (via nvim-lint)                        │    ║
---- ║  │  ├─ Treesitter   html parser                                     │    ║
---- ║  │  ├─ DAP          — (not applicable)                              │    ║
---- ║  │  └─ Extras       nvim-ts-autotag (auto-close/rename tags)        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ PREVIEW   p  Open in browser       s  Live server            │    ║
---- ║  │  ├─ TOOLS     e  Minify (html-minifier) v  W3C validator         │    ║
---- ║  │  │            x  Fix with prettier      t  Tag picker            │    ║
---- ║  │  └─ DOCS      h  MDN docs (contextual)  i  Element info (hover)  │    ║
---- ║  │               r  Entity reference (WHATWG spec)                  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Live server resolution:                                         │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. live-server (npm) → hot-reload on port 5500          │    │    ║
---- ║  │  │  2. python3 -m http.server → static serving on 5500      │    │    ║
---- ║  │  │  3. Notification with install instructions               │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Emmet support scope:                                            │    ║
---- ║  │  html, css, scss, less, jsx, tsx, vue, svelte, astro, php, blade │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType html/htmldjango):                   ║
---- ║  • wrap=true                      (long lines are common in HTML)        ║
---- ║  • colorcolumn=120                (soft guideline)                       ║
---- ║  • tabstop=2, shiftwidth=2        (HTML convention: 2-space indent)      ║
---- ║  • expandtab=true                 (spaces, never tabs)                   ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .html → html (handled by Neovim built-in)                             ║
---- ║  • nvim-ts-autotag covers: html, xml, jsx, tsx, vue, svelte, astro, php  ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if HTML support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("html") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -79,20 +29,16 @@ local icons = require("core.icons")
 ---@type string HTML Nerd Font icon (trailing whitespace stripped)
 local html_icon = icons.lang.html:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for HTML buffers.
 -- The group is buffer-local and only visible when filetype == "html".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("html", "HTML", html_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — PREVIEW
 --
 -- Browser preview and live development server.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the current HTML file in the system browser.
 ---
@@ -128,12 +74,10 @@ keys.lang_map("html", "n", "<leader>ls", function()
 	end
 end, { desc = icons.dev.Server .. " Live server" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- HTML development utilities: minification, validation, formatting,
 -- and tag insertion.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Minify the current HTML file with html-minifier.
 ---
@@ -263,12 +207,10 @@ keys.lang_map("html", "n", "<leader>lt", function()
 	end)
 end, { desc = icons.ui.List .. " Tag picker" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to MDN documentation, LSP hover, and the WHATWG
 -- named character reference specification.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open MDN documentation for the element under cursor.
 ---
@@ -300,7 +242,6 @@ keys.lang_map("html", "n", "<leader>lr", function()
 	vim.ui.open("https://html.spec.whatwg.org/multipage/named-characters.html")
 end, { desc = html_icon .. " Entity reference" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers HTML-specific alignment presets for mini.align:
@@ -308,7 +249,6 @@ end, { desc = html_icon .. " Entity reference" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -340,7 +280,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -348,17 +287,13 @@ end
 -- parts (servers, formatters, linters, parsers, tag plugins).
 --
 -- Loading strategy:
--- ┌────────────────────────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin                                 │ How it lazy-loads for HTML                   │
--- ├────────────────────────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig                         │ opts merge (html + emmet servers added)      │
 -- │ mason.nvim                             │ opts merge (4 tools added to ensure_installed│
 -- │ conform.nvim                           │ opts merge (prettier for ft html)            │
 -- │ nvim-lint                              │ opts merge (htmlhint for ft html)            │
 -- │ nvim-treesitter                        │ opts merge (html parser added)               │
 -- │ nvim-ts-autotag                        │ ft = html/xml/jsx/tsx/vue/svelte/astro/php   │
--- └────────────────────────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for HTML
 return {
@@ -369,7 +304,6 @@ return {
 	--
 	-- emmet_language_server: Emmet abbreviation expansion for rapid HTML
 	--       authoring. Covers a wide range of template filetypes.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -423,7 +357,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures html-lsp, emmet-language-server, prettier, and htmlhint
 	-- are installed via Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -440,7 +373,6 @@ return {
 	-- prettier: opinionated HTML formatter. Used instead of the html LSP's
 	-- built-in formatter (provideFormatter = false) for consistent
 	-- formatting across the web stack (HTML, CSS, JS).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -455,7 +387,6 @@ return {
 	-- htmlhint: configurable HTML linter checking for common issues
 	-- (missing doctype, unclosed tags, inline styles, etc.).
 	-- Configured via .htmlhintrc in the project root.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -469,7 +400,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- html: syntax highlighting, folding, text objects and indentation
 	--       for HTML documents.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -482,7 +412,6 @@ return {
 	-- ── AUTO TAG (auto-close and rename HTML tags) ─────────────────────────
 	-- nvim-ts-autotag: automatically closes and renames paired HTML/XML
 	-- tags using treesitter. Covers a wide range of template languages.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"windwp/nvim-ts-autotag",
 		ft = { "html", "xml", "javascriptreact", "typescriptreact", "vue", "svelte", "astro", "php", "blade" },

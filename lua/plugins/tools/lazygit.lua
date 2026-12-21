@@ -17,71 +17,19 @@
 ---@see https://github.com/jesseduffield/lazygit
 ---@see https://github.com/folke/snacks.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/tools/lazygit.lua — Full Git UI via snacks.nvim                 ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard chain (2-level):                                          │    ║
---- ║  │  ├─ plugins.lazygit.enabled = false → return {}                  │    ║
---- ║  │  └─ lazygit not on PATH             → return {}                  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Executable detection:                                           │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  1. Try platform:has_executable("lazygit") via pcall       │  │    ║
---- ║  │  │  2. Fallback: vim.fn.executable("lazygit") == 1            │  │    ║
---- ║  │  │  3. If not found → return {} (silent skip)                 │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Integration via snacks.nvim:                                    │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  • No separate plugin — uses Snacks.lazygit module         │  │    ║
---- ║  │  │  • Snacks.lazygit() → opens lazygit in floating terminal   │  │    ║
---- ║  │  │  • Snacks.lazygit.log() → git log for cwd                  │  │    ║
---- ║  │  │  • Snacks.lazygit.log_file() → git log for current file    │  │    ║
---- ║  │  │  • configure = true → auto-sets lazygit Neovim integration │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║    <leader>gg   Open Lazygit                           (n)               ║
---- ║    <leader>gG   Lazygit log (cwd scope)                (n)               ║
---- ║    <leader>gF   Lazygit log (current file)             (n)               ║
---- ║                                                                          ║
---- ║  Design decisions:                                                       ║
---- ║  ├─ Uses snacks.nvim — no separate lazygit.nvim plugin needed            ║
---- ║  ├─ Executable check before spec return — no broken keymaps if           ║
---- ║  │  lazygit is not installed                                             ║
---- ║  ├─ pcall-wrapped platform check with vim.fn.executable fallback         ║
---- ║  ├─ lazygit() helper validates Snacks availability at runtime            ║
---- ║  │  (pcall + nil checks) for safe deferred invocation                    ║
---- ║  ├─ configure = true auto-creates lazygit config for Neovim              ║
---- ║  │  integration (edit-in-nvim, correct $EDITOR, etc.)                    ║
---- ║  └─ Icon fallbacks ensure keymaps display correctly without core.icons   ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • keys-only loading (zero startup cost until first keymap use)          ║
---- ║  • Executable check at spec evaluation time (not at runtime)             ║
---- ║  • No separate plugin install — leverages existing snacks.nvim           ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════
 -- GUARD — SETTINGS
 --
 -- Checks if the lazygit plugin is enabled in settings.
 -- Uses pcall for graceful degradation during bootstrap.
--- ═══════════════════════════════════════════════════════════════════════
 
 local settings_ok, settings = pcall(require, "core.settings")
 if settings_ok and not settings:is_plugin_enabled("lazygit") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- GUARD — EXECUTABLE
 --
 -- Checks if lazygit is available on PATH. Tries platform module
 -- first (cached detection), falls back to vim.fn.executable.
 -- Returns empty spec if lazygit is not installed (silent skip).
--- ═══════════════════════════════════════════════════════════════════════
 
 local platform_ok, platform = pcall(require, "core.platform")
 
@@ -96,12 +44,10 @@ end
 
 if not has_lazygit then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SAFE REQUIRES
 --
 -- Icons loaded via pcall with fallback table. Ensures keymaps
 -- display correctly even during bootstrap.
--- ═══════════════════════════════════════════════════════════════════════
 
 local icons_ok, icons = pcall(require, "core.icons")
 
@@ -124,13 +70,11 @@ end
 ---@type table
 local gi = icons.git or {}
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SNACKS LAZYGIT WRAPPER
 --
 -- Creates safe closures for Snacks.lazygit calls. Each closure
 -- validates that Snacks and Snacks.lazygit are available before
 -- invoking the method. Shows a warning if not.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Create a safe Snacks.lazygit caller.
 ---
@@ -168,17 +112,13 @@ local function lazygit(method)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
 	"folke/snacks.nvim",
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- KEYMAPS
-	-- ═══════════════════════════════════════════════════════════════════
 
 	keys = {
 		{

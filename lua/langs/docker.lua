@@ -13,68 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.lua                Lua language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/docker.lua — Docker & Compose language support                    ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("docker") → {} if off       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "dockerfile" /               │    ║
---- ║  │             "yaml.docker-compose"):                              │    ║
---- ║  │  ├─ LSP          dockerls (Dockerfile intelligence)              │    ║
---- ║  │  │               docker_compose_language_service (Compose)       │    ║
---- ║  │  ├─ Formatter    — (none, handled by LSP)                        │    ║
---- ║  │  ├─ Linter       hadolint (Dockerfile best-practice linter)      │    ║
---- ║  │  ├─ Treesitter   dockerfile parser                               │    ║
---- ║  │  ├─ DAP          — (not applicable)                              │    ║
---- ║  │  └─ Extras       — (none)                                        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ BUILD     b  Build image           t  Tag image              │    ║
---- ║  │  ├─ RUN       r  Run container                                   │    ║
---- ║  │  ├─ PUSH      p  Push image                                      │    ║
---- ║  │  ├─ STATUS    s  docker ps             i  Images list            │    ║
---- ║  │  │            v  Volumes list          n  Networks list          │    ║
---- ║  │  ├─ EXEC      e  Exec into container   l  Logs (follow)          │    ║
---- ║  │  ├─ COMPOSE   u  Compose up            d  Compose down           │    ║
---- ║  │  │            c  Compose commands (picker)                       │    ║
---- ║  │  ├─ CLEANUP   x  Prune (picker)                                  │    ║
---- ║  │  └─ DOCS      h  Documentation (browser)                         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymap scope:                                                   │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  Dockerfile-only:  b (build), r (run), p (push), t (tag) │    │    ║
---- ║  │  │  Shared (both ft): s, i, e, l, v, n, u, d, c, x, h      │     │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType dockerfile):                        ║
---- ║  • colorcolumn=120, textwidth=120 (Dockerfile line length)               ║
---- ║  • tabstop=4, shiftwidth=4        (standard indentation)                 ║
---- ║  • expandtab=true                 (spaces, never tabs)                   ║
---- ║  • commentstring="# %s"          (shell-style comments)                  ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • Dockerfile, Containerfile → dockerfile                                ║
---- ║  • Dockerfile.*, Containerfile.* → dockerfile (multi-stage)              ║
---- ║  • docker-compose.yml/yaml, compose.yml/yaml → yaml.docker-compose       ║
---- ║  • .dockerignore → gitignore                                             ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Docker support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("docker") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -82,31 +29,25 @@ local icons = require("core.icons")
 ---@type string Docker Nerd Font icon (trailing whitespace stripped)
 local docker_icon = icons.lang.docker:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUPS
 --
 -- Registers the <leader>l group label for Docker and Compose buffers.
 -- Both groups are buffer-local and only visible in their respective filetypes.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("dockerfile", "Docker", docker_icon)
 keys.lang_group("yaml.docker-compose", "Docker Compose", docker_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CONSTANTS
 --
 -- Shared constants used throughout the module.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type string[] Filetypes that receive shared Docker keymaps
 local docker_fts = { "dockerfile", "yaml.docker-compose" }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the docker CLI is available in PATH.
 ---
@@ -176,12 +117,10 @@ local function compose_cmd()
 	return "docker compose"
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — BUILD / RUN / PUSH / TAG
 --
 -- Image lifecycle operations. These keymaps are only available in
 -- Dockerfile buffers (not in docker-compose YAML files).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Build a Docker image from the current Dockerfile.
 ---
@@ -261,12 +200,10 @@ keys.lang_map("dockerfile", "n", "<leader>lt", function()
 	end)
 end, { desc = docker_icon .. " Tag image" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — STATUS / INSPECT
 --
 -- Container, image, volume and network inspection commands.
 -- Available in both Dockerfile and docker-compose buffers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show running containers with formatted output.
 ---
@@ -357,13 +294,11 @@ keys.lang_map(docker_fts, "n", "<leader>ln", function()
 	vim.cmd.terminal("docker network ls")
 end, { desc = docker_icon .. " Networks" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — COMPOSE
 --
 -- Docker Compose lifecycle operations.
 -- Available in both Dockerfile and docker-compose buffers.
 -- Uses `compose_cmd()` to auto-detect the compose file.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start all services in detached mode with build.
 ---
@@ -427,12 +362,10 @@ keys.lang_map(docker_fts, "n", "<leader>lc", function()
 	)
 end, { desc = docker_icon .. " Compose commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CLEANUP
 --
 -- Docker resource pruning with a safety picker to prevent accidental
 -- deletion of important resources.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Prune unused Docker resources.
 ---
@@ -469,11 +402,9 @@ keys.lang_map(docker_fts, "n", "<leader>lx", function()
 	)
 end, { desc = docker_icon .. " Prune" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to Docker reference documentation via the system browser.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open Docker documentation in the system browser.
 ---
@@ -504,7 +435,6 @@ keys.lang_map(docker_fts, "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Docker-specific alignment presets for mini.align:
@@ -512,7 +442,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -544,7 +473,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -552,15 +480,11 @@ end
 -- parts (servers, linters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin                                 │ How it lazy-loads for Docker                 │
--- ├────────────────────────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig                         │ opts merge (servers added on require)        │
 -- │ mason.nvim                             │ opts merge (tools added to ensure_installed) │
 -- │ nvim-lint                              │ opts merge (linters_by_ft.dockerfile)        │
 -- │ nvim-treesitter                        │ opts merge (parsers added to ensure_installed│
--- └────────────────────────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Docker
 return {
@@ -569,7 +493,6 @@ return {
 	--                                    hover, diagnostics)
 	-- docker_compose_language_service:   Compose YAML intelligence (service
 	--                                    names, volumes, networks)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -620,7 +543,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures dockerls, docker_compose_language_service and hadolint are
 	-- installed via Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -636,7 +558,6 @@ return {
 	-- hadolint: Dockerfile best-practice linter (Haskell-based, very strict).
 	-- Checks for common anti-patterns like `apt-get` without `--no-install-recommends`,
 	-- missing `WORKDIR`, pinning versions, etc.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -650,7 +571,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- dockerfile: syntax highlighting, folding, text objects for
 	--             Dockerfile instructions (FROM, RUN, COPY, etc.)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

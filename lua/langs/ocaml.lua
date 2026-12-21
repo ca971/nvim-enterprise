@@ -13,83 +13,15 @@
 ---@see langs.haskell            Haskell language support (functional programming peer)
 ---@see langs.rust               Rust language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/ocaml.lua — OCaml language support                                ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("ocaml") → {} if off        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "ocaml"):                    │    ║
---- ║  │  ├─ LSP          ocamllsp (via opam, conditional on opam avail)  │    ║
---- ║  │  │               Completions, diagnostics, code lens, refactor   │    ║
---- ║  │  ├─ Formatter    ocamlformat (conform.nvim, conditional)         │    ║
---- ║  │  ├─ Treesitter   ocaml parser                                    │    ║
---- ║  │  └─ Build tool   dune (build, test, exec, clean, fmt, promote)   │    ║
---- ║  │                  opam (package manager)                          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run (dune exec / ocaml fallback)                │    ║
---- ║  │  │            R  Run with arguments                              │    ║
---- ║  │  ├─ BUILD     b  Dune build            l  Dune clean             │    ║
---- ║  │  ├─ TEST      t  Dune test                                       │    ║
---- ║  │  ├─ REPL      c  OCaml REPL (utop preferred)                     │    ║
---- ║  │  ├─ TOOLS     s  Switch .ml ↔ .mli                               │    ║
---- ║  │  │            p  Opam commands picker                            │    ║
---- ║  │  │            d  Dune commands picker                            │    ║
---- ║  │  └─ DOCS      i  Project info           h  Documentation picker  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Opam commands picker:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  Install…       → opam install <pkg>                     │    │    ║
---- ║  │  │  Remove…        → opam remove <pkg>                      │    │    ║
---- ║  │  │  Update         → opam update                            │    │    ║
---- ║  │  │  Upgrade        → opam upgrade                           │    │    ║
---- ║  │  │  List installed → opam list                              │    │    ║
---- ║  │  │  Switch list    → opam switch list                       │    │    ║
---- ║  │  │  Show env       → opam env                               │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Dune commands picker:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  build · test · clean · exec . · fmt · promote           │    │    ║
---- ║  │  │  init project…  (prompts for name)                       │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType ocaml):                             ║
---- ║  • colorcolumn=80, textwidth=80    (OCaml community standard)            ║
---- ║  • tabstop=2, shiftwidth=2         (OCaml standard indentation)          ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • commentstring="(* %s *)"        (OCaml block comment)                 ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Conditional tooling (opam-dependent):                                   ║
---- ║  • ocamllsp:    only configured if `opam` is in $PATH                    ║
---- ║  • ocamlformat: only configured if `ocamlformat` is in $PATH             ║
---- ║  • Mason tools: only added to ensure_installed if `opam` is available    ║
---- ║  This allows OCaml support without requiring the full opam ecosystem     ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .ml, .mli            → ocaml (source + interface)                     ║
---- ║  • .mll, .mly           → ocaml (ocamllex + ocamlyacc)                   ║
---- ║  • dune, dune-project   → dune                                           ║
---- ║  • dune-workspace       → dune                                           ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if OCaml support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("ocaml") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -97,22 +29,18 @@ local icons = require("core.icons")
 ---@type string OCaml Nerd Font icon (trailing whitespace stripped)
 local ocaml_icon = icons.lang.ocaml:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for OCaml buffers.
 -- The group is buffer-local and only visible when filetype == "ocaml".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("ocaml", "OCaml", ocaml_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Dune availability check, notification, command execution, and
 -- generic picker utility. All functions are module-local and not
 -- exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the `dune` build tool is available in `$PATH`.
 ---
@@ -205,13 +133,11 @@ local function run_picker(prompt, actions)
 	)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — BUILD / RUN
 --
 -- Project execution and compilation via dune.
 -- Falls back to raw `ocaml` interpreter for standalone scripts
 -- when dune is not available.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current OCaml project or file.
 ---
@@ -269,11 +195,9 @@ keys.lang_map("ocaml", "n", "<leader>lb", function()
 	run_dune("build", true)
 end, { desc = icons.dev.Build .. " Dune build" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST / CLEAN
 --
 -- Test execution and build artifact cleanup via dune.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the test suite via `dune test`.
 ---
@@ -291,12 +215,10 @@ keys.lang_map("ocaml", "n", "<leader>ll", function()
 	run_dune("clean")
 end, { desc = ocaml_icon .. " Dune clean" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL / NAVIGATION
 --
 -- Interactive REPL (prefers utop over ocaml) and .ml ↔ .mli
 -- file switching for interface/implementation pairs.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open an OCaml REPL in a terminal split.
 ---
@@ -344,12 +266,10 @@ keys.lang_map("ocaml", "n", "<leader>ls", function()
 	end
 end, { desc = ocaml_icon .. " Switch .ml/.mli" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — OPAM / DUNE COMMANDS
 --
 -- Comprehensive pickers for opam (package management) and dune
 -- (build system) operations, presented via vim.ui.select().
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the opam commands picker.
 ---
@@ -406,12 +326,10 @@ keys.lang_map("ocaml", "n", "<leader>ld", function()
 	run_picker("Dune:", actions)
 end, { desc = ocaml_icon .. " Dune commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- OCaml toolchain info display and curated documentation links
 -- for the OCaml ecosystem.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show OCaml toolchain and environment information.
 ---
@@ -478,7 +396,6 @@ keys.lang_map("ocaml", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers OCaml-specific alignment presets for mini.align:
@@ -486,7 +403,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -518,7 +434,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -526,15 +441,12 @@ end
 -- parts (servers, formatters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for OCaml                  │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts fn (ocamllsp added if opam available)  │
 -- │ mason.nvim         │ opts fn (tools added if opam available)     │
 -- │ conform.nvim       │ opts fn (ocamlformat if binary available)   │
 -- │ nvim-lint          │ NOT used (ocamllsp provides all diagnostics)│
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: OCaml tooling is conditionally configured based on opam
 -- availability. The `opts` functions (not tables) check for opam
@@ -546,7 +458,6 @@ end
 -- • opam absent   → only treesitter parser, no LSP or formatter
 -- • ocamlformat available → conform formatter configured
 -- • ocamlformat absent   → no formatter (LSP formatting only)
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for OCaml
 return {
@@ -560,7 +471,6 @@ return {
 	--
 	-- Uses `opts` as a function (not table) to conditionally add the
 	-- server at config time.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = function(_, opts)
@@ -619,7 +529,6 @@ return {
 	-- Tools:
 	--   • ocaml-lsp    — OCaml Language Server (ocamllsp)
 	--   • ocamlformat  — opinionated OCaml code formatter
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = function(_, opts)
@@ -637,7 +546,6 @@ return {
 	-- ocamlformat: opinionated OCaml code formatter.
 	-- Configured via `.ocamlformat` file in the project root.
 	-- Only added to conform when the binary is available.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -653,7 +561,6 @@ return {
 	-- ocaml: syntax highlighting, folding, text objects, indentation.
 	-- OCaml's complex syntax (pattern matching, functors, module types,
 	-- polymorphic variants, GADTs) benefits from treesitter parsing.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

@@ -14,73 +14,6 @@
 ---@see core.utils File/directory existence helpers
 ---@see users.user_manager User namespace manager (list, info, exists)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  core/health.lua — :checkhealth nvimenterprise                           ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Health Check Pipeline (9 sections, sequential)                  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Section 1 ─ Neovim Version                                      │    ║
---- ║  │  │  • Minimum version gate (>= 0.10.0 required)                  │    ║
---- ║  │  │  • Latest features check (>= 0.11.0 recommended)              │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Section 2 ─ Platform                                            │    ║
---- ║  │  │  • OS, arch, config dir detection                             │    ║
---- ║  │  │  • Environment flags (SSH, WSL, Docker, Proxmox, GUI)         │    ║
---- ║  │  │  • True color (24-bit) support                                │    ║
---- ║  │  │  • Essential tools inventory (git, rg, fd, node, etc.)        │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Section 3 ─ Settings                                            │    ║
---- ║  │  │  • Root settings.lua existence                                │    ║
---- ║  │  │  • Active user identification                                 │    ║
---- ║  │  │  • Settings structure validation (via core.security)          │    ║
---- ║  │  │  • Colorscheme, languages, AI, LazyVim extras reporting       │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Section 4 ─ User Namespaces                                     │    ║
---- ║  │  │  • List all user namespaces with features (settings/keymaps)  │    ║
---- ║  │  │  • Validate active user exists on disk                        │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Section 5 ─ Plugins                                             │    ║
---- ║  │  │  • lazy.nvim stats (total, loaded, startup time)              │    ║
---- ║  │  │  • Explicitly disabled plugins listing                        │    ║
---- ║  │  │  • Critical plugins availability check                        │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Section 6 ─ Languages                                           │    ║
---- ║  │  │  • Config file existence for each enabled language            │    ║
---- ║  │  │  • Available vs enabled language comparison                   │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Section 7 ─ LSP                                                 │    ║
---- ║  │  │  • Active LSP clients with buffer attachment counts           │    ║
---- ║  │  │  • Mason registry: installed packages inventory               │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Section 8 ─ Log                                                 │    ║
---- ║  │  │  • Log file existence and size                                │    ║
---- ║  │  │  • Large file warning (> 1 MB)                                │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Section 9 ─ Keymaps                                             │    ║
---- ║  │  │  • Core keymap system initialization status                   │    ║
---- ║  │  │  • FileType autocmd registration check                        │    ║
---- ║  │  │  • which-key integration status                               │    ║
---- ║  │  │  • Registry stats (global + language-specific)                │    ║
---- ║  │  │  • Language group registration audit                          │    ║
---- ║  │  │  • Prefix conflict detection                                  │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Error handling:                                                         ║
---- ║  • Each section is independently guarded with pcall                      ║
---- ║  • A failing section does not prevent subsequent sections from running   ║
---- ║  • Severity levels: error (fatal), warn (degraded), ok (pass), info      ║
---- ║                                                                          ║
---- ║  Usage:                                                                  ║
---- ║    :checkhealth nvimenterprise                                           ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • No eager loading: all modules loaded via pcall on demand              ║
---- ║  • Minimal side-effects: read-only introspection                         ║
---- ║  • Sorted output for deterministic, scannable reports                    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 ---@class HealthModule
 ---@field check fun() Run all health check sections
 local M = {}
@@ -89,13 +22,11 @@ local M = {}
 ---@type table
 local health = vim.health
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPER WRAPPERS
 --
 -- Thin wrappers around vim.health.* for consistent signatures
 -- and optional advice parameters. These simplify call sites and
 -- allow future interception (e.g., logging health results).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Report an informational line (neutral, no pass/fail).
 ---@param msg string Message to display
@@ -131,13 +62,11 @@ local function error_msg(msg, advice)
 	health.error(msg, advice)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SECTION 1: NEOVIM VERSION
 --
 -- Validates the running Neovim version against minimum requirements.
 -- NvimEnterprise requires >= 0.10.0 (hard gate) and recommends
 -- >= 0.11.0 for latest features (vim.uv, native snippets, etc.).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check Neovim version against minimum and recommended thresholds.
 ---@return nil
@@ -162,14 +91,12 @@ local function check_neovim()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SECTION 2: PLATFORM
 --
 -- Validates platform detection results and checks availability of
 -- essential external tools. Git is the only hard requirement; all
 -- others are optional but enhance the experience (rg for search,
 -- fd for file finding, node/npm for LSP servers, etc.).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- External tools to check for availability.
 --- Each entry: `{ executable_name, description_if_missing }`.
@@ -235,13 +162,11 @@ local function check_platform()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SECTION 3: SETTINGS
 --
 -- Validates the settings system: root settings.lua existence,
 -- active user resolution, structure validation via core.security,
 -- and reports key configuration choices (colorscheme, languages, AI).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check settings system integrity and report configuration choices.
 ---@return nil
@@ -306,13 +231,11 @@ local function check_settings()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SECTION 4: USER NAMESPACES
 --
 -- Validates user namespace integrity: lists all namespaces with their
 -- features (settings, keymaps, plugins), checks the active user exists,
 -- and reports missing directories.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check user namespace integrity and active user validity.
 ---@return nil
@@ -360,14 +283,12 @@ local function check_users()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SECTION 5: PLUGINS
 --
 -- Validates the plugin ecosystem: lazy.nvim stats, startup time,
 -- explicitly disabled plugins, and critical plugin availability.
 -- Critical plugins are those without which the editor experience
 -- is significantly degraded (LSP, treesitter, completion, etc.).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Plugins considered critical for a functional NvimEnterprise setup.
 --- Missing critical plugins produce warnings (not errors) because
@@ -445,13 +366,11 @@ local function check_plugins()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SECTION 6: LANGUAGES
 --
 -- Validates language configuration files: checks that each enabled
 -- language has a corresponding lua/langs/<lang>.lua file, and reports
 -- the full inventory of available vs enabled language configs.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check language configuration file existence and inventory.
 ---@return nil
@@ -490,13 +409,11 @@ local function check_languages()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SECTION 7: LSP
 --
 -- Reports active LSP clients and their buffer attachments, plus
 -- Mason registry inventory. This section is most useful when run
 -- with a file open (LSP clients attach lazily on BufReadPost).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check active LSP clients and Mason package inventory.
 ---@return nil
@@ -537,13 +454,11 @@ local function check_lsp()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SECTION 8: LOG
 --
 -- Checks the NvimEnterprise log file existence and size.
 -- Large log files (> 1 MB) indicate either verbose logging or
 -- a long-running session without log rotation.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check log file existence and size.
 ---@return nil
@@ -565,7 +480,6 @@ local function check_log()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SECTION 9: KEYMAPS
 --
 -- Comprehensive audit of the keymap system: initialization status,
@@ -577,7 +491,6 @@ end
 -- the same mode and reports cases where one LHS is a strict prefix
 -- of another (e.g., `<leader>g` vs `<leader>gd`), which can cause
 -- unexpected delays or shadowing in which-key.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Audit the keymap system: initialization, registry, language groups, conflicts.
 ---@return nil
@@ -734,13 +647,11 @@ local function check_keymaps()
 	if conflicts == 0 then ok("No prefix conflicts detected") end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MAIN ENTRY POINT
 --
 -- Called by Neovim when the user runs `:checkhealth nvimenterprise`.
 -- Executes all 9 sections sequentially. Each section is self-contained
 -- and independently guarded against failures.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run all NvimEnterprise health check sections.
 ---

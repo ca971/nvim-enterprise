@@ -15,69 +15,6 @@
 ---@see core.class OOP base class (Class:extend)
 ---@see core.logger Structured logging utility
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  config/plugin_manager.lua — Central plugin spec collector               ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  PluginManager (singleton, Class-based)                          │    ║
---- ║  │                                                                  │    ║
---- ║  │  collect_specs() assembles ALL lazy.nvim specs in order:         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Step 1 ─ Disabled overrides                                     │    ║
---- ║  │  │  • settings.plugins.disabled → { repo, enabled = false }      │    ║
---- ║  │  │  • Must come first: lazy.nvim processes disables early        │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Step 2 ─ Colorscheme specs                                      │    ║
---- ║  │  │  • Delegated to config.colorscheme_manager:specs()            │    ║
---- ║  │  │  • Includes active + fallback colorschemes                    │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Step 3 ─ Plugin categories                                      │    ║
---- ║  │  │  • plugins.ui, plugins.editor, plugins.code, etc.             │    ║
---- ║  │  │  • Each category is an { import = "plugins.<cat>" }           │    ║
---- ║  │  │  • Skipped if directory doesn't exist or has no .lua files    │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Step 4 ─ Language modules                                       │    ║
---- ║  │  │  • Only enabled languages (settings.languages.enabled)        │    ║
---- ║  │  │  • Each langs/<lang>.lua is required and its specs merged     │    ║
---- ║  │  │  • Disabled languages are never loaded (zero cost)            │    ║
---- ║  │  │  • Module cache cleared before require (hot-reload safe)      │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Step 5 ─ User namespace plugins                                 │    ║
---- ║  │  │  • users/<active_user>/plugins/ directory                     │    ║
---- ║  │  │  • Added as { import = "users.<name>.plugins" }               │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Step 6 ─ LazyVim extras (bootstrap-safe)                        │    ║
---- ║  │  │  • LazyVim/LazyVim added as lazy dependency                   │    ║
---- ║  │  │  • Bootstrap mode: no extras imported (files don't exist)     │    ║
---- ║  │  │  • Normal mode: each extra added as { import = extra }        │    ║
---- ║  │  │  • Custom loaders from plugins.lazyvim_extras/                │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Result: flat list of specs + imports for lazy.setup()           │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Language loading strategy:                                              ║
---- ║  • langs/*.lua files are NOT imported via { import = "langs" }           ║
---- ║  • Instead, each file is individually required with pcall                ║
---- ║  • This allows filtering by settings.languages.enabled                   ║
---- ║  • Files starting with "_" are ignored (templates, helpers)              ║
---- ║  • Module cache is cleared before require (package.loaded[modpath]=nil)  ║
---- ║  • This ensures fresh evaluation (important after settings changes)      ║
---- ║                                                                          ║
---- ║  Bootstrap handling (LazyVim extras):                                    ║
---- ║  • On first launch, LazyVim plugin directory doesn't exist               ║
---- ║  • Only the LazyVim dependency is added (for cloning)                    ║
---- ║  • Extras are NOT imported (their files don't exist yet)                 ║
---- ║  • User is notified to restart after installation completes              ║
---- ║  • On second launch, extras are fully loaded                             ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Singleton pattern: only one instance per session                      ║
---- ║  • Directory existence checked before import (avoids lazy.nvim errors)   ║
---- ║  • Disabled languages never touched (zero I/O, zero require)             ║
---- ║  • Structured logging at every decision point (debug + info + warn)      ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local Class = require("core.class")
 local utils = require("core.utils")
 local platform = require("core.platform")
@@ -85,9 +22,7 @@ local Logger = require("core.logger")
 
 local log = Logger:for_module("config.plugin_manager")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CLASS DEFINITION
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@class PluginManager : Class
 local PluginManager = Class:extend("PluginManager")
@@ -106,9 +41,7 @@ PluginManager.CATEGORIES = {
 	"plugins.misc",
 }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CONSTRUCTOR
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Initialize the PluginManager instance.
 --- Loads settings reference and prepares the specs accumulator.
@@ -118,9 +51,7 @@ function PluginManager:init()
 	self._specs = {}
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- INTERNAL HELPERS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check if a dot-separated import path has a corresponding directory
 --- containing at least one `.lua` file.
@@ -149,13 +80,11 @@ function PluginManager:_is_lazyvim_installed()
 	return vim.uv.fs_stat(lazyvim_path) ~= nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SPEC BUILDERS
 --
 -- Each _build_* method returns a list of lazy.nvim spec tables.
 -- They are called sequentially by collect_specs() and their results
 -- are concatenated into a single flat list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Build import entries for default plugin categories.
 ---
@@ -380,9 +309,7 @@ function PluginManager:_build_colorscheme_specs()
 	return cs_manager:specs()
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PUBLIC API
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Collect all plugin specs for lazy.nvim.
 ---
@@ -421,12 +348,10 @@ function PluginManager:collect_specs()
 	return self._specs
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SINGLETON
 --
 -- Only one PluginManager instance exists per session. The singleton
 -- is created on first require and reused thereafter.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type PluginManager
 local _instance

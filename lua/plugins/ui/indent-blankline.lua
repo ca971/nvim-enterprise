@@ -11,93 +11,17 @@
 ---@see config.colorscheme_manager ColorScheme autocmd triggers highlight refresh
 ---@see plugins.treesitter         Treesitter scope detection for indent guides
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/ui/indent-blankline.lua — Indentation guide system              ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  indent-blankline.nvim v3 (lukas-reineke/indent-blankline.nvim)  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Indent Styles (4 modes, cycleable at runtime):                  │    ║
---- ║  │  ├─ rainbow  🌈  8 semantic colors blended at 75% toward bg      │    ║
---- ║  │  ├─ muted    🌫️   Comment color blended at 85% (subtle)          │    ║
---- ║  │  ├─ mono     ▏   Comment color blended at 70% (visible)          │    ║
---- ║  │  └─ off      🚫  Guide chars invisible (fg = bg)                 │    ║
---- ║  │                                                                  │    ║
---- ║  │  Visual Layer:                                                   │    ║
---- ║  │  ├─ 8 IndentRainbow{1..8} highlight groups                       │    ║
---- ║  │  ├─ Colors derived from active colorscheme (with fallbacks)      │    ║
---- ║  │  ├─ Scope highlight (IblScope) from Function fg                  │    ║
---- ║  │  ├─ Scope start/end underlines                                   │    ║
---- ║  │  ├─ Whitespace highlight (IblWhitespace) from NonText fg         │    ║
---- ║  │  └─ All colors refreshed on every ColorScheme event              │    ║
---- ║  │                                                                  │    ║
---- ║  │  Scope Detection:                                                │    ║
---- ║  │  ├─ Powered by treesitter (native IBL v3 integration)            │    ║
---- ║  │  ├─ show_start = true, show_end = false                          │    ║
---- ║  │  ├─ show_exact_scope = true                                      │    ║
---- ║  │  └─ Excludes top-level wrappers (source_file, program, etc.)     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Color Blending:                                                 │    ║
---- ║  │  ├─ blend(color, bg, factor) mixes toward background             │    ║
---- ║  │  ├─ 0.0 = original color, 1.0 = fully background                 │    ║
---- ║  │  └─ Ensures guides never overpower actual code                   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Rainbow Color Sources (mapped to 8 semantic groups):            │    ║
---- ║  │  ├─ DiagnosticError  → IndentRainbow1                            │    ║
---- ║  │  ├─ DiagnosticWarn   → IndentRainbow2                            │    ║
---- ║  │  ├─ String           → IndentRainbow3                            │    ║
---- ║  │  ├─ DiagnosticInfo   → IndentRainbow4                            │    ║
---- ║  │  ├─ Special          → IndentRainbow5                            │    ║
---- ║  │  ├─ Constant         → IndentRainbow6                            │    ║
---- ║  │  ├─ Statement        → IndentRainbow7                            │    ║
---- ║  │  └─ Type             → IndentRainbow8                            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Commands:                                                       │    ║
---- ║  │  ├─ :IndentToggle    Toggle guides on/off (per-buffer)           │    ║
---- ║  │  ├─ :IndentStyle [s] Set or cycle style (rainbow→muted→mono→off) │    ║
---- ║  │  ├─ :IndentScope     Toggle scope highlighting (per-buffer)      │    ║
---- ║  │  └─ :IndentInfo      Show current style, filetype, shiftwidth    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps:                                                        │    ║
---- ║  │  ├─ <leader>uG  Toggle indent guides                             │    ║
---- ║  │  ├─ <leader>uO  Cycle indent style                               │    ║
---- ║  │  └─ <leader>uo  Toggle scope highlighting                        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Autocmds:                                                       │    ║
---- ║  │  ├─ ColorScheme  → re-apply all highlights + deferred refresh    │    ║
---- ║  │  └─ BufReadPost  → auto-disable on files > 10,000 lines          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Exclusions:                                                     │    ║
---- ║  │  ├─ buftypes: terminal, nofile, quickfix, prompt                 │    ║
---- ║  │  └─ filetypes: 40+ (dashboards, explorers, plugin UIs,           │    ║
---- ║  │     help, telescope, git, DAP, markup, etc.)                     │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Defensive Design:                                                       ║
---- ║  • pcall on nvim_get_hl — safe color extraction with fallbacks           ║
---- ║  • pcall on ibl.debounced_refresh — API may vary between versions        ║
---- ║  • pcall on ibl.setup_buffer — safe disable in large files               ║
---- ║  • Tokyo Night palette as ultimate color fallback                        ║
---- ║  • blend() handles any valid hex input (with or without #)               ║
---- ║  • Large file guard at 10,000 lines prevents performance degradation     ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("indent_blankline") then return {} end
 
 local icons = require("core.icons")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- STATE & CONSTANTS
 --
 -- Runtime state for the current indent style and static configuration.
 -- The style is global (not per-buffer) — changing it affects all buffers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Available indent style modes.
 --- • `rainbow`: 8 semantic colors blended toward background
@@ -144,13 +68,11 @@ local RAINBOW_GROUPS = {
 ---@type integer
 local MAX_LINES = 10000
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- COLOR UTILITIES
 --
 -- Low-level color extraction and blending functions.
 -- Used by apply_highlights() to derive guide colors from the active
 -- colorscheme with fallbacks to Tokyo Night palette.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Extract a color attribute from an existing highlight group.
 ---
@@ -198,7 +120,6 @@ local function blend(hex, bg_hex, factor)
 	)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HIGHLIGHT MANAGEMENT
 --
 -- Defines and applies all custom highlight groups used by IBL.
@@ -211,7 +132,6 @@ end
 --   Scope:      IblScope, IblScopeStart, IblScopeEnd (3 groups)
 --   Whitespace: IblWhitespace           (1 group)
 --   (+ IblScopeStart/End cleared in "off" mode = 13 total)
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Source highlight groups for rainbow color derivation.
 --- Each entry maps a semantic highlight group to a fallback color
@@ -288,13 +208,11 @@ local function apply_highlights()
 	set_hl(0, "IblWhitespace", { fg = ws, nocombine = true })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IBL REFRESH HELPER
 --
 -- Triggers a debounced refresh of indent-blankline rendering.
 -- Wrapped in pcall because the internal debounced_refresh API
 -- may vary between IBL versions.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Safely refresh IBL rendering for a given buffer.
 ---@param bufnr? integer Buffer number (default: current buffer)
@@ -305,9 +223,7 @@ local function refresh_ibl(bufnr)
 	if ok then pcall(ibl.debounced_refresh, bufnr or 0) end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- NOTIFICATION HELPER
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Send a notification with the indent-blankline title.
 ---@param msg string Notification message
@@ -318,7 +234,6 @@ local function notify(msg, level)
 	vim.notify(msg, level or vim.log.levels.INFO, { title = "indent-blankline" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- USER COMMANDS
 --
 -- Registers 4 commands for runtime control:
@@ -326,7 +241,6 @@ end
 --   :IndentStyle   — Set or cycle style (with tab-completion)
 --   :IndentScope   — Toggle scope highlighting (per-buffer)
 --   :IndentInfo    — Show current configuration summary
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register all indent-blankline user commands.
 ---
@@ -401,7 +315,6 @@ local function setup_commands()
 	end, { desc = "NvimEnterprise: Show indent info" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- EXCLUSIONS
 --
 -- Filetypes where indent guides are distracting or meaningless.
@@ -410,7 +323,6 @@ end
 --
 -- Categories: dashboards, file explorers, plugin UIs, diagnostics,
 -- help/docs, telescope, notifications, git, misc tools, DAP, markup.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type string[] Filetypes excluded from indent guide rendering
 local excluded_filetypes = {
@@ -469,13 +381,11 @@ local excluded_filetypes = {
 	"",
 }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
 --
 -- Loaded on BufReadPost/BufNewFile — needs treesitter for scope detection.
 -- Highlight groups are applied before IBL setup so the groups exist
 -- when IBL references them in its configuration.
--- ═══════════════════════════════════════════════════════════════════════════
 
 return {
 	"lukas-reineke/indent-blankline.nvim",
@@ -483,9 +393,7 @@ return {
 	main = "ibl",
 	dependencies = { "nvim-treesitter/nvim-treesitter" },
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- KEYMAPS
-	-- ═══════════════════════════════════════════════════════════════════
 
 	keys = {
 		{ "<leader>uG", "<cmd>IndentToggle<CR>", desc = icons.ui.LineMiddle .. " Toggle indent guides" },
@@ -493,9 +401,7 @@ return {
 		{ "<leader>uo", "<cmd>IndentScope<CR>", desc = icons.ui.LineMiddle .. " Toggle scope" },
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
-	-- ═══════════════════════════════════════════════════════════════════
 
 	opts = {
 		-- ── Indent guides ─────────────────────────────────────────────
@@ -537,7 +443,6 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- CONFIG
 	--
 	-- Post-setup pipeline (5 steps):
@@ -546,7 +451,6 @@ return {
 	-- 3. Register user commands and keymaps
 	-- 4. ColorScheme autocmd for highlight refresh
 	-- 5. BufReadPost autocmd for large file auto-disable
-	-- ═══════════════════════════════════════════════════════════════════
 
 	config = function(_, opts)
 		-- ── Step 1: Apply highlights (groups must exist first) ────────

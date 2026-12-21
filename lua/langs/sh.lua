@@ -12,52 +12,12 @@
 ---@see core.mini-align-registry Alignment preset registration
 ---@see langs.lua                Lua language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/sh.lua — Shell (Bash / POSIX sh) language support                 ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("sh") → {} if off           │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = {"sh","bash"}):              │    ║
---- ║  │  ├─ LSP          bashls  (bash-language-server)                  │    ║
---- ║  │  ├─ Formatter    shfmt   (conform.nvim)                          │    ║
---- ║  │  ├─ Linter       shellcheck (nvim-lint)                          │    ║
---- ║  │  ├─ Treesitter   bash parser                                     │    ║
---- ║  │  ├─ DAP          bash-debug-adapter                              │    ║
---- ║  │  └─ Extras       auto chmod +x on save for *.sh files            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run file (bash/sh)    R  Run with trace (-x)    │    ║
---- ║  │  │            e  Execute line/selection in terminal              │    ║
---- ║  │  ├─ TEST      t  Run tests (bats)                                │    ║
---- ║  │  ├─ DEBUG     d  Debug (bash-debug-adapter / DAP)                │    ║
---- ║  │  ├─ REPL      c  Interactive shell                               │    ║
---- ║  │  ├─ INSPECT   i  ShellCheck wiki lookup                          │    ║
---- ║  │  └─ DOCS      h  Man page for word      s  Shell documentation   │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType sh/bash):                           ║
---- ║  • colorcolumn=80, textwidth=80   (Google Shell Style Guide)             ║
---- ║  • tabstop=4, shiftwidth=4        (common shell convention)              ║
---- ║  • expandtab=true                 (spaces, matching shfmt defaults)      ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ║                                                                          ║
---- ║  Auto chmod +x:                                                          ║
---- ║  • Files with *.sh extension are made executable after each save         ║
---- ║  • Only triggers if the file lacks execute permission                    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("sh") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -65,16 +25,12 @@ local icons = require("core.icons")
 ---@type string
 local sh_icon = (icons.lang.sh or icons.lang.bash or icons.lang.shell or icons.ui.Terminal or ""):gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("sh", "Shell", sh_icon)
 keys.lang_group("bash", "Shell", sh_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- DUAL-FILETYPE HELPER
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@param mode string|string[]
 ---@param lhs string
@@ -86,9 +42,7 @@ local function shell_map(mode, lhs, rhs, opts)
 	keys.lang_map("bash", mode, lhs, rhs, opts)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return string interpreter
 ---@private
@@ -112,9 +66,7 @@ local function has_shebang(filepath)
 	return first_line:match("^#!") ~= nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
--- ═══════════════════════════════════════════════════════════════════════════
 
 shell_map("n", "<leader>lr", function()
 	vim.cmd("silent! write")
@@ -132,9 +84,7 @@ shell_map("n", "<leader>lR", function()
 	vim.cmd.terminal(interp .. " -x " .. vim.fn.shellescape(file))
 end, { desc = sh_icon .. " Run with trace (set -x)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — EXECUTE
--- ═══════════════════════════════════════════════════════════════════════════
 
 shell_map("n", "<leader>le", function()
 	local line = vim.api.nvim_get_current_line():gsub("^%s+", "")
@@ -155,9 +105,7 @@ shell_map("v", "<leader>le", function()
 	end
 end, { desc = sh_icon .. " Execute selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL
--- ═══════════════════════════════════════════════════════════════════════════
 
 shell_map("n", "<leader>lc", function()
 	local interp = get_interpreter()
@@ -165,9 +113,7 @@ shell_map("n", "<leader>lc", function()
 	vim.cmd.terminal(interp)
 end, { desc = icons.ui.Terminal .. " REPL" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TESTING
--- ═══════════════════════════════════════════════════════════════════════════
 
 shell_map("n", "<leader>lt", function()
 	if vim.fn.executable("bats") == 0 then
@@ -191,9 +137,7 @@ shell_map("n", "<leader>lt", function()
 	vim.cmd.terminal("bats " .. vim.fn.shellescape(test_file))
 end, { desc = icons.dev.Test .. " Run tests (bats)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
--- ═══════════════════════════════════════════════════════════════════════════
 
 shell_map("n", "<leader>ld", function()
 	vim.cmd("silent! write")
@@ -205,9 +149,7 @@ shell_map("n", "<leader>ld", function()
 	dap.continue()
 end, { desc = icons.dev.Debug .. " Debug (DAP)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
--- ═══════════════════════════════════════════════════════════════════════════
 
 shell_map("n", "<leader>lh", function()
 	local word = vim.fn.expand("<cword>")
@@ -269,9 +211,7 @@ shell_map("n", "<leader>li", function()
 	end
 end, { desc = icons.diagnostics.Info .. " ShellCheck explain" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -298,11 +238,9 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- RUNTIME SETUP — FILETYPE, BUFFER OPTIONS, CHMOD, DAP
 --
 -- Runs at MODULE IMPORT TIME. Decoupled from any plugin lifecycle.
--- ═══════════════════════════════════════════════════════════════════════════
 
 -- ── 1. Buffer-local options ──────────────────────────────────────────────
 local sh_augroup = vim.api.nvim_create_augroup("ShellLang", { clear = true })
@@ -426,9 +364,7 @@ vim.api.nvim_create_autocmd("FileType", {
 	end,
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[]
 return {
@@ -473,7 +409,6 @@ return {
 	--   -bn    → allow binary ops to start a line
 	--   -sr    → space after redirect operators (> file → > file)
 	--   -ln bash → language dialect (bash, not posix)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		opts = {

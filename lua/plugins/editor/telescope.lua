@@ -11,114 +11,6 @@
 ---@see plugins.editor.persisted Session management (Telescope extension)
 ---@see plugins.editor.grug-far Project-wide search & replace (complementary)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/telescope.lua — Fuzzy finder & picker engine             ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  telescope.nvim                                                  │    ║
---- ║  │                                                                  │    ║
---- ║  │  • Fuzzy finder for files, grep, buffers, LSP, git, and more     │    ║
---- ║  │  • Native C FZF sorter via telescope-fzf-native (fastest)        │    ║
---- ║  │  • Enterprise UI-select interception (replaces vim.ui.select)    │    ║
---- ║  │  • 11 extensions loaded lazily on-demand                         │    ║
---- ║  │  • Ripgrep backend for all grep operations                       │    ║
---- ║  │  • Flex layout: auto-switches horizontal/vertical at 140 cols    │    ║
---- ║  │  • Picker cache: 10 previous pickers re-openable                 │    ║
---- ║  │                                                                  │    ║
---- ║  │  Extension ecosystem:                                            │    ║
---- ║  │  ├─ fzf-native       Native C FZF sorter (auto-loaded)           │    ║
---- ║  │  ├─ ui-select        Replace vim.ui.select (intercepted)         │    ║
---- ║  │  ├─ file-browser     File browser with CRUD operations           │    ║
---- ║  │  ├─ live-grep-args   Grep with raw ripgrep arguments             │    ║
---- ║  │  ├─ undo             Undo tree browser with delta diffs          │    ║
---- ║  │  ├─ frecency         Frequency × recency file sorting            │    ║
---- ║  │  ├─ zoxide           Smart directory jumping (z command)         │    ║
---- ║  │  ├─ lazy             Browse lazy.nvim installed plugins          │    ║
---- ║  │  ├─ luasnip          Browse and insert LuaSnip snippets          │    ║
---- ║  │  ├─ symbols          Unicode symbols, emoji, math, Nerd Font     │    ║
---- ║  │  └─ persisted        Git-branch-aware session browser            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Complements (does NOT replace):                                 │    ║
---- ║  │  ├─ <leader>rr  grug-far.nvim (search & REPLACE — project-wide)  │    ║
---- ║  │  ├─ <leader>/   Snacks grep (quick grep shortcut)                │    ║
---- ║  │  ├─ <leader>,   Snacks buffers (quick buffer shortcut)           │    ║
---- ║  │  ├─ <leader>:   Snacks command history (quick shortcut)          │    ║
---- ║  │  └─ <leader>ss  Aerial (symbol outline — different UX)           │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Loaded ONLY on cmd/keys (never at startup)                            ║
---- ║  • Extensions loaded lazily via pcall (no startup cost)                  ║
---- ║  • No require() in top-level scope (all deferred to opts/config)         ║
---- ║  • Extension configs use lazy functions to avoid early require           ║
---- ║  • Conditional extensions (zoxide, fd, delta) via executable check       ║
---- ║  • vim.fn.executable() cached at spec parse time (once)                  ║
---- ║  • Dependencies marked lazy = true where possible                        ║
---- ║  • Icons from core/icons.lua (single source of truth)                    ║
---- ║  • Borders derived from core/settings (float_border preference)          ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║                                                                          ║
---- ║    Files:                                                                ║
---- ║      <leader>ff    Find files (fd or find)                   (n)         ║
---- ║      <leader>fF    Find files (all, hidden + ignored)        (n)         ║
---- ║      <leader>fR    Recent files (oldfiles)                   (n)         ║
---- ║      <leader>fb    Open buffers (MRU sorted)                 (n)         ║
---- ║      <leader>fe    File browser (project root)               (n)         ║
---- ║      <leader>fE    File browser (current file dir)           (n)         ║
---- ║      <leader>fr    Recent files (frecency)                   (n)         ║
---- ║      <leader>fz    Zoxide directory jump                     (n)         ║
---- ║                                                                          ║
---- ║    Grep:                                                                 ║
---- ║      <leader>sg    Live grep (ripgrep)                       (n)         ║
---- ║      <leader>sG    Live grep with args (ripgrep flags)       (n)         ║
---- ║      <leader>sw    Grep word under cursor                    (n)         ║
---- ║      <leader>sw    Grep visual selection                     (v)         ║
---- ║      <leader>sb    Fuzzy search in current buffer            (n)         ║
---- ║                                                                          ║
---- ║    Git:                                                                  ║
---- ║      <leader>gc    Git commits (all)                         (n)         ║
---- ║      <leader>gC    Git commits (current buffer)              (n)         ║
---- ║      <leader>gb    Git branches                              (n)         ║
---- ║      <leader>gt    Git stash entries                         (n)         ║
---- ║                                                                          ║
---- ║    LSP:                                                                  ║
---- ║      <leader>ss    Document symbols (LSP)                    (n)         ║
---- ║      <leader>sS    Workspace symbols (LSP)                   (n)         ║
---- ║      <leader>sd    Buffer diagnostics                        (n)         ║
---- ║      <leader>sD    Workspace diagnostics                     (n)         ║
---- ║      <leader>si    LSP implementations                       (n)         ║
---- ║      <leader>sr    LSP references                            (n)         ║
---- ║                                                                          ║
---- ║    Vim internals:                                                        ║
---- ║      <leader>sH    Help tags                                 (n)         ║
---- ║      <leader>sM    Man pages                                 (n)         ║
---- ║      <leader>so    Vim options                               (n)         ║
---- ║      <leader>sk    Keymaps                                   (n)         ║
---- ║      <leader>sc    Command history                           (n)         ║
---- ║      <leader>sC    Commands                                  (n)         ║
---- ║      <leader>sa    Autocommands                              (n)         ║
---- ║      <leader>sh    Highlights                                (n)         ║
---- ║      <leader>sj    Jumplist                                  (n)         ║
---- ║      <leader>sl    Location list                             (n)         ║
---- ║      <leader>sq    Quickfix list                             (n)         ║
---- ║      <leader>sR    Resume last picker                        (n)         ║
---- ║      <leader>sp    Previous pickers (cached)                 (n)         ║
---- ║      <leader>sf    Filetypes                                 (n)         ║
---- ║      <leader>sT    Treesitter symbols                        (n)         ║
---- ║      <leader>s"    Registers                                 (n)         ║
---- ║      <leader>s'    Marks                                     (n)         ║
---- ║                                                                          ║
---- ║    Extensions:                                                           ║
---- ║      <leader>sG    Grep with args (live-grep-args)           (n)         ║
---- ║      <leader>su    Undo tree (telescope-undo)                (n)         ║
---- ║      <leader>sP    Lazy.nvim plugins (telescope-lazy)        (n)         ║
---- ║      <leader>sN    LuaSnip snippets (telescope-luasnip)      (n)         ║
---- ║      <leader>se    Symbols: emoji, math, nerd (telescope-symbols) (n)    ║
---- ║      <leader>qS    Sessions (telescope-persisted) — owned by persisted   ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("telescope") then return {} end
 
@@ -131,7 +23,6 @@ return {
 	version = false,
 	cmd = "Telescope",
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- ENTERPRISE-GRADE UI-SELECT INTERCEPTION
 	--
 	-- Replaces vim.ui.select at startup with zero cost.
@@ -142,7 +33,6 @@ return {
 	--
 	-- Result: Telescope only loads when a selection menu actually opens.
 	-- Cost at startup: 0.00ms (just a function assignment).
-	-- ═══════════════════════════════════════════════════════════════════
 	init = function()
 		---@diagnostic disable-next-line: duplicate-set-field
 		vim.ui.select = function(...)
@@ -152,13 +42,11 @@ return {
 		end
 	end,
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- KEYS — Native Telescope pickers
 	--
 	-- Organized by functional group: files, grep, git, LSP, vim internals.
 	-- Each keymap maps directly to a Telescope builtin picker.
 	-- Extension-specific keymaps are on their dependency specs below.
-	-- ═══════════════════════════════════════════════════════════════════
 	keys = {
 		-- ── Files ────────────────────────────────────────────────────
 		{ "<leader>ff", "<Cmd>Telescope find_files<CR>", desc = icons.ui.Search .. " Find files" },
@@ -210,7 +98,6 @@ return {
 		{ "<leader>s'", "<Cmd>Telescope marks<CR>", desc = icons.ui.BookMark .. " Marks" },
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- DEPENDENCIES — Strictly lazy-loaded
 	--
 	-- Each extension is a separate dependency spec with its own `keys`
@@ -219,7 +106,6 @@ return {
 	--
 	-- Pattern: keymap → load_extension() → vim.cmd("Telescope <ext>")
 	-- This ensures zero startup cost for unused extensions.
-	-- ═══════════════════════════════════════════════════════════════════
 	dependencies = {
 		{ "nvim-lua/plenary.nvim", lazy = true },
 
@@ -411,13 +297,11 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTS — Telescope configuration
 	--
 	-- Uses a function to defer require("telescope.actions") until
 	-- Telescope actually loads. No top-level requires — everything
 	-- is resolved inside the function at load time.
-	-- ═══════════════════════════════════════════════════════════════════
 
 	---@return table opts Complete Telescope setup options
 	opts = function()
@@ -663,13 +547,11 @@ return {
 		}
 	end,
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- CONFIG — Load Telescope and the FZF native extension
 	--
 	-- fzf-native is loaded unconditionally via pcall. If the C build
 	-- failed (e.g., no `make` on the system), it silently falls back
 	-- to the Lua-based sorter with no user-visible error.
-	-- ═══════════════════════════════════════════════════════════════════
 
 	---@param _ table Plugin spec (unused)
 	---@param opts table Resolved options from opts function above

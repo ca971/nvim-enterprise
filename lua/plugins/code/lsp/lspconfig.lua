@@ -14,100 +14,11 @@
 ---@see core.icons Icon provider (keymaps descriptions)
 ---@see core.utils Utility helpers (augroup factory)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/code/lsp/lspconfig.lua — LSP server configuration               ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Neovim 0.11+ Native LSP API                                     │    ║
---- ║  │                                                                  │    ║
---- ║  │  vim.lsp.config("*", defaults)                                   │    ║
---- ║  │  │  Global capabilities for ALL servers:                         │    ║
---- ║  │  │  • blink.cmp capabilities (if available)                      │    ║
---- ║  │  │  • Completion: snippets, preselect, insert-replace, tags      │    ║
---- ║  │  │  • Folding: line-folding-only for nvim-ufo compatibility      │    ║
---- ║  │  │  • NO server-specific settings here (delegated to langs/*)    │    ║
---- ║  │  │                                                               │    ║
---- ║  │  vim.lsp.config(name, opts)                                      │    ║
---- ║  │  │  Per-server config from enabled langs/*.lua:                  │    ║
---- ║  │  │  • Only servers from settings.languages.enabled               │    ║
---- ║  │  │  • Disabled languages never reach opts.servers                │    ║
---- ║  │  │  • Each lang file contributes its server(s) via opts merge    │    ║
---- ║  │  │                                                               │    ║
---- ║  │  vim.lsp.enable(name)                                            │    ║
---- ║  │  │  Lazy per-filetype activation:                                │    ║
---- ║  │  │  • Does NOT start any server immediately                      │    ║
---- ║  │  │  • Registers server for auto-start on matching FileType       │    ║
---- ║  │  │  • Example: enable("lua_ls") → starts only on .lua files      │    ║
---- ║  │  │  • If you never open .lua, lua_ls never runs                  │    ║
---- ║  │  │                                                               │    ║
---- ║  │  mason-lspconfig                                                 │    ║
---- ║  │  │  • automatic_installation = false                             │    ║
---- ║  │  │  • Each langs/*.lua manages its own Mason installation        │    ║
---- ║  │  │  • Prevents installation without prerequisites                │    ║
---- ║  │  │                                                               │    ║
---- ║  │  LspAttach (universal)                                           │    ║
---- ║  │  │  Applied to ALL servers on attach:                            │    ║
---- ║  │  │  ├─ Navigation: gd, gD, gi, gr, gy, gK, K                     │    ║
---- ║  │  │  ├─ Code actions: <leader>ca, <leader>cA, <leader>cr          │    ║
---- ║  │  │  ├─ Format: <leader>cf (conform fallback to LSP)              │    ║
---- ║  │  │  ├─ Diagnostics: <leader>cd, [d, ]d, [e, ]e, [w, ]w           │    ║
---- ║  │  │  ├─ Workspace: <leader>cw, <leader>cW                         │    ║
---- ║  │  │  ├─ Inlay hints: auto-enable + <leader>uh toggle              │    ║
---- ║  │  │  ├─ Code lens: auto-refresh + <leader>cl run                  │    ║
---- ║  │  │  ├─ Document highlight: CursorHold highlight/clear            │    ║
---- ║  │  │  └─ Semantic tokens: disabled for tailwindcss, cssls          │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Capability resolution order:                                            ║
---- ║  1. vim.lsp.protocol.make_client_capabilities() (Neovim defaults)        ║
---- ║  2. blink.cmp.get_lsp_capabilities() (if blink loaded)                   ║
---- ║  3. Manual completion fallback (if blink not available)                  ║
---- ║  4. Folding range (always added for nvim-ufo)                            ║
---- ║                                                                          ║
---- ║  Important design decision:                                              ║
---- ║  • vim.lsp.config("*") contains ONLY capabilities, no server settings    ║
---- ║  • Server-specific settings (Lua, Rust, Go, etc.) live in langs/*.lua    ║
---- ║  • This prevents global settings from conflicting with per-server ones   ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • BufReadPost/BufNewFile/BufWritePre loading (not VeryLazy)             ║
---- ║  • vim.lsp.enable() is inherently lazy per filetype                      ║
---- ║  • No server runs until its filetype is opened                           ║
---- ║  • mason-lspconfig defers to langs/*.lua for installation control        ║
---- ║  • Semantic tokens selectively disabled (perf for CSS servers)           ║
---- ║  • Document highlight uses per-buffer augroups (clean detach)            ║
---- ║                                                                          ║
---- ║  Global keymaps (buffer-local, set on LspAttach):                        ║
---- ║    gd            Goto Definition                             (n)         ║
---- ║    gD            Goto Declaration                            (n)         ║
---- ║    gi            Goto Implementation                         (n)         ║
---- ║    gr            References                                  (n)         ║
---- ║    gy            Goto Type Definition                        (n)         ║
---- ║    gK            Signature Help                              (n)         ║
---- ║    K             Hover                                       (n)         ║
---- ║    <C-k>         Signature Help                              (i)         ║
---- ║    <leader>ca    Code Action                                 (n,v)       ║
---- ║    <leader>cA    Source Action                                (n)        ║
---- ║    <leader>cr    Rename                                      (n)         ║
---- ║    <leader>cf    Format                                      (n,v)       ║
---- ║    <leader>cd    Line Diagnostics                            (n)         ║
---- ║    [d / ]d       Prev/Next Diagnostic                        (n)         ║
---- ║    [e / ]e       Prev/Next Error                             (n)         ║
---- ║    [w / ]w       Prev/Next Warning                           (n)         ║
---- ║    <leader>cw    Workspace Folders                           (n)         ║
---- ║    <leader>cW    Add Workspace Folder                        (n)         ║
---- ║    <leader>uh    Toggle Inlay Hints                          (n)         ║
---- ║    <leader>cl    Run Code Lens                               (n)         ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local settings = require("core.settings")
 local icons = require("core.icons")
 local augroup = require("core.utils").augroup
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CONSTANTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Servers for which semantic tokens are disabled.
 --- These servers produce noisy or conflicting semantic highlights
@@ -118,13 +29,11 @@ local semantic_tokens_disabled = { "tailwindcss", "cssls" }
 return {
 	"neovim/nvim-lspconfig",
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- LAZY LOADING STRATEGY
 	--
 	-- BufReadPost + BufNewFile: LSP must be ready before the user
 	-- starts editing. BufWritePre: ensures format-on-save works
 	-- even if the buffer was opened in an unusual way.
-	-- ═══════════════════════════════════════════════════════════════════
 	event = { "BufReadPost", "BufNewFile", "BufWritePre" },
 
 	dependencies = {
@@ -148,7 +57,6 @@ return {
 		local servers = opts.servers or {}
 		local server_names = vim.tbl_keys(servers)
 
-		-- ═══════════════════════════════════════════════════════════════
 		-- CAPABILITIES (global defaults for ALL servers)
 		--
 		-- Resolution order:
@@ -161,7 +69,6 @@ return {
 		-- Server settings live in their respective langs/*.lua files.
 		-- This prevents global settings from conflicting with
 		-- per-server configurations (e.g., Lua.runtime.version).
-		-- ═══════════════════════════════════════════════════════════════
 		local capabilities = vim.lsp.protocol.make_client_capabilities()
 
 		-- ── blink.cmp integration ────────────────────────────────────
@@ -203,7 +110,6 @@ return {
 			capabilities = capabilities,
 		})
 
-		-- ═══════════════════════════════════════════════════════════════
 		-- PER-SERVER CONFIGURATION (only enabled languages)
 		--
 		-- opts.servers only contains servers from enabled languages
@@ -212,24 +118,20 @@ return {
 		--
 		-- Each vim.lsp.config() call deep-merges with the global "*"
 		-- config above, so per-server settings override globals.
-		-- ═══════════════════════════════════════════════════════════════
 		for name, server_opts in pairs(servers) do
 			vim.lsp.config(name, server_opts)
 		end
 
-		-- ═══════════════════════════════════════════════════════════════
 		-- MASON-LSPCONFIG — Server binary installation
 		--
 		-- automatic_installation is disabled because each langs/*.lua
 		-- manages its own Mason installation with proper prerequisites
 		-- (e.g., cargo for rust-analyzer, npm for tsserver).
-		-- ═══════════════════════════════════════════════════════════════
 		local mason_ok, mason_lspconfig = pcall(require, "mason-lspconfig")
 		if mason_ok and #server_names > 0 then mason_lspconfig.setup({
 			automatic_installation = false,
 		}) end
 
-		-- ═══════════════════════════════════════════════════════════════
 		-- VIM.LSP.ENABLE — Register servers for lazy activation
 		--
 		-- This does NOT start any server immediately. Each server
@@ -239,17 +141,14 @@ return {
 		-- Example: vim.lsp.enable("lua_ls")
 		--   → lua_ls starts only when you open a .lua file
 		--   → if you never open .lua, lua_ls never runs
-		-- ═══════════════════════════════════════════════════════════════
 		if #server_names > 0 then vim.lsp.enable(server_names) end
 
-		-- ═══════════════════════════════════════════════════════════════
 		-- LSPATTACH — Universal keymaps & behavior
 		--
 		-- Applied to ALL servers when they attach to a buffer.
 		-- Buffer-local keymaps ensure they only work in LSP-enabled
 		-- buffers. Capability checks gate features like inlay hints,
 		-- code lens, and document highlight.
-		-- ═══════════════════════════════════════════════════════════════
 		vim.api.nvim_create_autocmd("LspAttach", {
 			group = augroup("LspGlobalAttach"),
 			desc = "LSP: keymaps, inlay hints, code lens, document highlight",

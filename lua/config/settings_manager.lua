@@ -17,74 +17,6 @@
 ---@see users.namespace Individual namespace abstraction (lock, meta, paths)
 ---@see config.colorscheme_manager Colorscheme application and commands
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  config/settings_manager.lua — High-level settings & user management     ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  SettingsManager (singleton, Class-based)                        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Orchestrates:                                                   │    ║
---- ║  │  ├─ User hot-swap at runtime (switch_user)                       │    ║
---- ║  │  │  1. Update active_user in root settings.lua                   │    ║
---- ║  │  │  2. Reload settings in memory                                 │    ║
---- ║  │  │  3. Re-apply Neovim options (deferred if special buffer)      │    ║
---- ║  │  │  4. Invalidate options cache                                  │    ║
---- ║  │  │  5. Load new user's keymaps                                   │    ║
---- ║  │  │  6. Apply new colorscheme                                     │    ║
---- ║  │  │  7. Record switch in metadata                                 │    ║
---- ║  │  │  8. Notify user                                               │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ User CRUD                                                    │    ║
---- ║  │  │  ├─ create_user(name, profile)                                │    ║
---- ║  │  │  ├─ delete_user(name)                                         │    ║
---- ║  │  │  ├─ list_users()                                              │    ║
---- ║  │  │  ├─ edit_user(name)                                           │    ║
---- ║  │  │  └─ edit_global_settings()                                    │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Vim Commands (21 commands)                                   │    ║
---- ║  │  │  ├─ :UserCreate <name> [profile]  Create namespace            │    ║
---- ║  │  │  ├─ :UserSwitch <name>            Hot-swap user               │    ║
---- ║  │  │  ├─ :UserDelete <name>            Delete namespace            │    ║
---- ║  │  │  ├─ :UserClone <src> <dst>        Clone namespace             │    ║
---- ║  │  │  ├─ :UserExport [name] [path]     Export to JSON              │    ║
---- ║  │  │  ├─ :UserImport <path> [name]     Import from JSON            │    ║
---- ║  │  │  ├─ :UserDiff [a] [b]             Compare settings            │    ║
---- ║  │  │  ├─ :UserLock <name>              Prevent deletion            │    ║
---- ║  │  │  ├─ :UserUnlock <name>            Allow deletion              │    ║
---- ║  │  │  ├─ :UserHealth [name]            Namespace health check      │    ║
---- ║  │  │  ├─ :UserStats                    Aggregate statistics        │    ║
---- ║  │  │  ├─ :UserList                     List all namespaces         │    ║
---- ║  │  │  ├─ :UserEdit [name]              Edit settings file          │    ║
---- ║  │  │  ├─ :UserInfo [name]              Detailed namespace info     │    ║
---- ║  │  │  ├─ :UserProfiles                 Available profiles          │    ║
---- ║  │  │  ├─ :Settings                     Open root settings.lua      │    ║
---- ║  │  │  └─ :SettingsReload               Reload settings from disk   │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Settings persistence                                         │    ║
---- ║  │  │  └─ _update_active_user_in_file (regex replace in .lua)       │    ║
---- ║  │  │                                                               │    ║
---- ║  │  ├─ Project auto-switch (.nvimuser)                              │    ║
---- ║  │  │  └─ Delegated to user_manager:setup_auto_switch()             │    ║
---- ║  │  │                                                               │    ║
---- ║  │  └─ Colorscheme commands                                         │    ║
---- ║  │     └─ Delegated to colorscheme_manager:register_commands()      │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Special buffer handling:                                                ║
---- ║  • When switching users from a special buffer (dashboard, lazy, mason),  ║
---- ║    options.setup() is deferred to the next BufEnter on a normal buffer   ║
---- ║  • Leader keys are updated immediately regardless of buffer type         ║
---- ║  • This prevents errors from setting buffer-local options on nofile bufs ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Singleton pattern: one instance per session                           ║
---- ║  • user_manager accessed via lazy getter (not stored)                    ║
---- ║  • All commands use pcall for error resilience                           ║
---- ║  • Interactive mode (vim.ui.select/input) when args are omitted          ║
---- ║  • Completion functions return relevant lists for tab-completion         ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local Class = require("core.class")
 local utils = require("core.utils")
 local platform = require("core.platform")
@@ -93,16 +25,12 @@ local Logger = require("core.logger")
 
 local log = Logger:for_module("config.settings_manager")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CLASS DEFINITION
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@class SettingsManager : Class
 local SettingsManager = Class:extend("SettingsManager")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CONSTRUCTOR
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Initialize the SettingsManager instance.
 --- Loads the core.settings reference for all subsequent operations.
@@ -111,9 +39,7 @@ function SettingsManager:init()
 	self._settings = require("core.settings")
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- INTERNAL HELPERS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Get the user_manager instance (lazy accessor).
 ---
@@ -209,13 +135,11 @@ function SettingsManager:_show_diff(name_a, name_b)
 	vim.notify(table.concat(lines, "\n"), vim.log.levels.INFO, { title = "NvimEnterprise — User Diff" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- USER MANAGEMENT
 --
 -- High-level user operations that orchestrate multiple subsystems:
 -- settings, options, keymaps, colorscheme, metadata, notifications.
 -- These are the methods called by Vim commands and external APIs.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Switch the active user at runtime (hot-swap).
 ---
@@ -443,7 +367,6 @@ function SettingsManager:edit_global_settings()
 	vim.cmd("edit " .. path)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- VIM COMMANDS
 --
 -- Registers all user management commands. Each command supports both
@@ -452,7 +375,6 @@ end
 -- where applicable.
 --
 -- Commands are registered once by config/init.lua after lazy.setup().
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register all user management and settings Vim commands.
 ---
@@ -939,12 +861,10 @@ function SettingsManager:register_commands()
 	log:debug("Registered all user management commands")
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SINGLETON
 --
 -- Only one SettingsManager instance exists per session. The singleton
 -- is created on first require and reused thereafter.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type SettingsManager
 local _instance

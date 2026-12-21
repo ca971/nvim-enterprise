@@ -11,71 +11,20 @@
 ---
 ---@see https://github.com/olimorris/persisted.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/persisted.lua — Session management (git-aware)           ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  persisted.nvim                                                  │    ║
---- ║  │                                                                  │    ║
---- ║  │  • Auto-save session on exit (per-directory + per-branch)        │    ║
---- ║  │  • Auto-restore session on startup (if no file args)             │    ║
---- ║  │  • Git branch awareness: each branch has its own session         │    ║
---- ║  │    main → session_main, feat/auth → session_feat-auth            │    ║
---- ║  │  • Telescope picker for session selection                        │    ║
---- ║  │  • Pre/post hooks: closes special buffers before save            │    ║
---- ║  │    (neo-tree, aerial, DAP UI, toggleterm, oil, trouble, etc.)    │    ║
---- ║  │  • Custom events: PersistedSave*, PersistedLoad*,                │    ║
---- ║  │    PersistedDelete*, PersistedToggle* for extensions             │    ║
---- ║  │  • Session toggle: pause/resume auto-saving                      │    ║
---- ║  │  • Manual save with vim.notify feedback                          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Complements:                                                    │    ║
---- ║  │  ├─ <leader>qq  Quit All (core keymap)                           │    ║
---- ║  │  ├─ harpoon     Per-file marks (different scope)                 │    ║
---- ║  │  ├─ telescope   Used as picker backend for session selection     │    ║
---- ║  │  └─ project.nvim Project detection (separate, complementary)     │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • VeryLazy loading (session restored before user interacts)             ║
---- ║  • Telescope extension loaded lazily via :Telescope persisted            ║
---- ║  • Special buffers closed before save (prevents stale state)             ║
---- ║  • Allowed dirs restrict session creation to real projects               ║
---- ║  • Icons from core/icons.lua (single source of truth)                    ║
---- ║  • Borders from core/icons.lua (single source of truth)                  ║
---- ║  • Git branch detection via vim.fn.system (no external deps)             ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║    <leader>qs   Load session for current dir (+ branch)      (n)         ║
---- ║    <leader>ql   Load last session (any dir)                  (n)         ║
---- ║    <leader>qw   Save current session manually                (n)         ║
---- ║    <leader>qd   Stop auto-saving (current session)           (n)         ║
---- ║    <leader>qt   Toggle auto-save on/off                      (n)         ║
---- ║    <leader>qS   Telescope session picker                     (n)         ║
---- ║    <leader>qD   Delete current session                       (n)         ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Persisted plugin is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("persisted") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 ---@type Icons
 local icons = require("core.icons")
 ---@type fun(name: string): integer
 local augroup = require("core.utils").augroup
 
--- ═══════════════════════════════════════════════════════════════════════
 -- HELPERS
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Get the current git branch name.
 --- Used for display in notifications. Actual branch-based session naming
@@ -179,14 +128,12 @@ end
 return {
 	"olimorris/persisted.nvim",
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- LAZY LOADING STRATEGY
 	--
 	-- VeryLazy ensures the session system initializes after core
 	-- plugins but before the user starts working. The smart
 	-- auto_load function handles startup restoration while
 	-- avoiding conflicts with the dashboard.
-	-- ═══════════════════════════════════════════════════════════════════
 	event = "VeryLazy",
 	cmd = {
 		"SessionToggle",
@@ -319,14 +266,12 @@ return {
 	opts = {
 		save_dir = vim.fn.expand(vim.fn.stdpath("data") .. "/sessions/"),
 
-		-- ═══════════════════════════════════════════════════════════════
 		-- AUTO BEHAVIOR
 		--
 		-- auto_save: persist session on VimLeavePre (never lose work).
 		-- auto_load: smart function that skips when the dashboard is
 		-- active, preventing the visual "flash" caused by restoring
 		-- buffers before the dashboard renders.
-		-- ═══════════════════════════════════════════════════════════════
 		auto_save = true,
 
 		--- Determine whether to auto-load a session on startup.
@@ -353,7 +298,6 @@ return {
 
 		on_autoload_no_session = nil,
 
-		-- ═══════════════════════════════════════════════════════════════
 		-- GIT BRANCH AWARENESS
 		--
 		-- Each git branch gets its own session file:
@@ -361,7 +305,6 @@ return {
 		--   ~/project (feat/auth)   → session_feat-auth
 		--   ~/project (fix/bug-123) → session_fix-bug-123
 		-- Switching branches automatically loads the correct session.
-		-- ═══════════════════════════════════════════════════════════════
 		use_git_branch = true,
 		follow_cwd = true,
 

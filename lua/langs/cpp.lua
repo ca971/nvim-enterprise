@@ -14,85 +14,15 @@
 ---@see langs.cmake                CMake support (shared cmake-tools.nvim)
 ---@see langs.rust                 Rust support (similar systems-level toolchain pattern)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/cpp.lua — C++ language support                                    ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("cpp") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Detection layers:                                               │    ║
---- ║  │  ├─ Compiler    g++ > clang++ > c++ (PATH-based resolution)      │    ║
---- ║  │  ├─ Build sys   Makefile / CMakeLists.txt (auto-detected)        │    ║
---- ║  │  ├─ Compile DB  compile_commands.json (root or build/)           │    ║
---- ║  │  └─ Filetype    .cpp .cxx .cc .hpp .hxx .hh → cpp                │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (lazy-loaded on ft = "cpp"):                          │    ║
---- ║  │  ├─ LSP         clangd (shared with C — background-index, tidy)  │    ║
---- ║  │  │              + clangd_extensions (AST, symbols, type hier.)   │    ║
---- ║  │  ├─ Formatter   clang-format (LLVM style, 4-space, 100-col)      │    ║
---- ║  │  ├─ Linter      cppcheck --language=c++ --std=c++20 (conditional)│    ║
---- ║  │  ├─ Treesitter  cpp · doxygen · make · cmake parsers             │    ║
---- ║  │  ├─ DAP         codelldb (via mason-nvim-dap)                    │    ║
---- ║  │  └─ CMake       cmake-tools.nvim (conditional on CMakeLists.txt) │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps (buffer-local, <leader>l group, 20 bindings):           │    ║
---- ║  │  ├─ COMPILE     r  Compile + run       R  Run with arguments     │    ║
---- ║  │  │              c  Compile (debug -g)   C  Compile (optimized)   │    ║
---- ║  │  │              b  Build (make)                                  │    ║
---- ║  │  ├─ NAVIGATE    s  Switch header/source (3-tier fallback)        │    ║
---- ║  │  ├─ INTEL       i  Symbol info          h  Man / cppreference    │    ║
---- ║  │  ├─ PREPROC     e  Preprocess (macros)  a  Assembly output       │    ║
---- ║  │  ├─ TEST/PROF   t  Run tests            p  Valgrind (memcheck)   │    ║
---- ║  │  ├─ TOOLS       o  compile_commands.json x  Clang-tidy fix       │    ║
---- ║  │  ├─ DEBUG       d  Debug (codelldb)                              │    ║
---- ║  │  └─ CMAKE       m  → CMake sub-group                             │    ║
---- ║  │     ├─ mc  Configure              mb  Build                      │    ║
---- ║  │     ├─ mr  Run                    ms  Select target              │    ║
---- ║  │     ├─ mk  Clean                  mt  Select build type          │    ║
---- ║  │     └─     (Debug/Release/RelWithDebInfo/MinSizeRel)             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Header/source switch strategy (3-tier fallback):                │    ║
---- ║  │  ├─ 1. :ClangdSwitchSourceHeader (clangd_extensions command)     │    ║
---- ║  │  ├─ 2. textDocument/switchSourceHeader (clangd LSP method)       │    ║
---- ║  │  └─ 3. Manual extension mapping (cpp↔hpp, cxx↔hxx, cc↔hh, etc.)  │    ║
---- ║  │                                                                  │    ║
---- ║  │  C++ vs C differences:                                           │    ║
---- ║  │  ├─ Standard: C++20 (vs C17)                                     │    ║
---- ║  │  ├─ Column limit: 100 (vs 80)                                    │    ║
---- ║  │  ├─ Header extensions: .hpp .hxx .hh (in addition to .h)         │    ║
---- ║  │  ├─ cppcheck: --language=c++ --std=c++20                         │    ║
---- ║  │  └─ cppreference browser search (C++ only)                       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Mini.align integration:                                         │    ║
---- ║  │  ├─ Preset: cpp_struct (align struct/class member declarations)  │    ║
---- ║  │  └─ <leader>aL  Align C++ struct                                 │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (set on FileType cpp):                                   ║
---- ║  • 4 spaces, expandtab        (LLVM style indentation)                   ║
---- ║  • colorcolumn=100             (modern C++ convention)                   ║
---- ║  • treesitter foldexpr         (foldmethod=expr, foldlevel=99)           ║
---- ║                                                                          ║
---- ║  clangd flags (shared with langs/c.lua):                                 ║
---- ║  • --background-index · --clang-tidy · --header-insertion=iwyu           ║
---- ║  • --completion-style=detailed · --function-arg-placeholders             ║
---- ║  • --fallback-style=llvm                                                 ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if C++ support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("cpp") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -100,22 +30,18 @@ local icons = require("core.icons")
 ---@type string C++ Nerd Font icon (trailing whitespace stripped)
 local cpp_icon = icons.lang.cpp:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group as " C++" in which-key for cpp buffers.
 -- All lang_map() calls below bind into this group.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("cpp", "C++", cpp_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS — COMPILER DETECTION
 --
 -- C++ compilation requires a compiler on the system PATH. This helper
 -- detects the best available C++ compiler in preference order:
 -- g++ (most common on Linux) → clang++ (macOS default) → c++ (POSIX alias).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the best available C++ compiler.
 ---
@@ -151,7 +77,6 @@ local function notify_no_cxx()
 	vim.notify("No C++ compiler found (g++, clang++, c++)", vim.log.levels.ERROR, { title = "C++" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — COMPILE & RUN
 --
 -- Single-file compilation and execution using C++20 standard.
@@ -165,7 +90,6 @@ end
 --
 -- Output binary: same name as source file without extension
 -- (e.g. main.cpp → main)
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Compile and immediately run the current file.
 ---
@@ -275,7 +199,6 @@ keys.lang_map("cpp", "n", "<leader>lb", function()
 	vim.cmd.terminal("make")
 end, { desc = icons.dev.Build .. " Build (make)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — NAVIGATION
 --
 -- Header/source switching using a 3-tier fallback strategy.
@@ -290,7 +213,6 @@ end, { desc = icons.dev.Build .. " Build (make)" })
 -- ├─ .hxx ↔ .cxx, .cpp
 -- ├─ .hh  ↔ .cc, .cpp
 -- └─ .h   ↔ .cpp, .cxx, .cc, .c
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Switch between header and source files.
 ---
@@ -350,14 +272,12 @@ keys.lang_map("cpp", "n", "<leader>ls", function()
 	end
 end, { desc = cpp_icon .. " Switch header/source" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CODE INTELLIGENCE
 --
 -- Symbol information and documentation lookup.
 -- C++ adds cppreference.com browser search as an alternative to
 -- man pages, since the C++ standard library documentation is
 -- best served by cppreference.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show symbol information under cursor.
 ---
@@ -414,12 +334,10 @@ keys.lang_map("cpp", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Man / cppreference" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — PREPROCESSING & ASSEMBLY
 --
 -- Low-level inspection tools for understanding the C++ compilation
 -- pipeline. Uses C++20 standard for both preprocessing and assembly.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Preprocess the current file (expand all macros, includes, templates).
 ---
@@ -463,7 +381,6 @@ keys.lang_map("cpp", "n", "<leader>la", function()
 	)
 end, { desc = cpp_icon .. " Assembly output" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TESTING & PROFILING
 --
 -- Test execution and memory analysis. Identical to C module but with
@@ -474,7 +391,6 @@ end, { desc = cpp_icon .. " Assembly output" })
 -- ├─ CTest             → ctest in build/ (if CTestTestfile.cmake exists)
 -- ├─ Makefile           → make test (if Makefile exists)
 -- └─ None              → error notification
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run tests using the best available test runner.
 ---
@@ -534,12 +450,10 @@ keys.lang_map("cpp", "n", "<leader>lp", function()
 	vim.cmd.terminal("valgrind --leak-check=full --show-reachable=yes --track-origins=yes " .. vim.fn.shellescape(output))
 end, { desc = icons.ui.Bug .. " Valgrind (memory check)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- Development utilities: compile_commands.json generation and
 -- clang-tidy automated fixes. Shared patterns with langs/c.lua.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Generate `compile_commands.json` for clangd LSP.
 ---
@@ -592,14 +506,12 @@ keys.lang_map("cpp", "n", "<leader>lx", function()
 	vim.cmd.terminal(string.format("clang-tidy --fix %s %s", compile_db, vim.fn.shellescape(file)))
 end, { desc = cpp_icon .. " Clang-tidy fix" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via codelldb (LLVM debug adapter).
 -- Requires a binary compiled with `-g` (debug symbols).
 -- After loading, all core DAP keymaps work:
 -- <leader>dc, <leader>db, <leader>di, <leader>do, F5, F9, etc.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start or continue a DAP debug session.
 ---
@@ -618,14 +530,12 @@ keys.lang_map("cpp", "n", "<leader>ld", function()
 	dap.continue()
 end, { desc = icons.dev.Debug .. " Debug (codelldb)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CMAKE SUB-GROUP
 --
 -- CMake project management keymaps under <leader>lm prefix.
 -- Integrates with cmake-tools.nvim when available, falls back to
 -- direct cmake CLI commands otherwise.
 -- Shared pattern with langs/c.lua — both register cmake-tools.nvim.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- CMake sub-group placeholder (which-key group header).
 keys.lang_map("cpp", "n", "<leader>lm", function() end, {
@@ -713,7 +623,6 @@ keys.lang_map("cpp", "n", "<leader>lmt", function()
 	end
 end, { desc = icons.ui.List .. " Build type" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers C++-specific alignment presets when mini.align is available.
@@ -726,7 +635,6 @@ end, { desc = icons.ui.List .. " Build type" })
 --   int         count;
 --   std::string name;
 --   double      value;
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -758,7 +666,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -769,9 +676,7 @@ end
 -- cmake-tools, codelldb). lazy.nvim's opts merge handles deduplication.
 --
 -- Loading strategy:
--- ┌─────────────────────┬─────────────────────────────────────────────┐
 -- │ Plugin              │ How it lazy-loads for C++                   │
--- ├─────────────────────┼─────────────────────────────────────────────┤
 -- │ nvim-lspconfig      │ opts merge (clangd added to servers)        │
 -- │ clangd_extensions   │ ft = { "c", "cpp", "objc", "objcpp" }      │
 -- │ mason.nvim          │ opts merge (tools added to ensure_installed)│
@@ -780,12 +685,10 @@ end
 -- │ nvim-treesitter     │ opts merge (parsers added to ensure_install)│
 -- │ cmake-tools.nvim    │ ft + cond (only if CMakeLists.txt exists)   │
 -- │ mason-nvim-dap      │ opts merge (codelldb to ensure_installed)   │
--- └─────────────────────┴─────────────────────────────────────────────┘
 --
 -- NOTE: clangd server configuration is shared with langs/c.lua.
 -- lazy.nvim deep-merges opts tables, so the same server config
 -- works for both C and C++ without conflict.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for C++
 return {
@@ -795,7 +698,6 @@ return {
 	-- and compile_commands.json settings.
 	--
 	-- See langs/c.lua for detailed flag documentation.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -853,7 +755,6 @@ return {
 	-- ── CLANGD EXTENSIONS (shared with C) ──────────────────────────────
 	-- Provides AST visualization, symbol info, type hierarchy, and
 	-- memory usage reports. See langs/c.lua for icon configuration.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"p00f/clangd_extensions.nvim",
 		lazy = true,
@@ -890,7 +791,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────
 	-- Ensures clang-format and codelldb are installed and managed
 	-- by Mason. Shared with langs/c.lua — lazy.nvim deduplicates.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -908,7 +808,6 @@ return {
 	--
 	-- If a `.clang-format` file exists in the project root, it takes
 	-- precedence over the inline style configuration.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -935,7 +834,6 @@ return {
 	--
 	-- Enabled checks: warning, style, performance, portability.
 	-- Suppressed: missingIncludeSystem (noisy with system headers).
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -965,7 +863,6 @@ return {
 	-- doxygen: doc comment highlighting (/** ... */ and /// style)
 	-- make:    Makefile syntax highlighting
 	-- cmake:   CMakeLists.txt syntax highlighting
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -982,7 +879,6 @@ return {
 	-- cmake-tools.nvim: integrated CMake project management.
 	-- See langs/c.lua for detailed configuration documentation.
 	-- lazy.nvim deduplicates shared specs.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"Civitasv/cmake-tools.nvim",
 		lazy = true,
@@ -1016,7 +912,6 @@ return {
 	-- ── DAP — CODELLDB ADAPTER ─────────────────────────────────────────
 	-- Ensures codelldb is installed via Mason. Shared with langs/c.lua.
 	-- After loading, all core DAP keymaps work in C++ files.
-	-- ────────────────────────────────────────────────────────────────────
 	{
 		"jay-babu/mason-nvim-dap.nvim",
 		optional = true,

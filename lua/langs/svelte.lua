@@ -13,80 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.solidity            Solidity language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/svelte.lua — Svelte language support                              ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("svelte") → {} if off       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "svelte"):                   │    ║
---- ║  │  ├─ LSP          svelte-language-server (completions, diag)      │    ║
---- ║  │  ├─ Formatter    prettier (with svelte plugin)                   │    ║
---- ║  │  ├─ Linter       eslint_d (via nvim-lint)                        │    ║
---- ║  │  ├─ Treesitter   svelte parser (syntax + folding)                │    ║
---- ║  │  ├─ DAP          js adapter (via mason-nvim-dap)                 │    ║
---- ║  │  └─ Extras       SvelteKit detection · commands picker           │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ DEV       r  Dev server (npm/pnpm/yarn/bun run dev)          │    ║
---- ║  │  │            R  Build (production)                              │    ║
---- ║  │  │            p  Preview (production build)                      │    ║
---- ║  │  ├─ TEST      t  Run tests (vitest / playwright auto-detect)     │    ║
---- ║  │  ├─ CHECK     s  Svelte check (type diagnostics)                 │    ║
---- ║  │  │            l  Lint (eslint via npm script)                    │    ║
---- ║  │  ├─ COMMANDS  c  SvelteKit commands picker (11 actions)          │    ║
---- ║  │  ├─ DEBUG     d  Debug (JS DAP adapter)                          │    ║
---- ║  │  ├─ INFO      i  Package info (SvelteKit, runner, CWD)           │    ║
---- ║  │  └─ DOCS      h  Documentation browser (Svelte, SvelteKit,       │    ║
---- ║  │                  Tutorial, REPL)                                 │    ║
---- ║  │                                                                  │    ║
---- ║  │  Package runner auto-detection:                                  │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. pnpm-lock.yaml → pnpm                                │    │    ║
---- ║  │  │  2. yarn.lock      → yarn                                │    │    ║
---- ║  │  │  3. bun.lockb      → bun                                 │    │    ║
---- ║  │  │  4. fallback       → npm                                 │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  SvelteKit detection:                                            │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  Reads svelte.config.js and checks for @sveltejs/kit     │    │    ║
---- ║  │  │  import. Used for info display only — keymaps work       │    │    ║
---- ║  │  │  regardless of SvelteKit presence.                       │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Test runner auto-detection:                                     │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. vitest.config.ts/.js   → npm run test (vitest)       │    │    ║
---- ║  │  │  2. playwright.config.ts   → npm run test (playwright)   │    │    ║
---- ║  │  │  3. fallback               → <runner> test               │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType svelte):                            ║
---- ║  • colorcolumn=100, textwidth=100  (common Svelte convention)            ║
---- ║  • tabstop=2, shiftwidth=2         (2-space indentation)                 ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .svelte → svelte                                                      ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Svelte support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("svelte") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -94,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Svelte Nerd Font icon (trailing whitespace stripped)
 local svelte_icon = icons.lang.svelte:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Svelte buffers.
 -- The group is buffer-local and only visible when filetype == "svelte".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("svelte", "Svelte", svelte_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the Node.js package runner for the current project.
 ---
@@ -175,13 +106,11 @@ local function is_sveltekit()
 	return content:match("@sveltejs/kit") ~= nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEV / BUILD / PREVIEW
 --
 -- Development server, production build, and preview commands.
 -- All commands use the auto-detected package runner and delegate
 -- to npm scripts defined in `package.json`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start the Svelte development server.
 ---
@@ -210,12 +139,10 @@ keys.lang_map("svelte", "n", "<leader>lp", function()
 	vim.cmd.terminal(run_script("preview"))
 end, { desc = svelte_icon .. " Preview" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution with auto-detection of the test framework.
 -- Supports Vitest (unit) and Playwright (E2E).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the test suite with the auto-detected test runner.
 ---
@@ -241,13 +168,11 @@ keys.lang_map("svelte", "n", "<leader>lt", function()
 	vim.cmd.terminal(cmd)
 end, { desc = icons.dev.Test .. " Test" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CHECK / LINT
 --
 -- Type checking and static analysis.
 -- Svelte check provides TypeScript-level diagnostics for .svelte files.
 -- Lint runs the project's configured ESLint ruleset.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run `svelte-check` for type diagnostics.
 ---
@@ -270,13 +195,11 @@ keys.lang_map("svelte", "n", "<leader>ll", function()
 	vim.cmd.terminal(run_script("lint"))
 end, { desc = svelte_icon .. " Lint" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — COMMANDS PICKER
 --
 -- Unified command palette for Svelte/SvelteKit operations.
 -- Presents 11 actions including dev, build, test, lint, format,
 -- and package management commands.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the SvelteKit commands picker.
 ---
@@ -319,13 +242,11 @@ keys.lang_map("svelte", "n", "<leader>lc", function()
 	)
 end, { desc = svelte_icon .. " Commands" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via the JavaScript debug adapter.
 -- Uses the same JS DAP adapter as other web frameworks (React, Vue).
 -- The adapter is configured by mason-nvim-dap (ensure_installed: "js").
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start or continue a DAP debug session.
 ---
@@ -342,13 +263,11 @@ keys.lang_map("svelte", "n", "<leader>ld", function()
 	dap.continue()
 end, { desc = icons.dev.Debug .. " Debug (js)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — INFO / DOCUMENTATION
 --
 -- Project information and external documentation access.
 -- Info displays SvelteKit detection status, package runner, and CWD.
 -- Documentation links open in the system browser via `vim.ui.open()`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Display Svelte project information.
 ---
@@ -399,7 +318,6 @@ keys.lang_map("svelte", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Svelte-specific alignment presets for mini.align:
@@ -407,7 +325,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -439,7 +356,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -447,24 +363,19 @@ end
 -- parts (servers, formatters, linters, parsers, DAP adapter).
 --
 -- Loading strategy:
--- ┌──────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin               │ How it lazy-loads for Svelte                 │
--- ├──────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig       │ opts merge (svelte server added)            │
 -- │ mason.nvim           │ opts merge (svelte-ls + prettier + eslint)  │
 -- │ conform.nvim         │ opts merge (prettier for svelte)            │
 -- │ nvim-lint            │ opts merge (eslint_d for svelte)            │
 -- │ nvim-treesitter      │ opts merge (svelte parser ensured)          │
 -- │ mason-nvim-dap       │ opts merge (js adapter ensured)             │
--- └──────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Svelte
 return {
 	-- ── LSP SERVER ─────────────────────────────────────────────────────────
 	-- svelte: Svelte Language Server (completions, diagnostics, hover,
 	-- go-to-definition, TypeScript integration within .svelte files)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -509,7 +420,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures svelte-language-server, prettier, and eslint-lsp are
 	-- installed via Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -524,7 +434,6 @@ return {
 	-- ── FORMATTER ──────────────────────────────────────────────────────────
 	-- Prettier with the Svelte plugin for .svelte file formatting.
 	-- The plugin must be installed in the project: npm i -D prettier-plugin-svelte
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -538,7 +447,6 @@ return {
 	-- ── LINTER ─────────────────────────────────────────────────────────────
 	-- eslint_d: fast ESLint daemon (complements the LSP).
 	-- Requires eslint and eslint-plugin-svelte in the project.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -552,7 +460,6 @@ return {
 	-- ── TREESITTER PARSER ──────────────────────────────────────────────────
 	-- svelte: syntax highlighting, folding, indentation for .svelte files
 	-- (handles <script>, <style>, and template sections)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -565,7 +472,6 @@ return {
 	-- ── DAP (JavaScript debug adapter) ─────────────────────────────────────
 	-- Ensures the `js` DAP adapter is installed via Mason.
 	-- Used for debugging Svelte applications via the JS debug protocol.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"jay-babu/mason-nvim-dap.nvim",
 		optional = true,

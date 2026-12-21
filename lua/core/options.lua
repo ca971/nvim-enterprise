@@ -14,89 +14,20 @@
 ---@see plugins.ui.lualine Lualine respects laststatus set here
 ---@see plugins.ui.dashboard Dashboard triggers UI bar toggle set up here
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  core/options.lua — Neovim options from settings (vim.opt / vim.g)       ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Options (module table — setup function + dashboard UI logic)    │    ║
---- ║  │                                                                  │    ║
---- ║  │  M.setup() pipeline:                                             │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  1. Ensure required directories (cache/data/state)         │  │    ║
---- ║  │  │  2. Leaders (must be set before any keymap registration)   │  │    ║
---- ║  │  │  3. General options (encoding, mouse, clipboard)           │  │    ║
---- ║  │  │  4. Line numbers & cursor (number, relativenumber, etc.)   │  │    ║
---- ║  │  │  5. Tabs & indentation (tabstop, shiftwidth, expandtab)    │  │    ║
---- ║  │  │  6. Display (wrap, scrolloff, termguicolors, listchars)    │  │    ║
---- ║  │  │  7. Search (ignorecase, smartcase, inccommand)             │  │    ║
---- ║  │  │  8. Splits (splitright, splitbelow, splitkeep)             │  │    ║
---- ║  │  │  9. Files & backup (undofile, swapfile, shada)             │  │    ║
---- ║  │  │  10. Folding (treesitter foldexpr)                         │  │    ║
---- ║  │  │  11. Completion & grep (rg integration)                    │  │    ║
---- ║  │  │  12. Session & terminal shell                              │  │    ║
---- ║  │  │  13. GUI / Neovide settings (conditional)                  │  │    ║
---- ║  │  │  14. Performance (lazyredraw, vim.loader, SSH opts)        │  │    ║
---- ║  │  │  15. Provider disabling (perl, ruby, node, python)         │  │    ║
---- ║  │  │  16. Dashboard-aware UI bar toggle (autocommands)          │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Dashboard UI toggle system:                                     │    ║
---- ║  │  ├─ Scans visible windows to classify: dashboard / real / tool   │    ║
---- ║  │  ├─ Dashboard visible + no real buffers → HIDE bars (clean mode) │    ║
---- ║  │  ├─ Real buffer visible → SHOW bars (full mode)                  │    ║
---- ║  │  ├─ Tool windows only → SHOW bars                                │    ║
---- ║  │  ├─ Lookup tables for filetypes built once from settings         │    ║
---- ║  │  │  (hash maps for O(1) classification)                          │    ║
---- ║  │  ├─ Debounced schedule_update() prevents rapid flickering        │    ║
---- ║  │  └─ Events: BufEnter, WinEnter, FileType, WinClosed, VimEnter    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ All option values read from settings:get() — no hardcoded    │    ║
---- ║  │  │  values except sensible fallback defaults                     │    ║
---- ║  │  ├─ Leaders set FIRST (before any keymaps load) because Neovim   │    ║
---- ║  │  │  resolves <leader> at keymap definition time, not invocation  │    ║
---- ║  │  ├─ Provider disabling happens here (not in plugins/) because    │    ║
---- ║  │  │  it must run before any plugin loads                          │    ║
---- ║  │  ├─ Neovide settings gated behind platform.is_gui check          │    ║
---- ║  │  ├─ SSH optimization reduces visual overhead for remote sessions │    ║
---- ║  │  └─ setup() is idempotent — safe to call on settings reload      │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Lookup tables built once (lazy-init), cached with _lookup_tables_built║
---- ║  • Window scanner skips floating windows (relative ~= "")                ║
---- ║  • Debounced UI update prevents rapid BufEnter/WinEnter flickering       ║
---- ║  • vim.loader.enable() called here for earliest possible cache activation║
---- ║  • Provider globals set to 0 to skip provider detection entirely         ║
---- ║                                                                          ║
---- ║  Public API:                                                             ║
---- ║    M.setup()                           Apply all options from settings   ║
---- ║    M.setup_dashboard_ui_toggle()       Set up dashboard bar autocommands ║
---- ║    M.is_dashboard_filetype(ft)         Check if ft is a dashboard        ║
---- ║    M.is_tool_filetype(ft)              Check if ft is a tool/sidebar     ║
---- ║    M.is_float_command(cmd)             Check if cmd opens a float        ║
---- ║    M.invalidate_cache()                Clear lookup table cache          ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local settings = require("core.settings")
 local platform = require("core.platform")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- MODULE DEFINITION
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@class Options
 local M = {}
 
--- ═══════════════════════════════════════════════════════════════════════
 -- DASHBOARD UI — LOOKUP TABLES
 --
 -- Hash maps built once from settings arrays for O(1) filetype
 -- classification. Used by the window scanner to determine whether
 -- to show or hide UI bars (tabline, statusline, cmdheight).
 -- Lazy-initialized on first access, invalidated on settings reload.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Dashboard/start screen filetypes → hash map for O(1) lookup.
 ---@type table<string, boolean>
@@ -187,13 +118,11 @@ function M.invalidate_cache()
 	_lookup_tables_built = false
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- WINDOW SCANNER
 --
 -- Scans all visible (non-floating) windows in the current tabpage
 -- and classifies each by filetype. Used by the dashboard UI toggle
 -- to determine the correct bar visibility state.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Scan all visible windows in the current tabpage and classify them.
 ---
@@ -245,7 +174,6 @@ local function scan_visible_windows()
 	return result
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- UI BAR VISIBILITY
 --
 -- Determines and applies the correct UI bar state based on
@@ -253,7 +181,6 @@ end
 -- 1. Real buffer visible → SHOW bars (normal editing)
 -- 2. Dashboard only      → HIDE bars (clean startup screen)
 -- 3. Tool windows only   → SHOW bars (sidebar without file)
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Determine and apply the correct UI bar visibility.
 ---
@@ -283,13 +210,11 @@ local function update_ui_bars(target_showtabline, target_laststatus)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- DIRECTORY MANAGEMENT
 --
 -- Ensures all required subdirectories exist under cache/, data/,
 -- and state/ before any file I/O operations. Reads directory lists
 -- from settings.directories configuration.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Ensure all required cache/data/state directories exist.
 ---
@@ -314,14 +239,12 @@ local function ensure_directories()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- DASHBOARD UI TOGGLE
 --
 -- Autocommand-based system that automatically shows/hides the
 -- tabline, statusline, and cmdheight based on what's visible.
 -- Uses a debounced schedule to prevent rapid flickering during
 -- buffer/window transitions.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Set up autocommands for dashboard-aware UI bar toggling.
 ---
@@ -384,14 +307,12 @@ function M.setup_dashboard_ui_toggle()
 	})
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- MAIN SETUP
 --
 -- Applies all vim.opt and vim.g settings from the merged settings.
 -- Called once during bootstrap and can be re-called on user hot-swap.
 -- The order matters: leaders must be set before keymaps, providers
 -- must be disabled before plugins load, etc.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Apply all Neovim options derived from the merged settings.
 ---

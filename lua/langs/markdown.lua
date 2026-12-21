@@ -13,85 +13,15 @@
 ---@see langs.json               JSON language support (shared prettier)
 ---@see langs.yaml               YAML language support (frontmatter)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/markdown.lua — Markdown language support                          ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("markdown") → {} if off     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "markdown"):                 │    ║
---- ║  │  ├─ LSP          marksman (cross-reference, completion)          │    ║
---- ║  │  ├─ Formatter    prettier + markdownlint-cli2 + markdown-toc     │    ║
---- ║  │  ├─ Linter       markdownlint-cli2 (nvim-lint)                   │    ║
---- ║  │  ├─ Treesitter   markdown · markdown_inline · html · latex       │    ║
---- ║  │  │               yaml · toml · mermaid parsers                   │    ║
---- ║  │  └─ Extras       render-markdown · obsidian · markdown-preview   │    ║
---- ║  │                  mkdnflow · vim-table-mode · img-clip            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ PREVIEW   P  Browser (grip)        W  Live browser preview   │    ║
---- ║  │  │            R  Toggle render-markdown                          │    ║
---- ║  │  ├─ TOC       t  Navigate TOC           T  Insert TOC            │    ║
---- ║  │  │            G  Generate TOC (plugin)                           │    ║
---- ║  │  ├─ HEADING   +  Increase level         -  Decrease level        │    ║
---- ║  │  ├─ LINK      l  Insert link            I  Insert image          │    ║
---- ║  │  │            v  Paste image (clipboard) o  Follow link          │    ║
---- ║  │  ├─ TABLE     b  Insert table           M  Toggle table mode     │    ║
---- ║  │  │            a  Realign table                                   │    ║
---- ║  │  ├─ EDIT      x  Toggle checkbox        c  Insert code block     │    ║
---- ║  │  ├─ EXPORT    e  Export (pandoc)                                 │    ║
---- ║  │  ├─ DOCS      i  Document stats         h  Markdown cheat sheet  │    ║
---- ║  │  ├─ OBSIDIAN  O  Obsidian actions picker                         │    ║
---- ║  │  └─ MKDNFLOW  m  → Mkdnflow sub-group                            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Visual mode keymaps (<leader>l prefix):                         │    ║
---- ║  │  ├─ FORMAT    b  Bold (**…**)           i  Italic (*…*)          │    ║
---- ║  │  │            c  Inline code (`…`)       s  Strikethrough (~~…~~)│    ║
---- ║  │  └─ TABLE     a  Tableize selection                              │    ║
---- ║  │                                                                  │    ║
---- ║  │  Plugin integration matrix:                                      │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  render-markdown.nvim  inline decoration (headings, etc) │    │    ║
---- ║  │  │  markdown-preview.nvim live browser preview (hot-reload) │    │    ║
---- ║  │  │  obsidian.nvim         vault management (cond: .obsidian │    │    ║
---- ║  │  │  mkdnflow.nvim         navigation, links, lists, tables  │    │    ║
---- ║  │  │  vim-table-mode        table creation and editing        │    │    ║
---- ║  │  │  img-clip.nvim         paste images from clipboard       │    │    ║
---- ║  │  │  nvim-toc              auto-generate TOC                 │    │    ║
---- ║  │  │  follow-md-links.nvim  follow links with gf              │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType markdown + prose types):            ║
---- ║  • wrap=true, linebreak=true      (soft-wrap at word boundaries)         ║
---- ║  • conceallevel=2                 (hide markdown syntax)                 ║
---- ║  • textwidth=80, colorcolumn=80   (prose line length)                    ║
---- ║  • spell=true, spelllang=en_us    (spell checking enabled)               ║
---- ║  • formatoptions=tcroqnlj         (auto-format for prose)                ║
---- ║  • commentstring="<!-- %s -->"     (HTML comment syntax)                 ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .md                → markdown                                         ║
---- ║  • .mdx               → markdown.mdx                                     ║
---- ║  • .rmd               → rmd                                              ║
---- ║  • README, CHANGELOG  → markdown (no extension)                          ║
---- ║  • .markdownlint.*    → json                                             ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Markdown support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("markdown") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -99,22 +29,18 @@ local icons = require("core.icons")
 ---@type string Markdown Nerd Font icon (trailing whitespace stripped)
 local md_icon = icons.lang.markdown:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Markdown buffers.
 -- The group is buffer-local and only visible when filetype == "markdown".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("markdown", "Markdown", md_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Text insertion, selection wrapping, heading extraction, and TOC
 -- generation utilities. All functions are module-local and not
 -- exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Insert text at the cursor position on the current line.
 ---
@@ -205,14 +131,12 @@ local function extract_headings()
 	return headings
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — PREVIEW
 --
 -- Multiple preview strategies for different workflows:
 -- • grip: GitHub-flavored rendering in the browser (offline)
 -- • markdown-preview.nvim: live browser preview with hot-reload
 -- • render-markdown.nvim: inline decoration in the buffer
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Preview in browser with grip (GitHub-flavored rendering).
 ---
@@ -247,13 +171,11 @@ keys.lang_map("markdown", "n", "<leader>lR", "<cmd>RenderMarkdown toggle<cr>", {
 	desc = md_icon .. " Toggle render",
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TABLE OF CONTENTS
 --
 -- TOC generation and navigation using treesitter-parsed headings.
 -- Supports both interactive navigation (vim.ui.select) and
 -- inline insertion at cursor position.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Navigate the table of contents via `vim.ui.select`.
 ---
@@ -318,12 +240,10 @@ keys.lang_map("markdown", "n", "<leader>lG", "<cmd>TOC<cr>", {
 	desc = icons.ui.List .. " Generate TOC (plugin)",
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — HEADINGS
 --
 -- Increase and decrease heading levels (add/remove # prefix).
 -- Respects the h1–h6 range and handles non-heading lines.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Increase heading level (add `#`).
 ---
@@ -355,12 +275,10 @@ keys.lang_map("markdown", "n", "<leader>l-", function()
 	end
 end, { desc = md_icon .. " Decrease heading level" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — LINKS / IMAGES
 --
 -- Markdown link and image insertion, clipboard image pasting,
 -- and intelligent link following (URLs, anchors, relative files).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Insert a markdown link at cursor: `[text](url)`.
 ---
@@ -457,13 +375,11 @@ keys.lang_map("markdown", "n", "<leader>lo", function()
 	end
 end, { desc = icons.ui.ArrowRight .. " Follow link" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CHECKBOX / TASK
 --
 -- Toggle task list checkboxes between states:
 -- - [ ] (unchecked) ↔ - [x] (checked)
 -- Also converts plain list items and bare text to tasks.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Toggle checkbox on the current line.
 ---
@@ -490,12 +406,10 @@ keys.lang_map("markdown", "n", "<leader>lx", function()
 	if new_line and new_line ~= line then vim.api.nvim_set_current_line(new_line) end
 end, { desc = icons.ui.Check .. " Toggle checkbox" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TABLE
 --
 -- Markdown table creation with configurable dimensions and
 -- integration with vim-table-mode for live editing.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Create a markdown table with given dimensions.
 ---
@@ -566,12 +480,10 @@ keys.lang_map("markdown", "n", "<leader>la", "<cmd>TableModeRealign<cr>", {
 	desc = icons.ui.Table .. " Realign table",
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CODE BLOCK
 --
 -- Fenced code block insertion with language selection from a
 -- curated list of common programming languages.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Insert a fenced code block with language selector.
 ---
@@ -619,12 +531,10 @@ keys.lang_map("markdown", "n", "<leader>lc", function()
 	end)
 end, { desc = icons.ui.Code .. " Insert code block" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — EXPORT (PANDOC)
 --
 -- Document conversion via pandoc. Supports export to PDF, HTML,
 -- DOCX, LaTeX, reStructuredText, Org, and EPUB formats.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Convert the current file to another format using pandoc.
 ---
@@ -672,13 +582,11 @@ keys.lang_map("markdown", "n", "<leader>le", function()
 	end)
 end, { desc = icons.documents.File .. " Export (pandoc)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENT STATS
 --
 -- Comprehensive document statistics including word count, reading
 -- time, and structural element counts. Word count strips code
 -- blocks and HTML tags for accuracy.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show comprehensive document statistics.
 ---
@@ -759,13 +667,11 @@ keys.lang_map("markdown", "n", "<leader>li", function()
 	vim.notify(stats, vim.log.levels.INFO, { title = "Markdown" })
 end, { desc = icons.diagnostics.Info .. " Document stats" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — FORMATTING SHORTCUTS (VISUAL MODE)
 --
 -- Inline formatting wrappers for visual selections.
 -- Each keymap wraps the selected text with the corresponding
 -- markdown syntax characters.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Bold selection: wrap with `**`.
 keys.lang_map("markdown", "v", "<leader>lb", function()
@@ -795,12 +701,10 @@ keys.lang_map("markdown", "v", "<leader>la", ":Tableize<CR>", {
 	desc = icons.ui.Table .. " Tableize selection",
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — OBSIDIAN
 --
 -- Obsidian vault operations via obsidian.nvim.
 -- Degrades gracefully when outside a vault (no .obsidian directory).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open an action picker for all Obsidian vault operations.
 ---
@@ -843,11 +747,9 @@ keys.lang_map("markdown", "n", "<leader>lO", function()
 	)
 end, { desc = md_icon .. " Obsidian actions" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to the Markdown Guide cheat sheet.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open Markdown syntax cheat sheet in the browser.
 ---
@@ -858,14 +760,12 @@ keys.lang_map("markdown", "n", "<leader>lh", function()
 	vim.ui.open("https://www.markdownguide.org/cheat-sheet/")
 end, { desc = icons.ui.Note .. " Markdown cheat sheet" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — MKDNFLOW SUB-GROUP
 --
 -- Register <leader>lm as a visible sub-group in which-key.
 -- The empty function acts as a group placeholder; which-key
 -- intercepts the prefix and shows the sub-menu before the
 -- timeout fires. Actual mappings are set by mkdnflow.nvim.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Mkdnflow sub-group placeholder for which-key.
 keys.lang_map("markdown", "n", "<leader>lm", function() end, {
@@ -877,7 +777,6 @@ keys.lang_map("markdown", "n", "<leader>lmi", function() end, {
 	desc = icons.ui.Plus .. " Insert row/col",
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Markdown-specific alignment presets for mini.align:
@@ -885,7 +784,6 @@ keys.lang_map("markdown", "n", "<leader>lmi", function() end, {
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -917,13 +815,11 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- RUNTIME SETUP — FILETYPE, BUFFER OPTIONS
 --
 -- Runs at MODULE IMPORT TIME. Decoupled from any plugin lifecycle.
 -- Guarantees filetype detection and buffer options are active
 -- regardless of which plugins are loaded or their load order.
--- ═══════════════════════════════════════════════════════════════════════════
 
 -- ── 1. Filetype detection ────────────────────────────────────────────────
 vim.filetype.add({
@@ -981,7 +877,6 @@ vim.api.nvim_create_autocmd("FileType", {
 	end,
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -989,9 +884,7 @@ vim.api.nvim_create_autocmd("FileType", {
 -- parts (servers, formatters, linters, parsers, prose tools).
 --
 -- Loading strategy:
--- ┌────────────────────────────┬──────────────────────────────────────┐
 -- │ Plugin                     │ How it lazy-loads for Markdown       │
--- ├────────────────────────────┼──────────────────────────────────────┤
 -- │ nvim-lspconfig             │ opts merge (marksman server added)   │
 -- │ mason.nvim                 │ opts merge (tools → ensure_installed)│
 -- │ conform.nvim               │ opts merge (formatters_by_ft)        │
@@ -1006,15 +899,12 @@ vim.api.nvim_create_autocmd("FileType", {
 -- │ nvim-toc                   │ ft = "markdown" (true lazy load)    │
 -- │ toggle-checkbox.nvim       │ ft = "markdown" (true lazy load)    │
 -- │ follow-md-links.nvim       │ ft = "markdown" (true lazy load)    │
--- └────────────────────────────┴──────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[]
 return {
 	-- ── LSP SERVER ─────────────────────────────────────────────────────────
 	-- marksman: cross-file references, wiki-links, heading completion.
 	-- Filetype detection and buffer options are at module level above.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -1042,7 +932,6 @@ return {
 	--
 	-- FIX: removed `optional = true` (can prevent merge)
 	-- FIX: formatter config targets `prettier` (was `prettierd` — bug)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		opts = {
@@ -1067,7 +956,6 @@ return {
 
 	-- ── LINTER ─────────────────────────────────────────────────────────────
 	-- FIX: removed `optional = true`
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		opts = {

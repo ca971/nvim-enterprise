@@ -15,131 +15,6 @@
 ---@see https://github.com/yetone/avante.nvim
 ---@see https://github.com/ravitemer/mcphub.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/ai/avante.lua — AI coding assistant (multi-provider + MCP)      ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard chain (3-level):                                          │    ║
---- ║  │  ├─ plugins.avante.enabled = false  → return {}                  │    ║
---- ║  │  ├─ ai.enabled = false              → return {}                  │    ║
---- ║  │  └─ ai.avante.enabled = false       → return {}                  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Provider detection pipeline:                                    │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  1. ai.avante.provider (plugin-specific preference)        │  │    ║
---- ║  │  │  2. ai.provider (global AI preference)                     │  │    ║
---- ║  │  │  3. Auto-detect from env vars (priority order):            │  │    ║
---- ║  │  │     ANTHROPIC_API_KEY → claude                             │  │    ║
---- ║  │  │     OPENAI_API_KEY   → openai                              │  │    ║
---- ║  │  │     GEMINI_API_KEY   → gemini                              │  │    ║
---- ║  │  │     DEEPSEEK_API_KEY → deepseek                            │  │    ║
---- ║  │  │     DASHSCOPE_API_KEY → qwen                               │  │    ║
---- ║  │  │     GLM_API_KEY      → glm                                 │  │    ║
---- ║  │  │     MOONSHOT_API_KEY → kimi                                │  │    ║
---- ║  │  │  4. Fallback → ollama (no API key needed)                  │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Provider registry (8 providers):                                │    ║
---- ║  │  ┌─────────────┬──────────────────────┬───────────────────────┐  │    ║
---- ║  │  │ Provider    │ Model                │ Type                  │  │    ║
---- ║  │  ├─────────────┼──────────────────────┼───────────────────────┤  │    ║
---- ║  │  │ claude      │ claude-sonnet-4      │ Built-in (native)     │  │    ║
---- ║  │  │ openai      │ gpt-5                │ Built-in (native)     │  │    ║
---- ║  │  │ gemini      │ gemini-2.5-pro       │ Built-in (native)     │  │    ║
---- ║  │  │ deepseek    │ deepseek-chat        │ Vendor (OpenAI-compat)│  │    ║
---- ║  │  │ qwen        │ qwen-plus            │ Vendor (OpenAI-compat)│  │    ║
---- ║  │  │ glm         │ glm-5                │ Vendor (OpenAI-compat)│  │    ║
---- ║  │  │ kimi        │ kimi-2.5             │ Vendor (OpenAI-compat)│  │    ║
---- ║  │  │ ollama      │ qwen2.5-coder:7b     │ Vendor (local)        │  │    ║
---- ║  │  └─────────────┴──────────────────────┴───────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  MCP integration (via mcphub.nvim):                              │    ║
---- ║  │  ┌────────────────────────────────────────────────────────────┐  │    ║
---- ║  │  │  mcphub.nvim (optional dependency)                         │  │    ║
---- ║  │  │  ├─ custom_tools:  MCP tools injected into Avante          │  │    ║
---- ║  │  │  │  → AI can call tools (filesystem, fetch, github, etc.)  │  │    ║
---- ║  │  │  ├─ system_prompt: MCP server instructions appended        │  │    ║
---- ║  │  │  │  → AI knows which tools are available                   │  │    ║
---- ║  │  │  └─ Slash commands from MCP servers (/mcp_*)               │  │    ║
---- ║  │  │                                                            │  │    ║
---- ║  │  │  Without mcphub: Avante works normally (no tools)          │  │    ║
---- ║  │  │  With mcphub:    AI can read files, fetch URLs, query DBs  │  │    ║
---- ║  │  └────────────────────────────────────────────────────────────┘  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Runtime provider switching:                                     │    ║
---- ║  │  ├─ cycle_provider()   Rotates through PROVIDERS in order        │    ║
---- ║  │  │  (claude → openai → gemini → … → ollama → claude)             │    ║
---- ║  │  └─ select_provider()  Interactive picker (vim.ui.select)        │    ║
---- ║  │     Shows API key availability (✅/❌) per provider              │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║    <leader>aa   Toggle Avante chat panel              (n, v)             ║
---- ║    <leader>af   Focus Avante panel                    (n)                ║
---- ║    <leader>ar   Refresh Avante                        (n)                ║
---- ║    <leader>ae   Edit selection with AI                (n, v)             ║
---- ║    <leader>ac   Ask about code                        (n, v)             ║
---- ║    <leader>aR   Chat with repo context                (n)                ║
---- ║    <leader>ad   Show AI diff                          (n)                ║
---- ║    <leader>at   Cycle AI provider                     (n)                ║
---- ║    <leader>aT   Select AI provider (picker)           (n)                ║
---- ║    <leader>ah   Chat history                          (n)                ║
---- ║    <leader>aH   Avante help / commands                (n)                ║
---- ║                                                                          ║
---- ║  Internal keymaps (inside Avante windows):                               ║
---- ║    co/ct/ca/cb/cc   Diff resolution (ours/theirs/all/both/cursor)        ║
---- ║    ]x / [x          Next/previous diff                                   ║
---- ║    ]] / [[          Jump next/previous section                           ║
---- ║    <M-l>            Accept suggestion                                    ║
---- ║    <M-]> / <M-[>    Next/previous suggestion                             ║
---- ║    <CR> / <C-s>     Submit (normal / insert)                             ║
---- ║    A / a             Apply all / apply at cursor                         ║
---- ║    <Tab> / <S-Tab>  Switch sidebar windows                               ║
---- ║                                                                          ║
---- ║  Environment variables:                                                  ║
---- ║    ANTHROPIC_API_KEY   — Claude (Anthropic)                              ║
---- ║    OPENAI_API_KEY      — GPT-5 (OpenAI)                                  ║
---- ║    GEMINI_API_KEY      — Gemini (Google)                                 ║
---- ║    DEEPSEEK_API_KEY    — DeepSeek                                        ║
---- ║    DASHSCOPE_API_KEY   — Qwen (Alibaba DashScope)                        ║
---- ║    GLM_API_KEY         — GLM-5 (Zhipu AI)                                ║
---- ║    MOONSHOT_API_KEY    — Kimi (Moonshot AI)                              ║
---- ║    (none)              — Ollama (local, no key needed)                   ║
---- ║                                                                          ║
---- ║  Design decisions:                                                       ║
---- ║  ├─ 3-level guard chain: master AI switch + avante-specific switch       ║
---- ║  │  + plugin enable flag — maximum granularity                           ║
---- ║  ├─ pcall-wrapped requires for icons/settings — degrades gracefully      ║
---- ║  │  in minimal environments or during bootstrap                          ║
---- ║  ├─ icon() helper with fallback — never crashes on missing icon keys     ║
---- ║  ├─ setting() helper wraps pcall around settings:get() — safe defaults   ║
---- ║  ├─ Built-in providers (claude, openai, gemini) use native avante API    ║
---- ║  ├─ Custom vendors (deepseek, qwen, glm, kimi, ollama) use               ║
---- ║  │  __inherited_from = "openai" for OpenAI-compatible API format         ║
---- ║  ├─ Ollama URL and model from central settings (ai.ollama.*)             ║
---- ║  ├─ MCP tools injected via pcall — graceful degradation if mcphub        ║
---- ║  │  is not installed (custom_tools = {}, system_prompt = nil)            ║
---- ║  ├─ auto_set_keymaps = false — we define keymaps explicitly in keys{}    ║
---- ║  ├─ auto_apply_diff_after_generation = false — user reviews first        ║
---- ║  └─ file_selector uses snacks provider for consistency                   ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • VeryLazy loading — no startup cost until first use                    ║
---- ║  • Provider detection runs once at spec evaluation time                  ║
---- ║  • avante_cmd() wraps commands in pcall — safe if plugin not loaded      ║
---- ║  • cycle_provider() reads current state from avante.config (no cache)    ║
---- ║  • select_provider() checks env vars live for accurate ✅/❌ status      ║
---- ║  • MCP tools loaded lazily via pcall (zero cost if mcphub absent)        ║
---- ║                                                                          ║
---- ║  Changelog:                                                              ║
---- ║  • 1.1.0 — Added MCP integration via mcphub.nvim                         ║
---- ║            custom_tools injected from MCP servers                        ║
---- ║            system_prompt augmented with MCP tool descriptions            ║
---- ║            mcphub added as optional dependency                           ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- 3-level guard chain:
@@ -147,7 +22,6 @@
 -- 2. AI master switch: ai.enabled
 -- 3. Plugin-specific: ai.avante.enabled
 -- All three must be true for the plugin to load.
--- ═══════════════════════════════════════════════════════════════════════
 
 local settings_ok, settings = pcall(require, "core.settings")
 if settings_ok then
@@ -156,14 +30,12 @@ if settings_ok then
 	if not settings:get("ai.avante.enabled", false) then return {} end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SAFE REQUIRES
 --
 -- Icons are loaded via pcall with a complete fallback table.
 -- This ensures the plugin spec can be evaluated even during
 -- bootstrap or in minimal environments where core modules
 -- haven't loaded yet.
--- ═══════════════════════════════════════════════════════════════════════
 
 local icons_ok, icons = pcall(require, "core.icons")
 
@@ -184,9 +56,7 @@ if not icons_ok or not icons then
 	}
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- HELPERS
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Safely get an icon from a table with a fallback value.
 --- Prevents crashes when an icon key is missing from the icons module.
@@ -220,14 +90,12 @@ local function setting(key, default)
 	return ok and val or default
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PROVIDER REGISTRY
 --
 -- Static metadata for all supported providers. Used by:
 -- • detect_provider()   — auto-detection from env vars
 -- • cycle_provider()    — display name and icon in notifications
 -- • select_provider()   — picker items with API key status
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@class ProviderInfo
 ---@field name string Human-readable provider name
@@ -292,7 +160,6 @@ local PROVIDER_INFO = {
 ---@type string[]
 local PROVIDERS = { "claude", "openai", "gemini", "deepseek", "qwen", "glm", "kimi", "ollama" }
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PROVIDER DETECTION
 --
 -- 4-step cascade:
@@ -300,7 +167,6 @@ local PROVIDERS = { "claude", "openai", "gemini", "deepseek", "qwen", "glm", "ki
 -- 2. Global AI setting (ai.provider)
 -- 3. Auto-detect from environment variables (priority order)
 -- 4. Fallback to ollama (always available, no key needed)
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Auto-detect the best available provider.
 ---
@@ -356,14 +222,11 @@ local function detect_suggestions_provider()
 	return nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- ICONS
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type string AI icon for keymaps and notifications
 local ai_icon = icon(mi, "AI", "󰧑")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PROVIDER SWITCHER
 --
 -- Two modes:
@@ -371,7 +234,6 @@ local ai_icon = icon(mi, "AI", "󰧑")
 --   (claude → openai → gemini → … → ollama → claude)
 -- • select_provider(): interactive picker showing all providers
 --   with API key availability status
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Cycle to the next provider in the PROVIDERS list and notify.
 ---
@@ -460,12 +322,10 @@ local function select_provider()
 	end)
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- COMMAND WRAPPER
 --
 -- Wraps Avante commands in pcall for safe execution.
 -- Returns a closure suitable for use in lazy.nvim keys[].
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Create a safe Avante command executor.
 ---
@@ -493,12 +353,10 @@ local function avante_cmd(cmd)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- OLLAMA SETTINGS
 --
 -- Reads Ollama URL and model from central settings so all AI
 -- plugins share the same configuration for local inference.
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type string Ollama server URL (from ai.ollama.url)
 local ollama_url = setting("ai.ollama.url", "http://localhost:11434")
@@ -506,7 +364,6 @@ local ollama_url = setting("ai.ollama.url", "http://localhost:11434")
 ---@type string Ollama chat model name (from ai.ollama.chat_model)
 local ollama_chat_model = setting("ai.ollama.chat_model", "qwen2.5-coder:7b")
 
--- ═══════════════════════════════════════════════════════════════════════
 -- MCP INTEGRATION
 --
 -- Builds custom_tools and system_prompt from mcphub.nvim if available.
@@ -520,7 +377,6 @@ local ollama_chat_model = setting("ai.ollama.chat_model", "qwen2.5-coder:7b")
 -- When mcphub is absent:
 --   custom_tools = {}         (no tools, no error)
 --   mcp_system_prompt = nil   (default system prompt, no augmentation)
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Build MCP custom tools for Avante.
 ---
@@ -554,9 +410,7 @@ local function build_mcp_system_prompt()
 	return nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
@@ -588,9 +442,7 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- KEYMAPS
-	-- ═══════════════════════════════════════════════════════════════════
 
 	keys = {
 		-- ── Chat ──────────────────────────────────────────────────────
@@ -666,9 +518,7 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
-	-- ═══════════════════════════════════════════════════════════════════
 
 	opts = {
 		-- ── Default provider (from settings → auto-detect) ───────────

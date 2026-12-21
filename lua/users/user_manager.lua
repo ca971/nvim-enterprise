@@ -15,82 +15,6 @@
 ---@see config.settings_manager  High-level settings orchestrator (uses UserManager)
 ---@see core.settings            Active user resolution, auto_switch preference
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  users/user_manager.lua — Namespace CRUD & orchestration                 ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  UserManager (singleton, Class-based)                            │    ║
---- ║  │                                                                  │    ║
---- ║  │  Relationship to Namespace:                                      │    ║
---- ║  │  ├─ UserManager = orchestrator (operations across namespaces)    │    ║
---- ║  │  └─ Namespace   = data object (single namespace abstraction)     │    ║
---- ║  │                                                                  │    ║
---- ║  │  CRUD Operations:                                                │    ║
---- ║  │  ├─ create(name, profile?)   Validate + delegate to Namespace    │    ║
---- ║  │  ├─ delete(name)             Safety checks + delegate            │    ║
---- ║  │  ├─ clone(source, target)    Delegate to Namespace:clone()       │    ║
---- ║  │  ├─ exists(name)             Existence check                     │    ║
---- ║  │  ├─ get(name)                Get Namespace instance              │    ║
---- ║  │  ├─ list()                   Sorted list of namespace names      │    ║
---- ║  │  ├─ list_detailed()          Full info for all namespaces        │    ║
---- ║  │  └─ info(name)               Detailed info + is_active flag      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Export / Import:                                                │    ║
---- ║  │  ├─ export(name, path?)      → JSON file (default: ~/Downloads)  │    ║
---- ║  │  └─ import(path, name?)      ← JSON file → new namespace         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Comparison:                                                     │    ║
---- ║  │  └─ diff(name_a, name_b)     Flatten + compare settings          │    ║
---- ║  │     → { only_a, only_b, different, same }                        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Health & Stats:                                                 │    ║
---- ║  │  ├─ health_check(name)       Delegate to Namespace               │    ║
---- ║  │  ├─ stats()                  Aggregated statistics               │    ║
---- ║  │  │  ├─ total_namespaces, total_switches, total_size              │    ║
---- ║  │  │  ├─ most_used (name + count)                                  │    ║
---- ║  │  │  ├─ last_switch (name + time)                                 │    ║
---- ║  │  │  ├─ profiles_used (profile → count)                           │    ║
---- ║  │  │  └─ available_profiles                                        │    ║
---- ║  │  └─ list_profiles()          Profile names + descriptions        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Project Auto-Switch:                                            │    ║
---- ║  │  ├─ detect_project_user()    Search for .nvimuser / .nvim-user   │    ║
---- ║  │  │  └─ Walks upward from cwd to root                             │    ║
---- ║  │  └─ setup_auto_switch()      DirChanged autocmd registration     │    ║
---- ║  │     └─ Triggers settings_manager:switch_user() on match          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Bootstrap:                                                      │    ║
---- ║  │  └─ ensure_default()         Create "default" if missing         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Reserved Files (excluded from namespace listing):               │    ║
---- ║  │  ├─ init.lua                                                     │    ║
---- ║  │  ├─ user_manager.lua                                             │    ║
---- ║  │  └─ namespace.lua                                                │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Diff Algorithm:                                                         ║
---- ║  ├─ Both settings tables are flattened to dot-notation keys              ║
---- ║  │  (e.g. `ui.colorscheme`, `editor.tab_size`)                           ║
---- ║  ├─ Lists are NOT flattened (compared as atomic values)                  ║
---- ║  ├─ Comparison uses utils.deep_equal for value equality                  ║
---- ║  └─ Result: { only_a, only_b, different: {a,b}, same }                   ║
---- ║                                                                          ║
---- ║  Auto-Switch Flow:                                                       ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  DirChanged event                                                │    ║
---- ║  │  └─ detect_project_user()                                        │    ║
---- ║  │     ├─ Search .nvimuser / .nvim-user upward from cwd             │    ║
---- ║  │     ├─ Read file content → trim → validate existence             │    ║
---- ║  │     └─ If found and different from current:                      │    ║
---- ║  │        └─ vim.schedule → settings_manager:switch_user()          │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Singleton:                                                              ║
---- ║  • One instance per session via get_instance()                           ║
---- ║  • Accessed by settings_manager via require("users.user_manager")        ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local Class = require("core.class")
 local utils = require("core.utils")
 local platform = require("core.platform")
@@ -100,16 +24,12 @@ local Logger = require("core.logger")
 
 local log = Logger:for_module("users.user_manager")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CLASS DEFINITION
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@class UserManager : Class
 local UserManager = Class:extend("UserManager")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- INTERNAL HELPERS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Get the base directory for all user namespaces.
 ---
@@ -130,13 +50,11 @@ UserManager.RESERVED_FILES = {
 	["namespace.lua"] = true,
 }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LISTING & ACCESS
 --
 -- Functions to enumerate and access user namespaces.
 -- list() scans the users directory for subdirectories,
 -- filtering out reserved files and hidden directories.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- List all existing user namespace names.
 ---
@@ -201,13 +119,11 @@ function UserManager:list_detailed()
 	return infos
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CRUD OPERATIONS
 --
 -- Create, Delete, and Clone operations. Each validates inputs,
 -- performs safety checks, and delegates to the Namespace class
 -- for the actual file system operations.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Create a new user namespace.
 ---
@@ -265,13 +181,11 @@ function UserManager:clone(source, target)
 	return ns:clone(target)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- EXPORT / IMPORT
 --
 -- Serializes namespaces to/from JSON files for backup, sharing,
 -- or transfer between machines. Export defaults to ~/Downloads/
 -- if no output path is specified.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Export a user namespace to a JSON file.
 ---
@@ -306,9 +220,7 @@ function UserManager:import(import_path, target_name)
 	return ns:import_from_file(import_path, target_name)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HEALTH CHECK
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run health check on a namespace.
 ---
@@ -327,7 +239,6 @@ function UserManager:health_check(name)
 	return ns:health_check()
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- DIFF
 --
 -- Compares settings between two namespaces by:
@@ -338,7 +249,6 @@ end
 -- Lists (tables with integer keys) are compared as atomic values,
 -- not flattened. This prevents false diffs on ordered collections
 -- like `languages.enabled = { "lua", "python" }`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Diff settings between two namespaces.
 ---
@@ -409,12 +319,10 @@ function UserManager:diff(name_a, name_b)
 	return result
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- STATISTICS
 --
 -- Aggregated metrics across all namespaces. Used by the :UserStats
 -- command to display usage patterns and profile distribution.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Get aggregated statistics for all namespaces.
 ---
@@ -486,7 +394,6 @@ function UserManager:list_profiles()
 	return profiles
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PROJECT AUTO-SWITCH
 --
 -- Detects `.nvimuser` or `.nvim-user` files in the project hierarchy
@@ -498,7 +405,6 @@ end
 --   DirChanged event → detect_project_user() → settings_manager:switch_user()
 --
 -- Disabled by setting `users.auto_switch = false` in settings.lua.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect a project-specific user from `.nvimuser` or `.nvim-user` file.
 ---
@@ -560,12 +466,10 @@ function UserManager:setup_auto_switch()
 	})
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- BOOTSTRAP
 --
 -- Ensures the "default" namespace exists on first launch.
 -- Called during core bootstrap before any user-related operations.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Ensure the default namespace exists.
 ---
@@ -582,13 +486,11 @@ function UserManager:ensure_default()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SINGLETON
 --
 -- Only one UserManager instance exists per session. The singleton
 -- is created on first require and reused thereafter. Accessed by
 -- settings_manager via require("users.user_manager").
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type UserManager|nil
 local _instance = nil

@@ -13,118 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.ruby               Ruby language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/terraform.lua — Terraform / OpenTofu language support             ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("terraform") → {} if off    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "terraform" / "terraform-    │    ║
---- ║  │  vars" / "hcl"):                                                 │    ║
---- ║  │  ├─ LSP          terraformls (HashiCorp Terraform LS)            │    ║
---- ║  │  ├─ Formatter    terraform_fmt (via conform.nvim)                │    ║
---- ║  │  ├─ Linter       tflint (via nvim-lint)                          │    ║
---- ║  │  ├─ Treesitter   terraform · hcl parsers                         │    ║
---- ║  │  └─ Extras       state/workspace mgmt · graph rendering ·        │    ║
---- ║  │                  resource import · project info analytics        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ CORE      i  Init (4 modes)       r  Plan                    │    ║
---- ║  │  │            R  Apply (3 modes)       v  Validate (JSON diag)   │    ║
---- ║  │  │            d  Destroy (4 modes)                               │    ║
---- ║  │  ├─ STATE     s  State commands picker (7 actions)               │    ║
---- ║  │  ├─ WORKSPACE w  Workspace commands picker (5 actions)           │    ║
---- ║  │  ├─ TEST      t  Terraform test                                  │    ║
---- ║  │  ├─ FORMAT    f  Format (terraform fmt -recursive)               │    ║
---- ║  │  ├─ LINT      l  Lint (tflint --recursive)                       │    ║
---- ║  │  ├─ OUTPUT    o  Output (JSON)                                   │    ║
---- ║  │  ├─ PROVIDERS p  Providers lock picker (5 actions)               │    ║
---- ║  │  ├─ GRAPH     g  Dependency graph (DOT → SVG/PNG rendering)      │    ║
---- ║  │  ├─ CONSOLE   c  Interactive console (terraform console)         │    ║
---- ║  │  ├─ IMPORT    e  Import existing resource (address + ID)         │    ║
---- ║  │  ├─ INFO      I  Project info (version, providers, resource      │    ║
---- ║  │  │               counts, workspace, tools availability)          │    ║
---- ║  │  └─ DOCS      h  Documentation browser (contextual: detects      │    ║
---- ║  │                  resource type → registry link, 8+ static links) │    ║
---- ║  │                                                                  │    ║
---- ║  │  CLI auto-detection (Terraform / OpenTofu):                      │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. tofu executable      → tofu (OpenTofu, preferred)    │    │    ║
---- ║  │  │  2. terraform executable → terraform (HashiCorp)         │    │    ║
---- ║  │  │  3. nil                  → user notification             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Initialization guard:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  Plan / Apply check for .terraform/ directory before     │    │    ║
---- ║  │  │  execution. If missing, prompts user to run init first.  │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Graph rendering pipeline:                                       │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. terraform graph → DOT source (displayed in buffer)   │    │    ║
---- ║  │  │  2. If `dot` available → prompt: SVG or PNG rendering    │    │    ║
---- ║  │  │  3. Render via `dot -Tsvg/-Tpng` → open result           │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Validate JSON diagnostics parsing:                              │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. terraform validate -json → parse response            │    │    ║
---- ║  │  │  2. valid=true → success notification                    │    │    ║
---- ║  │  │  3. diagnostics[] → formatted error messages             │    │    ║
---- ║  │  │  4. JSON parse failure → fallback to shell_error check   │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Project info analytics:                                         │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  Scans all *.tf files in CWD and counts:                 │    │    ║
---- ║  │  │  • resource blocks   • data source blocks                │    │    ║
---- ║  │  │  • module blocks     • variable blocks                   │    │    ║
---- ║  │  │  • output blocks     • total .tf file count              │    │    ║
---- ║  │  │  Also checks 7 tools: terraform, tofu, tflint, tfsec,    │    │    ║
---- ║  │  │  checkov, infracost, terragrunt                          │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType terraform / terraform-vars / hcl):  ║
---- ║  • colorcolumn=120, textwidth=120  (HCL convention)                      ║
---- ║  • tabstop=2, shiftwidth=2         (2-space indentation)                 ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • commentstring="# %s"           (HCL uses # comments)                  ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .tf                → terraform                                        ║
---- ║  • .tfvars            → terraform-vars                                   ║
---- ║  • .hcl               → hcl                                              ║
---- ║  • .tfstate           → json                                             ║
---- ║  • .terraformrc       → hcl                                              ║
---- ║  • terraform.rc       → hcl                                              ║
---- ║  • .terraform.lock.hcl → hcl                                             ║
---- ║  • *.tfbackend        → hcl                                              ║
---- ║                                                                          ║
---- ║  Design decisions:                                                       ║
---- ║  • Filetype detection and buffer options are registered at the TOP       ║
---- ║    LEVEL (outside lazy specs) to guarantee execution before any          ║
---- ║    FileType event fires, regardless of lazy.nvim init order.             ║
---- ║  • OpenTofu (`tofu`) is preferred over HashiCorp `terraform` when        ║
---- ║    both are available (open-source-first approach).                      ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Terraform support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("terraform") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -135,22 +32,18 @@ local tf_icon = icons.lang.terraform:gsub("%s+$", "")
 ---@type string[] Filetypes covered by this module
 local tf_fts = { "terraform", "terraform-vars" }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUPS
 --
 -- Registers the <leader>l group label for Terraform-family filetypes.
 -- Both filetypes share the same icon and keymap prefix.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("terraform", "Terraform", tf_icon)
 keys.lang_group("terraform-vars", "Terraform Vars", tf_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the Terraform / OpenTofu CLI binary.
 ---
@@ -216,13 +109,11 @@ local function check_tf_initialized()
 	return cmd
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- FILETYPE DETECTION (TOP LEVEL)
 --
 -- Registered at module load time (outside lazy specs) to guarantee
 -- execution before any FileType event fires, regardless of lazy.nvim
 -- init order. This is a deliberate design decision — see header docs.
--- ═══════════════════════════════════════════════════════════════════════════
 
 vim.filetype.add({
 	extension = {
@@ -241,13 +132,11 @@ vim.filetype.add({
 	},
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- BUFFER OPTIONS (TOP LEVEL)
 --
 -- Registered at module load time (outside lazy specs) for the same
 -- reason as filetype detection above. Applies to terraform,
 -- terraform-vars, and hcl filetypes.
--- ═══════════════════════════════════════════════════════════════════════════
 
 vim.api.nvim_create_autocmd("FileType", {
 	group = vim.api.nvim_create_augroup("TerraformBufferOptions", { clear = true }),
@@ -275,13 +164,11 @@ vim.api.nvim_create_autocmd("FileType", {
 	end,
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CORE WORKFLOW (init → plan → apply → validate → destroy)
 --
 -- The fundamental Terraform workflow. Init offers 4 modes, Apply offers
 -- 3 modes, and Destroy offers 4 modes — all via `vim.ui.select()`.
 -- Plan and Apply check for initialization before execution.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Initialize the Terraform working directory.
 ---
@@ -423,13 +310,11 @@ keys.lang_map(tf_fts, "n", "<leader>ld", function()
 	end)
 end, { desc = icons.diagnostics.Warn .. " Destroy" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — STATE
 --
 -- Terraform state management via a command picker.
 -- Supports 7 state operations including list, show, pull, rm, mv,
 -- replace-provider, and refresh.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the state commands picker.
 ---
@@ -482,14 +367,12 @@ keys.lang_map(tf_fts, "n", "<leader>ls", function()
 	)
 end, { desc = tf_icon .. " State" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — WORKSPACE
 --
 -- Terraform workspace management via a command picker.
 -- Supports listing, showing current, creating new, selecting, and
 -- deleting workspaces. The select action shows all available workspaces
 -- and the delete action filters out the current workspace.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the workspace commands picker.
 ---
@@ -562,13 +445,11 @@ keys.lang_map(tf_fts, "n", "<leader>lw", function()
 	)
 end, { desc = tf_icon .. " Workspace" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST / FORMAT / LINT
 --
 -- Testing, formatting, and static analysis.
 -- Test uses Terraform's built-in test framework (HCL test files).
 -- Format runs recursively on the project. Lint uses tflint.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run Terraform tests.
 ---
@@ -615,12 +496,10 @@ keys.lang_map(tf_fts, "n", "<leader>ll", function()
 	vim.cmd.terminal("tflint --recursive")
 end, { desc = tf_icon .. " Lint (tflint)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — OUTPUT / PROVIDERS / GRAPH / CONSOLE / IMPORT
 --
 -- Advanced Terraform operations: output inspection, provider management,
 -- dependency graph visualization, interactive console, and resource import.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show Terraform outputs in JSON format.
 ---
@@ -758,13 +637,11 @@ keys.lang_map(tf_fts, "n", "<leader>le", function()
 	end)
 end, { desc = tf_icon .. " Import resource" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — PROJECT INFO
 --
 -- Comprehensive project analytics: CLI version, provider versions,
 -- resource/data/module/variable/output counts, workspace, and
 -- tool availability (7 tools).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Display comprehensive Terraform project information.
 ---
@@ -864,13 +741,11 @@ keys.lang_map(tf_fts, "n", "<leader>lI", function()
 	vim.notify(table.concat(info, "\n"), vim.log.levels.INFO, { title = "Terraform" })
 end, { desc = icons.diagnostics.Info .. " Project info" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Terraform documentation access with contextual resource type detection.
 -- If the cursor is on a `resource` or `data` block, prepends a direct
 -- link to the Terraform Registry page for that resource type.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open Terraform documentation in the system browser.
 ---
@@ -930,7 +805,6 @@ keys.lang_map(tf_fts, "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Terraform-specific alignment presets for mini.align:
@@ -939,7 +813,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 -- Applied to both terraform and hcl filetypes.
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -972,7 +845,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -980,15 +852,12 @@ end
 -- parts (servers, formatters, linters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Terraform              │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (terraformls server, NO init)    │
 -- │ mason.nvim         │ opts merge (terraform-ls + tflint ensured)  │
 -- │ conform.nvim       │ opts merge (terraform_fmt for 3 filetypes)  │
 -- │ nvim-lint          │ opts merge (tflint for terraform)           │
 -- │ nvim-treesitter    │ opts merge (terraform + hcl parsers)        │
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- Design note:
 -- • Filetype detection and buffer options are NOT in the lspconfig
@@ -997,7 +866,6 @@ end
 --   of lazy.nvim's plugin initialization order.
 -- • The lspconfig spec uses opts-only (no init function) because
 --   all init-time work is done at the top level.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Terraform
 return {
@@ -1005,7 +873,6 @@ return {
 	-- terraformls: HashiCorp Terraform Language Server (completions,
 	-- diagnostics, hover, go-to-definition, formatting).
 	-- NOTE: opts only — no init() (filetype detection is top-level).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -1017,7 +884,6 @@ return {
 
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures terraform-ls and tflint are installed via Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -1030,7 +896,6 @@ return {
 
 	-- ── FORMATTER ──────────────────────────────────────────────────────────
 	-- terraform_fmt: built-in HCL formatter for all Terraform filetypes.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -1045,7 +910,6 @@ return {
 
 	-- ── LINTER ─────────────────────────────────────────────────────────────
 	-- tflint: Terraform linter (provider-specific rules, best practices).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -1059,7 +923,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- terraform: HCL syntax highlighting, folding, indentation
 	-- hcl:       generic HCL files (.hcl, .terraformrc, etc.)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

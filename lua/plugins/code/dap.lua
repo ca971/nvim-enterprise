@@ -10,73 +10,13 @@
 ---@see core.keymaps             Buffer-local keymap API (`lang_group`, `lang_map`)
 ---@see core.icons               Shared icon definitions for UI consistency
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/code/dap.lua — Debug Adapter Protocol                           ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  nvim-dap (core engine)                                          │    ║
---- ║  │  ├─ nvim-dap-ui         → visual debug interface (panels)        │    ║
---- ║  │  ├─ nvim-dap-virtual-text → inline variable values               │    ║
---- ║  │  └─ mason-nvim-dap      → automatic adapter installation         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Adapters are NOT configured here.                               │    ║
---- ║  │  Each langs/*.lua file configures its own DAP adapter:           │    ║
---- ║  │  ├─ langs/python.lua    → debugpy                                │    ║
---- ║  │  ├─ langs/javascript.lua → js-debug-adapter                      │    ║
---- ║  │  ├─ langs/go.lua        → delve                                  │    ║
---- ║  │  ├─ langs/rust.lua      → codelldb / lldb-vscode                 │    ║
---- ║  │  └─ langs/*.lua         → (adapter per language)                 │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • keys-only loading (zero startup cost)                                 ║
---- ║  • DAP UI opens/closes automatically on debug session events             ║
---- ║  • Virtual text disabled in insert mode (no noise while editing)         ║
---- ║  • mason-nvim-dap deferred (VeryLazy + vim.schedule)                     ║
---- ║  • Signs defined once with core/icons.lua glyphs                         ║
---- ║  • Borders from core/icons.lua (single source of truth)                  ║
---- ║  • F-key bindings for IDE-familiar users (F5/F9/F10/F11)                 ║
---- ║  • <leader>d* bindings for Vim-native users                              ║
---- ║  • Profiler keymaps (<leader>dp*) are NOT touched (separate plugin)      ║
---- ║                                                                          ║
---- ║  Global keymaps:                                                         ║
---- ║    <leader>db   Toggle breakpoint                      (n)               ║
---- ║    <leader>dB   Conditional breakpoint                 (n)               ║
---- ║    <leader>dE   Edit breakpoint (condition/hitcount)   (n)               ║
---- ║    <leader>dc   Continue                               (n)               ║
---- ║    <leader>dC   Run to cursor                          (n)               ║
---- ║    <leader>di   Step into                              (n)               ║
---- ║    <leader>do   Step over                              (n)               ║
---- ║    <leader>dO   Step out                               (n)               ║
---- ║    <leader>dl   Run last debug config                  (n)               ║
---- ║    <leader>dr   Toggle REPL                            (n)               ║
---- ║    <leader>ds   Start / continue session               (n)               ║
---- ║    <leader>dt   Terminate session                      (n)               ║
---- ║    <leader>du   Toggle DAP UI                          (n)               ║
---- ║    <leader>de   Eval expression                        (n, v)            ║
---- ║    <leader>dw   Widgets (hover)                        (n)               ║
---- ║    <F5>         Continue                               (n)               ║
---- ║    <F9>         Toggle breakpoint                      (n)               ║
---- ║    <F10>        Step over                              (n)               ║
---- ║    <F11>        Step into                              (n)               ║
---- ║    <S-F11>      Step out                               (n)               ║
---- ║                                                                          ║
---- ║  Reserved (NOT managed here):                                            ║
---- ║    <leader>dph  Toggle Profiler Highlights  (snacks)                     ║
---- ║    <leader>dpp  Toggle Profiler             (snacks)                     ║
---- ║    <leader>dps  Profiler scratch            (snacks)                     ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("dap") then return {} end
 
 local icons = require("core.icons")
 
 return {
-	-- ═══════════════════════════════════════════════════════════════════
 	-- CORE DAP ENGINE
-	-- ═══════════════════════════════════════════════════════════════════
 	{
 		"mfussenegger/nvim-dap",
 		version = false,
@@ -87,13 +27,11 @@ return {
 			"theHamsta/nvim-dap-virtual-text",
 		},
 
-		-- ═══════════════════════════════════════════════════════════════
 		-- KEYS — sole loading mechanism
 		--
 		-- DAP has no background processes, no autocmds, no watchers.
 		-- It only needs to load when the user explicitly starts
 		-- debugging. Pure on-demand architecture = zero startup cost.
-		-- ═══════════════════════════════════════════════════════════════
 		keys = {
 			-- ── Breakpoints ──────────────────────────────────────────
 			{
@@ -293,7 +231,6 @@ return {
 		end,
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- DAP UI — visual debug interface
 	--
 	-- Provides:
@@ -305,7 +242,6 @@ return {
 	--
 	-- Auto-opens when a debug session starts (dap event_initialized)
 	-- Auto-closes when a debug session ends (dap event_terminated)
-	-- ═══════════════════════════════════════════════════════════════════
 	{
 		"rcarriga/nvim-dap-ui",
 		lazy = true,
@@ -408,7 +344,6 @@ return {
 		end,
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- DAP VIRTUAL TEXT — inline variable values
 	--
 	-- Shows variable values as virtual text next to the source code
@@ -417,7 +352,6 @@ return {
 	--
 	-- Disabled in insert mode to avoid visual noise while editing
 	-- breakpoint conditions or code during a debug session.
-	-- ═══════════════════════════════════════════════════════════════════
 	{
 		"theHamsta/nvim-dap-virtual-text",
 		lazy = true,
@@ -442,14 +376,12 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- MASON-NVIM-DAP — automatic adapter installation
 	--
 	-- Bridges mason.nvim and nvim-dap. Automatically installs and
 	-- configures debug adapters declared in langs/*.lua files.
 	--
 	-- Deferred via VeryLazy + vim.schedule to avoid adding to startup.
-	-- ═══════════════════════════════════════════════════════════════════
 	{
 		"jay-babu/mason-nvim-dap.nvim",
 		dependencies = { "williamboman/mason.nvim" },

@@ -13,72 +13,15 @@
 ---@see langs.svelte             Svelte language support (Tailwind consumer)
 ---@see langs.vue                Vue language support (Tailwind consumer)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/tailwind.lua — Tailwind CSS support (supplementary module)        ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("tailwind") → {} if off     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (active across 16 web filetypes):                     │    ║
---- ║  │  ├─ LSP          tailwindcss (class completions, hover, lint)    │    ║
---- ║  │  ├─ Sorter       rustywind (CLI class sorting)                   │    ║
---- ║  │  │               tailwind-sorter.nvim (on-save, opt-in)          │    ║
---- ║  │  ├─ Treesitter   html · css parsers (supplementary)              │    ║
---- ║  │  └─ Extras       tailwind-tools.nvim (color hints, concealing)   │    ║
---- ║  │                  ⚠ currently disabled (enabled = false)          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>lw sub-group):                    │    ║
---- ║  │  ├─ SORT      ws  Sort classes (rustywind --write)               │    ║
---- ║  │  ├─ HINTS     wc  Toggle color hints (Colorizer or inlay hints)  │    ║
---- ║  │  ├─ SEARCH    wf  Find class usage (Telescope grep / vimgrep)    │    ║
---- ║  │  └─ DOCS      wh  Tailwind docs (contextual word → URL)          │    ║
---- ║  │               wl  Class cheat sheet (nerdcave.com)               │    ║
---- ║  │                                                                  │    ║
---- ║  │  Supported filetypes (16):                                       │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  html · css · scss                                       │    │    ║
---- ║  │  │  javascript · javascriptreact                            │    │    ║
---- ║  │  │  typescript · typescriptreact                            │    │    ║
---- ║  │  │  vue · svelte · astro                                    │    │    ║
---- ║  │  │  php · elixir · heex · templ                             │    │    ║
---- ║  │  │  htmldjango · erb                                        │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  LSP class detection (experimental classRegex):                  │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  Standard: class, className, class:list, classList       │    │    ║
---- ║  │  │  Utility:  clsx(), cva(), cn(), tw`` (tagged templates)  │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Color hints toggle strategy:                                    │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. :ColorizerToggle exists → use nvim-colorizer         │    │    ║
---- ║  │  │  2. fallback               → toggle LSP inlay hints      │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Class search strategy:                                          │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. Telescope available → grep_string (excludes          │    │    ║
---- ║  │  │     node_modules, dist, build)                           │    │    ║
---- ║  │  │  2. fallback → vimgrep across *.{html,jsx,tsx,vue,svelte}│    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Tailwind support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("tailwind") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -106,7 +49,6 @@ local tw_fts = {
 	"erb",
 }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY SUB-GROUP
 --
 -- Registers the <leader>lw sub-group placeholder for Tailwind keymaps.
@@ -115,19 +57,16 @@ local tw_fts = {
 --
 -- Example: in a .svelte file, <leader>l shows Svelte keymaps AND
 -- <leader>lw shows Tailwind keymaps.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_map(tw_fts, "n", "<leader>lw", function() end, {
 	desc = tw_icon .. " Tailwind",
 })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CLASS SORTING
 --
 -- Tailwind class sorting via rustywind (Rust-based CLI tool).
 -- Sorts classes in-place according to the recommended Tailwind order
 -- (layout → spacing → typography → decorative).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Sort Tailwind classes in the current file using rustywind.
 ---
@@ -149,12 +88,10 @@ keys.lang_map(tw_fts, "n", "<leader>lws", function()
 	vim.notify("Classes sorted", vim.log.levels.INFO, { title = "Tailwind" })
 end, { desc = tw_icon .. " Sort classes" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — COLOR HINTS
 --
 -- Toggles visual color hints for Tailwind color classes.
 -- Uses nvim-colorizer when available, falls back to LSP inlay hints.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Toggle Tailwind color hints in the current buffer.
 ---
@@ -184,13 +121,11 @@ keys.lang_map(tw_fts, "n", "<leader>lwc", function()
 	vim.notify("Color hints: " .. (enabled and "OFF" or "ON"), vim.log.levels.INFO, { title = "Tailwind" })
 end, { desc = icons.ui.Art .. " Toggle color hints" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SEARCH / NAVIGATION
 --
 -- Find usages of a Tailwind class across the project.
 -- Uses Telescope when available for fuzzy-searchable results,
 -- falls back to vimgrep with a quickfix list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Find all usages of the Tailwind class under cursor.
 ---
@@ -229,13 +164,11 @@ keys.lang_map(tw_fts, "n", "<leader>lwf", function()
 	vim.cmd.copen()
 end, { desc = icons.ui.Search .. " Find class usage" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Tailwind CSS documentation access via the system browser.
 -- Contextual: if the cursor is on a class name, opens the
 -- corresponding documentation page. Otherwise opens the docs index.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open Tailwind CSS documentation in the system browser.
 ---
@@ -268,7 +201,6 @@ keys.lang_map(tw_fts, "n", "<leader>lwl", function()
 	vim.ui.open("https://nerdcave.com/tailwind-cheat-sheet")
 end, { desc = icons.ui.List .. " Class cheat sheet" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Tailwind-specific alignment presets for mini.align:
@@ -279,7 +211,6 @@ end, { desc = icons.ui.List .. " Class cheat sheet" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -310,7 +241,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -318,15 +248,12 @@ end
 -- parts (servers, tools, parsers, Tailwind plugins).
 --
 -- Loading strategy:
--- ┌──────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin               │ How it lazy-loads for Tailwind               │
--- ├──────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig       │ opts merge (tailwindcss server + settings)  │
 -- │ mason.nvim           │ opts merge (tailwindcss-ls + rustywind)     │
 -- │ nvim-treesitter      │ opts merge (html + css parsers)             │
 -- │ tailwind-tools.nvim  │ ft lazy load (⚠ currently disabled)        │
 -- │ tailwind-sorter.nvim │ ft lazy load (on-save disabled by default) │
--- └──────────────────────┴──────────────────────────────────────────────┘
 --
 -- Design note:
 -- • This module is supplementary — it adds Tailwind support ON TOP of
@@ -334,7 +261,6 @@ end
 --   the host LSP (e.g. svelte + tailwindcss, vue + tailwindcss).
 -- • No formatter/linter specs — Tailwind formatting is handled by the
 --   host language's prettier config (with prettier-plugin-tailwindcss).
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Tailwind CSS
 return {
@@ -348,7 +274,6 @@ return {
 	-- • lint — severity levels for Tailwind-specific diagnostics
 	-- • classRegex — experimental regex patterns for utility libraries
 	--   (clsx, cva, cn, tw tagged templates)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -395,7 +320,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures tailwindcss-language-server and rustywind are installed.
 	-- rustywind provides CLI class sorting (used by <leader>lws keymap).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -410,7 +334,6 @@ return {
 	-- html + css: supplementary parsers for Tailwind class detection
 	-- and syntax highlighting within templates. Most host languages
 	-- already ensure these, but they're listed here for completeness.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -428,7 +351,6 @@ return {
 	-- Features when enabled:
 	-- • document_color: inline color swatches next to color classes
 	-- • conceal: replaces long class lists with "…" (toggle-able)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"luckasRanaworke/tailwind-tools.nvim",
 		name = "tailwind-tools",
@@ -467,7 +389,6 @@ return {
 	--
 	-- To enable auto-sort: set `on_save_enabled = true` in opts.
 	-- Requires `npm ci && npm run build` in the formatter directory.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"laytan/tailwind-sorter.nvim",
 		lazy = true,

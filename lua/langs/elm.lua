@@ -13,64 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.elixir             Elixir language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/elm.lua — Elm language support                                    ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("elm") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "elm"):                      │    ║
---- ║  │  ├─ LSP          elmls (Elm Language Server — completions,       │    ║
---- ║  │  │                       diagnostics, go-to-definition)          │    ║
---- ║  │  ├─ Formatter    elm-format (opinionated, via conform.nvim)      │    ║
---- ║  │  ├─ Linter       elm-review (via keymap, not nvim-lint)          │    ║
---- ║  │  ├─ Treesitter   elm parser                                      │    ║
---- ║  │  ├─ DAP          — (not applicable for Elm)                      │    ║
---- ║  │  └─ Extras       elm reactor (dev server with hot-reload)        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ MAKE      r  elm make              R  elm make --optimize    │    ║
---- ║  │  ├─ REPL      c  elm repl                                        │    ║
---- ║  │  ├─ TEST      t  elm-test                                        │    ║
---- ║  │  ├─ REACTOR   p  Start elm reactor     e  Open in browser        │    ║
---- ║  │  ├─ PACKAGES  i  Install package       d  Package diff           │    ║
---- ║  │  │            s  elm init (new project)                          │    ║
---- ║  │  ├─ REVIEW    l  elm-review                                      │    ║
---- ║  │  └─ DOCS      h  Documentation (browser, contextual search)      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Tool resolution:                                                │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  elm-test:   elm-test (global) → npx elm-test (local)    │    │    ║
---- ║  │  │  elm-review: elm-review (global) → npx elm-review (local)│    │    ║
---- ║  │  │  Both fallback to npx for project-local installations    │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType elm):                               ║
---- ║  • colorcolumn=80, textwidth=80   (Elm community convention)             ║
---- ║  • tabstop=4, shiftwidth=4        (Elm standard indentation)             ║
---- ║  • expandtab=true                 (spaces, never tabs)                   ║
---- ║  • commentstring="-- %s"          (Haskell-style line comments)          ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .elm → elm                                                            ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Elm support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("elm") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -78,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Elm Nerd Font icon (trailing whitespace stripped)
 local elm_icon = icons.lang.elm:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Elm buffers.
 -- The group is buffer-local and only visible when filetype == "elm".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("elm", "Elm", elm_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the elm binary is available in PATH.
 ---
@@ -113,12 +60,10 @@ local function check_elm()
 	return true
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — MAKE / BUILD
 --
 -- Elm compilation via `elm make`. Supports both debug and optimized builds.
 -- Output is written to `elm.js` in the current directory.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Compile the current file with `elm make`.
 ---
@@ -146,13 +91,11 @@ keys.lang_map("elm", "n", "<leader>lR", function()
 	vim.cmd.terminal("elm make " .. vim.fn.shellescape(file) .. " --optimize --output=elm.js")
 end, { desc = icons.ui.Play .. " Elm make --optimize" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL
 --
 -- Opens the Elm REPL for interactive expression evaluation.
 -- The REPL supports importing project modules and experimenting
 -- with Elm expressions and types.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Elm REPL in a terminal split.
 ---
@@ -164,12 +107,10 @@ keys.lang_map("elm", "n", "<leader>lc", function()
 	vim.cmd.terminal("elm repl")
 end, { desc = icons.ui.Terminal .. " Elm REPL" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via elm-test. Supports both global and project-local
 -- installations via npx fallback.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the test suite with elm-test.
 ---
@@ -193,12 +134,10 @@ keys.lang_map("elm", "n", "<leader>lt", function()
 	vim.cmd.terminal(cmd)
 end, { desc = icons.dev.Test .. " Elm test" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REACTOR / DEV SERVER
 --
 -- Elm reactor provides a development server with hot-reload and
 -- time-travel debugging capabilities at http://localhost:8000.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start Elm reactor (development server with hot-reload).
 ---
@@ -223,11 +162,9 @@ keys.lang_map("elm", "n", "<leader>le", function()
 	vim.notify("Opening: " .. url, vim.log.levels.INFO, { title = "Elm" })
 end, { desc = elm_icon .. " Open in browser" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — PACKAGE MANAGEMENT
 --
 -- Elm package installation, diff inspection, and project initialization.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Install an Elm package.
 ---
@@ -269,12 +206,10 @@ keys.lang_map("elm", "n", "<leader>ls", function()
 	vim.cmd.terminal("elm init")
 end, { desc = elm_icon .. " Elm init" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REVIEW / LINT
 --
 -- Static analysis via elm-review. Supports both global and project-local
 -- installations via npx fallback.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run elm-review static analysis on the project.
 ---
@@ -298,12 +233,10 @@ keys.lang_map("elm", "n", "<leader>ll", function()
 	vim.cmd.terminal(cmd)
 end, { desc = elm_icon .. " Elm review" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to Elm documentation and package search via the system
 -- browser. Supports contextual search for the word under cursor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open Elm documentation in the system browser.
 ---
@@ -345,7 +278,6 @@ keys.lang_map("elm", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Elm-specific alignment presets for mini.align:
@@ -353,7 +285,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -385,7 +316,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -393,26 +323,21 @@ end
 -- parts (servers, formatters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin                                 │ How it lazy-loads for Elm                    │
--- ├────────────────────────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig                         │ opts merge (elmls server added on require)   │
 -- │ mason.nvim                             │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim                           │ opts merge (elm_format for ft elm)           │
 -- │ nvim-treesitter                        │ opts merge (elm parser added)                │
--- └────────────────────────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: Linting is handled via elm-review keymap rather than nvim-lint
 -- because elm-review requires project-specific rule configuration
 -- (review/src/ReviewConfig.elm) and is best run as a full-project tool.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Elm
 return {
 	-- ── LSP SERVER ─────────────────────────────────────────────────────────
 	-- elmls: Elm Language Server providing completions, diagnostics,
 	-- go-to-definition, find-references, and rename support.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -454,7 +379,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures elm-language-server and elm-format are installed via Mason.
 	-- elm-format is the community-standard opinionated formatter.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -468,7 +392,6 @@ return {
 	-- ── FORMATTER ──────────────────────────────────────────────────────────
 	-- elm-format: the official Elm formatter. Enforces a single canonical
 	-- style with no configuration options (similar to gofmt / ormolu).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -482,7 +405,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- elm: syntax highlighting, folding, text objects and indentation
 	--      for Elm source files (.elm).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

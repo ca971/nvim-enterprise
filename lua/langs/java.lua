@@ -14,80 +14,15 @@
 ---@see langs.lua                Lua language support (same architecture)
 ---@see langs.rust               Rust language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/java.lua — Java language support                                  ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("java") → {} if off         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "java"):                     │    ║
---- ║  │  ├─ LSP          jdtls  (via nvim-jdtls, NOT lspconfig)          │    ║
---- ║  │  │               Full IDE: completion, refactoring, imports      │    ║
---- ║  │  ├─ Formatter    google-java-format (conform.nvim)               │    ║
---- ║  │  ├─ Linter       checkstyle (nvim-lint)                          │    ║
---- ║  │  ├─ Treesitter   java · groovy parsers                           │    ║
---- ║  │  ├─ DAP          java-debug-adapter + java-test (via jdtls)      │    ║
---- ║  │  └─ Extras       nvim-jdtls (enhanced Java IDE support)          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run file/project     b  Build project           │    ║
---- ║  │  ├─ TEST      t  Run tests            T  Test method (cursor)    │    ║
---- ║  │  ├─ DEBUG     d  Debug (jdtls/DAP)                               │    ║
---- ║  │  ├─ REPL      c  jshell REPL (JDK 9+)                            │    ║
---- ║  │  ├─ TOOLS     o  Organize imports     e  Extract variable        │    ║
---- ║  │  │            e  Extract method (v)    s  Switch test ↔ source   │    ║
---- ║  │  │            x  Clean project                                   │    ║
---- ║  │  ├─ DOCS      i  Class info (hover)   h  Javadoc browser         │    ║
---- ║  │  └─ BUILD     m  → Build tool sub-group                          │    ║
---- ║  │                 mb  Build              mc  Clean                 │    ║
---- ║  │                 mt  Test               mr  Run                   │    ║
---- ║  │                 md  Dependencies       mp  Package               │    ║
---- ║  │                                                                  │    ║
---- ║  │  DAP integration flow:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. nvim-jdtls loads on ft = "java"                      │    │    ║
---- ║  │  │  2. jdtls LSP starts with java-debug-adapter bundle      │    │    ║
---- ║  │  │  3. DAP adapter auto-registered by jdtls                 │    │    ║
---- ║  │  │  4. Available debug commands:                            │    │    ║
---- ║  │  │     • jdtls.test_class()          debug test class       │    │    ║
---- ║  │  │     • jdtls.test_nearest_method() debug test at cursor   │    │    ║
---- ║  │  │     • dap.continue()              standard DAP launch    │    │    ║
---- ║  │  │  5. All core DAP keymaps become active:                  │    │    ║
---- ║  │  │     <leader>dc · <leader>db · F5 · F9 · etc.             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType java):                              ║
---- ║  • colorcolumn=120                (Google Java Style line length)        ║
---- ║  • tabstop=4, shiftwidth=4        (Java standard indentation)            ║
---- ║  • expandtab=true                 (spaces, never tabs)                   ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ║                                                                          ║
---- ║  Build tool detection:                                                   ║
---- ║  • build.gradle / build.gradle.kts  → Gradle (prefers ./gradlew)         ║
---- ║  • pom.xml                          → Maven  (prefers ./mvnw)            ║
---- ║  • Neither                          → single-file javac + java           ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .jav                  → java                                          ║
---- ║  • settings.gradle       → groovy                                        ║
---- ║  • settings.gradle.kts   → kotlin                                        ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Java support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("java") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -95,21 +30,17 @@ local icons = require("core.icons")
 ---@type string Java Nerd Font icon (trailing whitespace stripped)
 local java_icon = icons.lang.java:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Java buffers.
 -- The group is buffer-local and only visible when filetype == "java".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("java", "Java", java_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Build tool detection, command generation, and notification utilities.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the build tool used by the current project.
 ---
@@ -232,13 +163,11 @@ local function run_build_action(action, fallback)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN & BUILD
 --
 -- Project execution and compilation. Automatically detects the build
 -- tool (Gradle/Maven) and falls back to single-file javac+java for
 -- standalone files without a build system.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current Java project or file.
 ---
@@ -271,12 +200,10 @@ keys.lang_map("java", "n", "<leader>lb", function()
 	run_build_action("build")
 end, { desc = icons.dev.Build .. " Build" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via build tool integration and jdtls.
 -- Supports both full-suite testing and single-method testing.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the full test suite via the build tool.
 ---
@@ -303,7 +230,6 @@ keys.lang_map("java", "n", "<leader>lT", function()
 	end
 end, { desc = icons.dev.Test .. " Test method" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via nvim-jdtls and java-debug-adapter.
@@ -311,7 +237,6 @@ end, { desc = icons.dev.Test .. " Test method" })
 -- <leader>ld starts a debug session. Prefers jdtls.test_class() which
 -- uses the java-debug-adapter bundle for full stepping. Falls back
 -- to standard dap.continue() if jdtls is unavailable.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start a DAP debug session for the current class.
 ---
@@ -335,12 +260,10 @@ keys.lang_map("java", "n", "<leader>ld", function()
 	end
 end, { desc = icons.dev.Debug .. " Debug" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL
 --
 -- Opens JShell (JDK 9+) in a terminal split for interactive
 -- Java expression evaluation and prototyping.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a JShell REPL in a terminal split.
 ---
@@ -358,7 +281,6 @@ keys.lang_map("java", "n", "<leader>lc", function()
 	end
 end, { desc = icons.ui.Terminal .. " REPL (jshell)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- IDE-like refactoring and project utilities:
@@ -366,7 +288,6 @@ end, { desc = icons.ui.Terminal .. " REPL (jshell)" })
 -- • Variable/method extraction (jdtls or LSP code action fallback)
 -- • Test ↔ source file switching (Maven/Gradle convention)
 -- • Project cleaning via build tool
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Organize imports in the current buffer.
 ---
@@ -449,12 +370,10 @@ keys.lang_map("java", "n", "<leader>lx", function()
 	run_build_action("clean")
 end, { desc = icons.ui.Close .. " Clean project" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to class metadata (LSP hover) and Oracle Javadoc
 -- documentation without leaving the editor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show class/method info via LSP hover.
 ---
@@ -481,7 +400,6 @@ keys.lang_map("java", "n", "<leader>lh", function()
 	end
 end, { desc = icons.ui.Note .. " Javadoc" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — BUILD TOOL SUB-GROUP
 --
 -- Dedicated sub-menu under <leader>lm for granular build tool actions.
@@ -490,7 +408,6 @@ end, { desc = icons.ui.Note .. " Javadoc" })
 --
 -- All commands auto-detect Gradle vs Maven and prefer wrappers
 -- (./gradlew, ./mvnw) when available.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register the build tool sub-group placeholder for which-key.
 ---
@@ -521,7 +438,6 @@ for _, ba in ipairs(build_actions) do
 	end, { desc = ba.desc })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Java-specific alignment presets for mini.align:
@@ -529,7 +445,6 @@ end
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -561,7 +476,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -569,22 +483,18 @@ end
 -- parts (servers, formatters, linters, parsers, adapters).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Java                   │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-jdtls         │ ft = "java" (true lazy load, manages LSP)    │
 -- │ nvim-lspconfig     │ NOT used for Java (jdtls manages itself)     │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.java)           │
 -- │ nvim-lint          │ opts merge (linters_by_ft.java)              │
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: Unlike most languages, Java LSP is NOT configured via
 -- nvim-lspconfig. The nvim-jdtls plugin handles jdtls setup
 -- directly, providing enhanced features (code actions, refactoring,
 -- DAP integration) that the generic lspconfig wrapper cannot.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Java
 return {
@@ -597,7 +507,6 @@ return {
 	--   • Workspace folder management
 	--
 	-- Loaded exclusively on ft = "java" — zero cost for non-Java sessions.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-jdtls",
 		ft = { "java" },
@@ -611,7 +520,6 @@ return {
 	-- This spec only registers:
 	--   • Filetype extensions (e.g. .jav → java)
 	--   • Buffer-local options via FileType autocmd
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -657,7 +565,6 @@ return {
 	--   • java-test           — JUnit/TestNG test runner integration
 	--   • google-java-format  — opinionated Java formatter
 	--   • checkstyle          — static analysis / linter
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -674,7 +581,6 @@ return {
 	-- ── FORMATTER ──────────────────────────────────────────────────────────
 	-- google-java-format: Google's opinionated Java formatter.
 	-- Enforces the Google Java Style Guide (2-space indent, 100-char lines).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -688,7 +594,6 @@ return {
 	-- ── LINTER ─────────────────────────────────────────────────────────────
 	-- checkstyle: static analysis tool that checks Java code against
 	-- coding standards (Google Style, Sun conventions, or custom rules).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -702,7 +607,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- java:   syntax highlighting, folding, text objects, indentation
 	-- groovy: build.gradle syntax support
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

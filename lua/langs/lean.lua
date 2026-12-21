@@ -13,80 +13,15 @@
 ---@see langs.haskell            Haskell language support (functional programming peer)
 ---@see langs.python             Python language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/lean.lua — Lean 4 language support                                ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("lean") → {} if off         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "lean"):                     │    ║
---- ║  │  ├─ LSP          lean4 (managed by lean.nvim, NOT lspconfig)     │    ║
---- ║  │  │               Type checking, tactic hints, goal view          │    ║
---- ║  │  ├─ Treesitter   lean parser                                     │    ║
---- ║  │  ├─ Infoview     lean.nvim built-in (goal state, type info)      │    ║
---- ║  │  └─ Build tool   lake (Lean's build system / package manager)    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ BUILD     b  Lake build            r  Lake run (exe)         │    ║
---- ║  │  │            t  Lake test              c  Lake clean            │    ║
---- ║  │  │            p  Lake update deps                                │    ║
---- ║  │  ├─ LEAN      s  Insert sorry           g  Toggle infoview       │    ║
---- ║  │  └─ DOCS      i  Lean info              h  Documentation picker  │    ║
---- ║  │                                                                  │    ║
---- ║  │  lean.nvim integration:                                          │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. lean.nvim loads on ft = "lean"                       │    │    ║
---- ║  │  │  2. Manages lean4 LSP lifecycle internally               │    │    ║
---- ║  │  │     (NOT via lspconfig — lean.nvim handles setup)        │    │    ║
---- ║  │  │  3. Opens infoview panel automatically                   │    │    ║
---- ║  │  │     • Goal state display                                 │    │    ║
---- ║  │  │     • Type information                                   │    │    ║
---- ║  │  │     • Tactic suggestions                                 │    │    ║
---- ║  │  │  4. Provides lean-specific mappings:                     │    │    ║
---- ║  │  │     • Unicode abbreviation expansion                     │    │    ║
---- ║  │  │     • Tactic completion                                  │    │    ║
---- ║  │  │     • Proof term navigation                              │    │    ║
---- ║  │  │  5. cond = lean executable check (zero cost if absent)   │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType lean):                              ║
---- ║  • colorcolumn=100, textwidth=100  (Lean community standard)             ║
---- ║  • tabstop=2, shiftwidth=2         (Lean standard indentation)           ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • commentstring="-- %s"           (Lean single-line comment)            ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Lake (build system) commands:                                           ║
---- ║  • lake build   — compile the project                                    ║
---- ║  • lake exe     — run the project executable                             ║
---- ║  • lake test    — run the test suite                                     ║
---- ║  • lake clean   — remove build artifacts                                 ║
---- ║  • lake update  — update dependencies                                    ║
---- ║                                                                          ║
---- ║  Required external tools:                                                ║
---- ║  • lean  — the Lean 4 theorem prover / language                          ║
---- ║  • lake  — Lean's build system (bundled with lean)                       ║
---- ║  • elan  — Lean version manager (recommended, not required)              ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .lean  → lean                                                         ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Lean support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("lean") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -94,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Lean Nerd Font icon (trailing whitespace stripped)
 local lean_icon = icons.lang.lean:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Lean buffers.
 -- The group is buffer-local and only visible when filetype == "lean".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("lean", "Lean", lean_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Lake availability check and command execution.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that the `lake` build tool is available in `$PATH`.
 ---
@@ -161,12 +92,10 @@ local function run_lake(subcommand, save)
 	vim.cmd.terminal("lake " .. subcommand)
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — BUILD / RUN
 --
 -- Lake (Lean's build system) commands for compilation, execution,
 -- testing, cleaning, and dependency management.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Build the Lean project via `lake build`.
 ---
@@ -208,12 +137,10 @@ keys.lang_map("lean", "n", "<leader>lp", function()
 	run_lake("update")
 end, { desc = icons.ui.Package .. " Lake update deps" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — LEAN-SPECIFIC
 --
 -- Lean theorem prover utilities: sorry insertion for admitting
 -- goals during proof development, and infoview panel toggle.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Insert `sorry` at the cursor position.
 ---
@@ -246,12 +173,10 @@ keys.lang_map("lean", "n", "<leader>lg", function()
 	end
 end, { desc = lean_icon .. " Toggle infoview" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Lean toolchain info display and curated documentation links
 -- for the Lean ecosystem and Mathlib.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show Lean toolchain and project information.
 ---
@@ -320,7 +245,6 @@ keys.lang_map("lean", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Lean-specific alignment presets for mini.align:
@@ -328,7 +252,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -360,7 +283,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -368,16 +290,13 @@ end
 -- parts (lean.nvim plugin, treesitter parser).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Lean                   │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ lean.nvim          │ ft = "lean" (true lazy load, manages LSP)   │
 -- │ nvim-lspconfig     │ NOT used for Lean (lean.nvim manages LSP)   │
 -- │ mason.nvim         │ NOT used (lean installed via elan)           │
 -- │ conform.nvim       │ NOT used (lean4 has built-in formatting)    │
 -- │ nvim-lint          │ NOT used (lean4 LSP provides all diagnostics│
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: Unlike most languages, Lean's toolchain is self-contained:
 -- • LSP is managed by lean.nvim (not lspconfig)
@@ -385,7 +304,6 @@ end
 -- • No separate linter (lean4 type checker IS the linter)
 -- • Installation via elan (not Mason)
 -- • The `cond` function ensures zero cost if lean is not installed
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Lean
 return {
@@ -400,7 +318,6 @@ return {
 	-- Loaded exclusively on ft = "lean" — zero cost for non-Lean sessions.
 	-- The `cond` function additionally checks that lean is installed,
 	-- preventing errors when the binary is absent.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"Julian/lean.nvim",
 		ft = { "lean" },
@@ -454,7 +371,6 @@ return {
 	-- lean: syntax highlighting, folding, text objects.
 	-- Lean 4's syntax (tactics, term-mode proofs, Unicode operators,
 	-- namespaces, attributes) benefits significantly from treesitter.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

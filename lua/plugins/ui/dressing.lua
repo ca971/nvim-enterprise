@@ -12,72 +12,19 @@
 ---@see plugins.editor.telescope   Primary backend for vim.ui.select()
 ---@see plugins.editor.fzf-lua    Secondary backend for vim.ui.select()
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/ui/dressing.lua — vim.ui override layer                         ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  dressing.nvim (stevearc/dressing.nvim)                          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Overrides:                                                      │    ║
---- ║  │  ├─ vim.ui.input()  → Floating input window                      │    ║
---- ║  │  │  ├─ Icon-prefixed prompt (✎ Input)                            │    ║
---- ║  │  │  ├─ Cursor-relative positioning                               │    ║
---- ║  │  │  ├─ Insert-mode start, Esc/q to cancel                        │    ║
---- ║  │  │  ├─ History navigation (C-p / C-n)                            │    ║
---- ║  │  │  ├─ Prompt trimming (trailing `:` and whitespace)             │    ║
---- ║  │  │  └─ Width override for rename prompts (pattern match)         │    ║
---- ║  │  │                                                               │    ║
---- ║  │  └─ vim.ui.select() → Floating select window                     │    ║
---- ║  │     ├─ Backend cascade: telescope → fzf_lua → nui → builtin      │    ║
---- ║  │     ├─ Per-kind overrides:                                       │    ║
---- ║  │     │  ├─ codeaction → cursor dropdown (telescope or builtin)    │    ║
---- ║  │     │  └─ confirm    → compact cursor popup (builtin only)       │    ║
---- ║  │     ├─ Builtin: numbered items, treesitter highlighting          │    ║
---- ║  │     └─ Telescope: cursor theme, minimal chrome                   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Visual Layer:                                                   │    ║
---- ║  │  ├─ Theme-adaptive highlights (11 custom groups)                 │    ║
---- ║  │  │  ├─ DressingInput{Normal,Border,Title,Prompt,Text}            │    ║
---- ║  │  │  └─ DressingSelect{Normal,Border,Title,CursorLine,Match,Idx}  │    ║
---- ║  │  ├─ Colors derived from active colorscheme (with fallbacks)      │    ║
---- ║  │  ├─ Glass effect via winblend=8                                  │    ║
---- ║  │  └─ Refreshed on every ColorScheme event                         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Lazy-loading Strategy:                                          │    ║
---- ║  │  ├─ Plugin is lazy = true (never loaded at startup)              │    ║
---- ║  │  ├─ init() patches vim.ui.select and vim.ui.input                │    ║
---- ║  │  ├─ First call triggers require("lazy").load(dressing.nvim)      │    ║
---- ║  │  └─ Subsequent calls go directly to dressing                     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Autocmds:                                                       │    ║
---- ║  │  └─ ColorScheme → re-apply all 11 highlight groups               │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Defensive Design:                                                       ║
---- ║  • pcall on telescope.themes — graceful nil if not installed             ║
---- ║  • pcall on nvim_get_hl — safe color extraction with fallbacks           ║
---- ║  • Tokyo Night palette as ultimate fallback colors                       ║
---- ║  • Prompt trimming handles inconsistent caller formatting                ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_plugin_enabled("dressing") then return {} end
 
 local icons = require("core.icons")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- COLOR EXTRACTION HELPERS
 --
 -- These extract fg/bg hex colors from existing highlight groups.
 -- Used by apply_highlights() to derive dressing colors from the
 -- active colorscheme, ensuring visual consistency across themes.
 -- Falls back to nil when the group doesn't exist or has no color.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Extract the foreground color from an existing highlight group.
 ---@param name string Highlight group name (e.g. `"NormalFloat"`, `"Special"`)
@@ -99,7 +46,6 @@ local function bg_of(name)
 	return nil
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HIGHLIGHT MANAGEMENT
 --
 -- 11 custom highlight groups are defined for dressing windows.
@@ -111,7 +57,6 @@ end
 --   Select: DressingSelect{Normal,Border,Title,CursorLine,Match,Idx}
 --
 -- Called during initial setup and on every ColorScheme event.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Apply theme-adaptive highlights for dressing.nvim floating windows.
 ---
@@ -150,14 +95,12 @@ local function apply_highlights()
 	hl(0, "DressingSelectIdx", { fg = fg_of("Number") or "#ff9e64", bold = true })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
 --
 -- Lazy-loading strategy: dressing.nvim is never loaded at startup.
 -- init() patches vim.ui.select and vim.ui.input with trampolines
 -- that trigger lazy-loading on first invocation, then forward the
 -- call to the real dressing implementation.
--- ═══════════════════════════════════════════════════════════════════════════
 
 return {
 	"stevearc/dressing.nvim",
@@ -180,13 +123,11 @@ return {
 	end,
 
 	opts = {
-		-- ═══════════════════════════════════════════════════════════════
 		-- vim.ui.input() OVERRIDE
 		--
 		-- Replaces the default input prompt with a floating window.
 		-- Positioned relative to cursor for contextual feel.
 		-- Starts in insert mode with history navigation support.
-		-- ═══════════════════════════════════════════════════════════════
 		input = {
 			enabled = true,
 			default_prompt = icons.ui.Pencil .. " Input",
@@ -243,7 +184,6 @@ return {
 			end,
 		},
 
-		-- ═══════════════════════════════════════════════════════════════
 		-- vim.ui.select() OVERRIDE
 		--
 		-- Replaces the default select menu with a cascading backend
@@ -253,7 +193,6 @@ return {
 		-- Per-kind overrides route specific callers to optimal backends:
 		-- • codeaction: cursor dropdown for quick LSP actions
 		-- • confirm:    compact popup for yes/no decisions
-		-- ═══════════════════════════════════════════════════════════════
 		select = {
 			enabled = true,
 			backend = { "telescope", "fzf_lua", "nui", "builtin" },
@@ -403,14 +342,12 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- CONFIG
 	--
 	-- Post-setup:
 	-- 1. Initialize dressing.nvim with merged options
 	-- 2. Apply theme-adaptive highlights (11 groups)
 	-- 3. Register ColorScheme autocmd for highlight refresh
-	-- ═══════════════════════════════════════════════════════════════════
 
 	config = function(_, opts)
 		-- Build the Telescope backend theme here rather than in the opts table:

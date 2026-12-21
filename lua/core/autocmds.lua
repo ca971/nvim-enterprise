@@ -13,68 +13,13 @@
 ---@see plugins.editor.persisted Session autocmds are in persisted.lua (plugin-specific)
 ---@see langs Language-specific autocmds belong in langs/*.lua (not here)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  core/autocmds.lua — Universal autocommands                              ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Autocmds (module table — M.setup() registers all autocmds)      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Scope rules:                                                    │    ║
---- ║  │  ├─ THIS FILE: universal autocmds (apply to all filetypes)       │    ║
---- ║  │  ├─ plugins/**/*.lua: plugin-specific autocmds                   │    ║
---- ║  │  └─ langs/*.lua: language-specific autocmds                      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Autocmd categories (12 groups):                                 │    ║
---- ║  │  ├─ highlight_yank         Briefly highlight yanked text         │    ║
---- ║  │  ├─ resize_splits          Equalize splits on terminal resize    │    ║
---- ║  │  ├─ last_position          Restore cursor on BufReadPost         │    ║
---- ║  │  ├─ close_with_q           Map q to close special buffers        │    ║
---- ║  │  ├─ auto_create_dir        Create parent dirs on BufWritePre     │    ║
---- ║  │  ├─ checktime              Detect external file changes          │    ║
---- ║  │  ├─ wrap_spell             Enable wrap+spell for prose FTs       │    ║
---- ║  │  ├─ json_conceal           Disable conceallevel in JSON files    │    ║
---- ║  │  ├─ relative_number        Toggle relativenumber in insert mode  │    ║
---- ║  │  ├─ large_file             Disable heavy features for >1MB files │    ║
---- ║  │  ├─ spell_prose            Enable spell with en+fr for prose FTs │    ║
---- ║  │  └─ clean_dashboard        Clean UI for dashboard/start screens  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Design decisions:                                               │    ║
---- ║  │  ├─ All augroups use utils.augroup() which prefixes with         │    ║
---- ║  │  │  "NvimEnterprise_" and sets clear=true (idempotent)           │    ║
---- ║  │  ├─ setup() can be called multiple times safely (augroups are    │    ║
---- ║  │  │  cleared on creation, preventing duplicate autocmds)          │    ║
---- ║  │  ├─ close_with_q sets buflisted=false to prevent special         │    ║
---- ║  │  │  buffers from appearing in buffer lists / bufferline          │    ║
---- ║  │  ├─ auto_create_dir skips URL-like paths (scp://, http://)       │    ║
---- ║  │  ├─ last_position excludes VCS filetypes where the mark is       │    ║
---- ║  │  │  meaningless (gitcommit always starts at line 1)              │    ║
---- ║  │  ├─ large_file uses BufReadPre (before content loads) and        │    ║
---- ║  │  │  sets vim.b.large_file flag for other modules to check        │    ║
---- ║  │  ├─ relative_number toggle uses vim.b._relative_number flag      │    ║
---- ║  │  │  to restore only if it was previously enabled                 │    ║
---- ║  │  └─ spell_prose has markdown commented out because render-markdown      │    ║
---- ║  │     and other markdown plugins handle spell separately           │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • All augroups cleared on creation (safe to re-call setup())            ║
---- ║  • large_file check uses pcall(vim.uv.fs_stat) — zero cost if no file    ║
---- ║  • checktime only runs for non-nofile buftypes (skip special buffers)    ║
---- ║  • close_with_q pattern list avoids per-buffer filetype checks           ║
---- ║  • Yank highlight uses vim.hl (0.10+) with fallback to vim.highlight     ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════
 -- MODULE DEFINITION
--- ═══════════════════════════════════════════════════════════════════════
 
 ---@class AutocmdsModule
 local M = {}
 
 local augroup = require("core.utils").augroup
 
--- ═══════════════════════════════════════════════════════════════════════
 -- SETUP
 --
 -- Registers all universal autocommands. Each autocmd uses a dedicated
@@ -84,7 +29,6 @@ local augroup = require("core.utils").augroup
 --
 -- Called once during bootstrap. Can be re-called on user hot-swap
 -- without side effects.
--- ═══════════════════════════════════════════════════════════════════════
 
 --- Register all universal autocommands.
 ---

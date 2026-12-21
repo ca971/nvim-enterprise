@@ -13,85 +13,21 @@
 ---
 ---@see https://github.com/lewis6991/gitsigns.nvim
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/editor/gitsigns.lua — Git gutter signs & hunk operations        ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  gitsigns.nvim                                                   │    ║
---- ║  │                                                                  │    ║
---- ║  │  • Gutter signs for added/changed/deleted lines                  │    ║
---- ║  │  • Staged changes shown with separate sign style                 │    ║
---- ║  │  • Hunk navigation with native diff-mode awareness               │    ║
---- ║  │    (]h/[h → gitsigns hunks, ]c/[c in diff mode)                  │    ║
---- ║  │  • Stage/unstage/reset hunks (normal + visual range)             │    ║
---- ║  │  • Inline blame & full blame popup (author, date, summary)       │    ║
---- ║  │  • Diff against index or HEAD~ (opens in split)                  │    ║
---- ║  │  • Toggle deleted lines visibility                               │    ║
---- ║  │  • `ih` text object for selecting hunks (operator + visual)      │    ║
---- ║  │  • Provides `b:gitsigns_status_dict` for lualine integration     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Sign rendering:                                                 │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  ▎  Added        (BoldLineLeft — unstaged & staged)      │    │    ║
---- ║  │  │  ▎  Changed      (BoldLineLeft — unstaged & staged)      │    │    ║
---- ║  │  │  _  Deleted      (bottom of removed region)              │    │    ║
---- ║  │  │  ‾  Top-delete   (top of removed region)                 │    │    ║
---- ║  │  │  ~  Change+del   (changed line with deletions)           │    │    ║
---- ║  │  │  ▏  Untracked    (LineLeft — new files not yet staged)   │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Blame format:                                                   │    ║
---- ║  │    <author>, <relative_time> — <summary>                         │    ║
---- ║  │    (displayed as virtual text at EOL, 300ms delay)               │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Event-based loading (BufReadPost/BufNewFile/BufWritePre)              ║
---- ║  • max_file_length=40000 (skip huge files for performance)               ║
---- ║  • update_debounce=100ms (batches rapid git state changes)               ║
---- ║  • Defensive pcall imports (VSCode / minimal environment safety)         ║
---- ║  • Icons from core/icons.lua with fallback defaults                      ║
---- ║  • watch_gitdir.follow_files for branch-switching awareness              ║
---- ║                                                                          ║
---- ║  Buffer-local keymaps (applied via on_attach):                           ║
---- ║  ┌─────────────────────────────────────────────────────────────────────┐ ║
---- ║  │  KEY             MODE    ACTION              CONFLICT STATUS        │ ║
---- ║  │  ]h / [h         n       Next/prev hunk      ✓ safe (unique)        │ ║
---- ║  │  <leader>ghs     n, v    Stage hunk          ✓ safe (gh* owned)     │ ║
---- ║  │  <leader>ghr     n, v    Reset hunk          ✓ safe                 │ ║
---- ║  │  <leader>ghS     n       Stage buffer        ✓ safe                 │ ║
---- ║  │  <leader>ghu     n       Undo stage hunk     ✓ safe                 │ ║
---- ║  │  <leader>ghR     n       Reset buffer        ✓ safe                 │ ║
---- ║  │  <leader>ghp     n       Preview hunk        ✓ safe                 │ ║
---- ║  │  <leader>ghb     n       Blame line (full)   ✓ safe                 │ ║
---- ║  │  <leader>ghd     n       Diff this           ✓ safe                 │ ║
---- ║  │  <leader>ghD     n       Diff this (HEAD~)   ✓ safe                 │ ║
---- ║  │  <leader>tb      n       Toggle line blame   ✓ safe (t* toggles)    │ ║
---- ║  │  <leader>tD      n       Toggle deleted      ✓ safe                 │ ║
---- ║  │  ih              o, x    Select hunk         ✓ safe (text object)   │ ║
---- ║  └─────────────────────────────────────────────────────────────────────┘ ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Gitsigns plugin is disabled in core/settings.lua.
 -- Uses pcall because this plugin uses defensive imports for VSCode
 -- compatibility. Returns an empty table so lazy.nvim receives a valid
 -- (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings_ok, settings = pcall(require, "core.settings")
 if settings_ok and not settings:is_plugin_enabled("gitsigns") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
 --
 -- Defensive pcall imports for VSCode compatibility. When running inside
 -- vscode-neovim, core modules may not be present. Fallback icon tables
 -- ensure signs and keymap descriptions always have proper labels.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local icons_ok, icons = pcall(require, "core.icons")
 
@@ -113,12 +49,10 @@ if not icons_ok or not icons then
 	}
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by signs, keymaps, and configuration.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Safely retrieve an icon from a table with a fallback default.
 ---
@@ -146,13 +80,11 @@ local ui = icons.ui or {}
 ---@type table Git icon subtable (may be fallback)
 local gi = icons.git or {}
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SIGN CHARACTERS
 --
 -- Sign characters used in the gutter column. Extracted here so they can
 -- be reused across both `signs` (unstaged) and `signs_staged` tables
 -- without duplication.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type string Gutter sign for added / changed lines
 local sign_bold = safe_icon(ui, "BoldLineLeft", "▎")
@@ -160,7 +92,6 @@ local sign_bold = safe_icon(ui, "BoldLineLeft", "▎")
 ---@type string Gutter sign for untracked files
 local sign_untrack = safe_icon(ui, "LineLeft", "▏")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- ON_ATTACH CALLBACK
 --
 -- Buffer-local keymaps applied when gitsigns attaches to a buffer.
@@ -172,7 +103,6 @@ local sign_untrack = safe_icon(ui, "LineLeft", "▏")
 --
 -- Navigation keymaps (]h / [h) are diff-mode aware: they fall back
 -- to native ]c / [c when vim diff mode is active.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Apply buffer-local gitsigns keymaps.
 ---
@@ -299,34 +229,26 @@ local function on_attach(bufnr)
 	})
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPEC
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Trigger            │ Details                                      │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ event              │ BufReadPost, BufNewFile, BufWritePre         │
 -- │                    │ (loads when any file buffer is opened)       │
 -- │ dependencies       │ none                                         │
 -- │ keymaps            │ buffer-local via on_attach (not lazy keys)   │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type lazy.PluginSpec
 return {
 	"lewis6991/gitsigns.nvim",
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- LAZY LOADING STRATEGY
 	--
 	-- Event-based loading on buffer events ensures gitsigns is ready
 	-- as soon as any file is opened. Cannot use cmd/keys because
 	-- gitsigns needs to render signs immediately on buffer load.
-	-- ═══════════════════════════════════════════════════════════════════
 	event = { "BufReadPost", "BufNewFile", "BufWritePre" },
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
 	--
 	-- Organized into logical sections:
@@ -339,7 +261,6 @@ return {
 	-- ├─ Preview              Floating preview window
 	-- ├─ Performance          File size limits and debouncing
 	-- └─ on_attach            Buffer-local keymaps
-	-- ═══════════════════════════════════════════════════════════════════
 	opts = {
 		-- ── Signs (unstaged) ────────────────────────────────────────
 		-- Working tree changes shown in the sign column.

@@ -14,84 +14,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.rust               Rust language support (similar plugin-managed LSP)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/haskell.lua — Haskell language support                            ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("haskell") → {} if off      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "haskell" / "lhaskell" /     │    ║
---- ║  │             "cabal"):                                            │    ║
---- ║  │  ├─ LSP          HLS (via haskell-tools.nvim, NOT lspconfig)     │    ║
---- ║  │  ├─ Formatter    fourmolu (preferred) / ormolu (fallback)        │    ║
---- ║  │  ├─ Linter       hlint (if available, via nvim-lint + keymap)    │    ║
---- ║  │  ├─ Treesitter   haskell parser                                  │    ║
---- ║  │  ├─ DAP          — (not configured)                              │    ║
---- ║  │  └─ Extras       haskell-tools.nvim (REPL, eval, hover)          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run (stack/cabal)     R  Run with arguments     │    ║
---- ║  │  ├─ BUILD     b  Build (stack/cabal)                             │    ║
---- ║  │  ├─ TEST      t  Test (stack/cabal)                              │    ║
---- ║  │  ├─ REPL      c  GHCi REPL            s  Load file in GHCi       │    ║
---- ║  │  ├─ LINT      l  hlint (current file)  x  Apply hlint suggestions│    ║
---- ║  │  ├─ EVAL      e  Eval expression (ghc -e)                        │    ║
---- ║  │  ├─ SEARCH    d  Hoogle search (local or browser)                │    ║
---- ║  │  ├─ PACKAGES  p  Package management (stack/cabal picker)         │    ║
---- ║  │  └─ DOCS      i  Project info (GHC, tools)                       │    ║
---- ║  │               h  Documentation (browser)                         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Build tool detection:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. stack.yaml in CWD + stack available → "stack"        │    │    ║
---- ║  │  │  2. *.cabal / cabal.project in CWD + cabal → "cabal"     │    │    ║
---- ║  │  │  3. stack available (no project file) → "stack"          │    │    ║
---- ║  │  │  4. cabal available (no project file) → "cabal"          │    │    ║
---- ║  │  │  5. nil — neither found                                  │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  haskell-tools.nvim integration:                                 │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  • Manages HLS lifecycle (replaces nvim-lspconfig)       │    │    ║
---- ║  │  │  • Provides ht.lsp.buf_eval_all (code lens evaluation)   │    │    ║
---- ║  │  │  • Provides ht.repl.toggle (GHCi REPL integration)       │    │    ║
---- ║  │  │  • HLS plugins: hlint, class, importLens, refineImports, │    │    ║
---- ║  │  │    tactics, moduleName, eval                             │    │    ║
---- ║  │  │  • formattingProvider = "fourmolu"                       │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType haskell/lhaskell):                  ║
---- ║  • colorcolumn=80, textwidth=80   (Haskell community convention)         ║
---- ║  • tabstop=2, shiftwidth=2        (Haskell standard: 2-space indent)     ║
---- ║  • expandtab=true                 (spaces, never tabs)                   ║
---- ║  • commentstring="-- %s"          (Haskell line comments)                ║
---- ║  • Treesitter folding             (foldmethod=expr, foldlevel=99)        ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .hs → haskell                                                         ║
---- ║  • .lhs → lhaskell (literate Haskell)                                    ║
---- ║  • .cabal → cabal                                                        ║
---- ║                                                                          ║
---- ║  NOTE: haskell-tools.nvim manages its own HLS instance, similar to       ║
---- ║  how rustaceanvim handles rust-analyzer. Do not add HLS to any           ║
---- ║  lspconfig server configuration.                                         ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Haskell support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("haskell") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -100,21 +31,17 @@ local has_executable = require("core.utils").has_executable
 ---@type string Haskell Nerd Font icon (trailing whitespace stripped)
 local hs_icon = icons.lang.haskell:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Haskell buffers.
 -- The group is buffer-local and only visible when filetype == "haskell".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("haskell", "Haskell", hs_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the Haskell build tool for the current project.
 ---
@@ -180,13 +107,11 @@ local function build_cmd(subcmd)
 	return tool .. " " .. subcmd
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — BUILD / RUN
 --
 -- Haskell project execution and compilation via stack or cabal.
 -- The build tool is auto-detected for each command.
 -- All keymaps save the buffer before execution.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the project with the detected build tool.
 ---
@@ -237,12 +162,10 @@ keys.lang_map("haskell", "n", "<leader>lt", function()
 	vim.cmd.terminal(cmd)
 end, { desc = icons.dev.Test .. " Test" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL
 --
 -- Interactive GHCi sessions with build-tool awareness.
 -- Supports both project-level REPL and file-specific loading.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a GHCi REPL with project context.
 ---
@@ -300,12 +223,10 @@ keys.lang_map("haskell", "n", "<leader>ls", function()
 	vim.cmd.terminal(cmd)
 end, { desc = hs_icon .. " Load file in GHCi" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — LINT
 --
 -- Static analysis via hlint. Supports both inspection and automatic
 -- refactoring (applying suggestions in-place).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run hlint on the current file.
 ---
@@ -339,11 +260,9 @@ keys.lang_map("haskell", "n", "<leader>lx", function()
 	vim.cmd.terminal("hlint --refactor " .. vim.fn.shellescape(file))
 end, { desc = hs_icon .. " Apply hlint suggestions" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — EVAL / HOOGLE
 --
 -- Interactive expression evaluation and type/function search.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Evaluate a Haskell expression via `ghc -e`.
 ---
@@ -397,12 +316,10 @@ keys.lang_map("haskell", "n", "<leader>ld", function()
 	end
 end, { desc = hs_icon .. " Hoogle search" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — PACKAGE MANAGEMENT
 --
 -- Build-tool-aware command picker for stack or cabal.
 -- The available actions adapt based on the detected build tool.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a build-tool-specific command picker.
 ---
@@ -471,12 +388,10 @@ keys.lang_map("haskell", "n", "<leader>lp", function()
 	)
 end, { desc = icons.ui.Package .. " Package management" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Haskell project information and quick access to documentation
 -- via the system browser.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show Haskell project and tool information in a notification.
 ---
@@ -545,7 +460,6 @@ keys.lang_map("haskell", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Haskell-specific alignment presets for mini.align:
@@ -554,7 +468,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -597,7 +510,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -605,21 +517,17 @@ end
 -- parts (haskell-tools.nvim, formatters, linters, parsers).
 --
 -- Loading strategy:
--- ┌────────────────────────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin                                 │ How it lazy-loads for Haskell                │
--- ├────────────────────────────────────────┼──────────────────────────────────────────────┤
 -- │ haskell-tools.nvim                      │ ft = haskell/lhaskell/cabal (manages HLS)   │
 -- │ mason.nvim                             │ opts fn merge (HLS + fourmolu if ghc avail)  │
 -- │ conform.nvim                           │ opts fn merge (fourmolu or ormolu if avail)  │
 -- │ nvim-lint                              │ opts fn merge (hlint if available)            │
 -- │ nvim-treesitter                        │ opts merge (haskell parser added)            │
--- └────────────────────────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: Haskell does NOT use nvim-lspconfig directly. haskell-tools.nvim
 -- manages its own HLS instance, providing tighter integration with GHCi
 -- REPL, code lens evaluation, and Haskell-specific features. Do not add
 -- HLS to any lspconfig server configuration.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Haskell
 return {
@@ -638,7 +546,6 @@ return {
 	-- • All HLS plugins enabled (hlint, class, importLens, etc.)
 	--
 	-- Conditionally loaded: only if `ghc` is available in PATH.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mrcjkb/haskell-tools.nvim",
 		version = "^4",
@@ -726,7 +633,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures HLS and fourmolu are installed via Mason.
 	-- Only extends ensure_installed if GHC is available.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = function(_, opts)
@@ -744,7 +650,6 @@ return {
 	-- fourmolu: configurable Haskell formatter (preferred).
 	-- ormolu:   opinionated formatter (fallback if fourmolu unavailable).
 	-- Only one is configured based on runtime availability.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -762,7 +667,6 @@ return {
 	-- ── LINTER ─────────────────────────────────────────────────────────────
 	-- hlint: Haskell linter providing style suggestions, refactoring hints,
 	-- and anti-pattern detection. Only configured if hlint is available.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -777,7 +681,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- haskell: syntax highlighting, folding, text objects and indentation
 	--          for Haskell source files (.hs, .lhs).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

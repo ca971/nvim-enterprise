@@ -12,85 +12,16 @@
 ---@see core.class OOP base class (Class:extend)
 ---@see core.logger Structured logging utility
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  config/colorscheme_manager.lua — Colorscheme lifecycle manager          ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  ColorschemeManager (singleton, Class-based)                     │    ║
---- ║  │                                                                  │    ║
---- ║  │  THEME_REGISTRY (settings.colorschemes)                                │    ║
---- ║  │  │  Each entry defines:                                          │    ║
---- ║  │  │  ├─ module           Lua require() name                       │    ║
---- ║  │  │  ├─ deps?            Extra lazy.nvim dependencies             │    ║
---- ║  │  │  ├─ colorscheme_name String or fn(style) → vim cs name        │    ║
---- ║  │  │  ├─ setup?           fn(style, transparent, ...) → opts       │    ║
---- ║  │  │  └─ pre_setup?       fn(style, transparent, ...) → vim.g      │    ║
---- ║  │  │                                                               │    ║
---- ║  │  │  #1-5   The Giants                                            │    ║
---- ║  │  │  │  catppuccin, tokyonight, rose-pine, kanagawa,              │    ║
---- ║  │  │  │  gruvbox-material                                          │    ║
---- ║  │  │  #6-10  Modern Standards                                      │    ║
---- ║  │  │  │  everforest, nord, onedark-pro, nightfox,                  │    ║
---- ║  │  │  │  solarized-osaka                                           │    ║
---- ║  │  │  #11-15 Aesthetic & Thematic                                  │    ║
---- ║  │  │  │  dracula, github-theme, monokai-pro, cyberdream,           │    ║
---- ║  │  │  │  material                                                  │    ║
---- ║  │  │  #16-20 Emerging & Specialized                                │    ║
---- ║  │  │  │  bamboo, oxocarbon, melange, fluoromachine, vscode         │    ║
---- ║  │  │  #21-26 Honorable Mentions                                    │    ║
---- ║  │  │     night-owl, nightfly, zenbones, yorumi, gruvbox, shadow    │    ║
---- ║  │  │                                                               │    ║
---- ║  │  Lifecycle:                                                      │    ║
---- ║  │  ┌──────────┐    ┌─────────────┐    ┌──────────────────┐         │    ║
---- ║  │  │ specs()  │───▶│ Active: lazy│───▶│ config → apply() │         │    ║
---- ║  │  │          │    │ = false,    │    │ (eager load)      │        │    ║
---- ║  │  │          │    │ prio=1000   │    └──────────────────┘         │    ║
---- ║  │  │          │    ├─────────────┤                                 │    ║
---- ║  │  │          │───▶│ Others: lazy│    (available via picker)       │    ║
---- ║  │  │          │    │ = true,     │                                 │    ║
---- ║  │  │          │    │ prio=50     │                                 │    ║
---- ║  │  └──────────┘    └─────────────┘                                 │    ║
---- ║  │                                                                  │    ║
---- ║  │  apply() pipeline:                                               │    ║
---- ║  │  ├─ Step 0: Set vim.o.background                                 │    ║
---- ║  │  ├─ Step 1: pre_setup (vim.g vars, background override)          │    ║
---- ║  │  ├─ Step 2: require(module).setup(opts)                          │    ║
---- ║  │  └─ Step 3: vim.cmd.colorscheme(resolved_name)                   │    ║
---- ║  │                                                                  │    ║
---- ║  │  switch() pipeline:                                              │    ║
---- ║  │  ├─ Lazy-load plugin if not loaded yet                           │    ║
---- ║  │  ├─ Persist to settings.lua (survives restart)                   │    ║
---- ║  │  ├─ apply() immediately                                          │    ║
---- ║  │  └─ Notify user                                                  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Commands:                                                       │    ║
---- ║  │  ├─ :ColorschemeSwitch   Interactive multi-step picker           │    ║
---- ║  │  ├─ :ColorschemeSet      Direct: name [style] [bg] [variant]     │    ║
---- ║  │  └─ :ColorschemeList     Show all with variants + active marker  │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • Only active colorscheme loaded eagerly (priority 1000)                ║
---- ║  • All others lazy = true (installed but not loaded until picked)        ║
---- ║  • Singleton pattern: one instance per session                           ║
---- ║  • switch() lazy-loads plugin on demand before applying                  ║
---- ║  • Fallback to habamax if colorscheme application fails                  ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local Class = require("core.class")
 local Logger = require("core.logger")
 
 local log = Logger:for_module("config.colorscheme_manager")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CLASS DEFINITION
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@class ColorschemeManager : Class
 local ColorschemeManager = Class:extend("ColorschemeManager")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- THEME REGISTRY
 --
 -- Maps theme name → configuration table. Each entry defines how to
@@ -101,7 +32,6 @@ local ColorschemeManager = Class:extend("ColorschemeManager")
 -- nord, etc.) define pre_setup instead of (or in addition to) setup.
 -- Themes with dynamic colorscheme names (kanagawa-wave, rose-pine-moon)
 -- define colorscheme_name as a function of style.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Known theme configurations.
 ---
@@ -883,9 +813,7 @@ ColorschemeManager.THEME_REGISTRY = {
 	},
 }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CONSTRUCTOR
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Initialize the ColorschemeManager instance.
 ---@return nil
@@ -893,9 +821,7 @@ function ColorschemeManager:init()
 	self._settings = require("core.settings")
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- INTERNAL HELPERS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Get the active colorscheme info from settings.
 ---@return string name Theme key (e.g. "catppuccin")
@@ -930,14 +856,12 @@ function ColorschemeManager:_resolve_colorscheme_name(name, style)
 	return name
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SPEC GENERATION
 --
 -- Generates lazy.nvim plugin specs for all configured colorschemes.
 -- The active colorscheme is loaded eagerly (lazy=false, priority=1000)
 -- with a config function that calls apply(). All others are lazy=true
 -- (installed but not loaded until picked via :ColorschemeSwitch).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Generate lazy.nvim specs for all configured colorschemes.
 ---
@@ -977,7 +901,6 @@ function ColorschemeManager:specs()
 	return specs
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- APPLY
 --
 -- Executes the full colorscheme setup pipeline:
@@ -985,7 +908,6 @@ end
 -- Step 1: pre_setup (vim.g vars, background overrides)
 -- Step 2: require(module).setup(opts) if available
 -- Step 3: vim.cmd.colorscheme(resolved_name) with habamax fallback
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Apply (or re-apply) the active colorscheme.
 ---
@@ -1036,7 +958,6 @@ function ColorschemeManager:apply()
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SWITCH (runtime hot-swap)
 --
 -- Switches to a different colorscheme at runtime:
@@ -1044,7 +965,6 @@ end
 -- 2. Persists the change to settings.lua (survives restart)
 -- 3. Applies immediately via apply()
 -- 4. Notifies the user
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Switch to a different colorscheme at runtime.
 ---
@@ -1093,9 +1013,7 @@ function ColorschemeManager:switch(name, style, background, variant)
 	vim.notify("🎨 Colorscheme: " .. table.concat(parts, " → "), vim.log.levels.INFO, { title = "NvimEnterprise" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- QUERIES
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Get sorted list of available colorscheme names.
 ---@return string[] names Sorted list of configured colorscheme keys
@@ -1146,14 +1064,12 @@ function ColorschemeManager:variant_info(name)
 	return info[name]
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- VIM COMMANDS
 --
 -- Three commands for colorscheme management:
 -- :ColorschemeSwitch — Interactive multi-step picker (style → bg → variant)
 -- :ColorschemeSet    — Direct switch with args
 -- :ColorschemeList   — Display all available with active marker
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register colorscheme-related Vim commands.
 ---@return nil
@@ -1293,12 +1209,10 @@ function ColorschemeManager:register_commands()
 	})
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SINGLETON
 --
 -- Only one ColorschemeManager instance exists per session. The singleton
 -- is created on first require and reused thereafter.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type ColorschemeManager
 local _instance

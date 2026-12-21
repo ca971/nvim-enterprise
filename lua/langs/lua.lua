@@ -13,84 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.rust               Rust language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/lua.lua — Lua language support                                    ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("lua") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "lua"):                      │    ║
---- ║  │  ├─ LSP          lua_ls  (sumneko Lua Language Server)           │    ║
---- ║  │  │               + lazydev.nvim for Neovim API types             │    ║
---- ║  │  │               + luvit-meta for vim.uv type annotations        │    ║
---- ║  │  ├─ Formatter    stylua (conform.nvim)                           │    ║
---- ║  │  ├─ Linter       selene (nvim-lint)                              │    ║
---- ║  │  ├─ Treesitter   lua · luadoc · luap parsers                     │    ║
---- ║  │  ├─ DAP          one-small-step-for-vimkind (Neovim Lua debug)   │    ║
---- ║  │  └─ Extras       lazydev.nvim (Neovim-specific completions)      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run file (luajit/lua)  R  Source in Neovim      │    ║
---- ║  │  │            e  Execute line/selection (in-process eval)        │    ║
---- ║  │  ├─ TEST      t  Run tests (plenary/busted/mini.test)            │    ║
---- ║  │  ├─ DEBUG     d  Debug (DAP / one-small-step-for-vimkind)        │    ║
---- ║  │  ├─ REPL      c  Interactive REPL (luajit/lua/nvim fallback)     │    ║
---- ║  │  ├─ INSPECT   i  vim.inspect() cursor/selection                  │    ║
---- ║  │  ├─ MODULE    x  Reload module          p  Clear module cache    │    ║
---- ║  │  └─ DOCS      h  Help for word          s  Lua/Neovim docs       │    ║
---- ║  │               a  Neovim API docs (context-aware)                 │    ║
---- ║  │                                                                  │    ║
---- ║  │  lua_ls workspace.library resolution:                            │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  $VIMRUNTIME/lua          (Neovim runtime Lua files)     │    │    ║
---- ║  │  │  $VIMRUNTIME/lua/vim      (vim.* namespace)              │    │    ║
---- ║  │  │  $VIMRUNTIME/lua/vim/lsp  (vim.lsp.* namespace)          │    │    ║
---- ║  │  │  stdpath("config")/lua    (user config files)            │    │    ║
---- ║  │  │  stdpath("data")/lazy     (plugin sources, for types)    │    │    ║
---- ║  │  │  lazydev.nvim             (dynamic: vim.uv, LazySpec)    │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  DAP integration flow:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. one-small-step-for-vimkind loads on ft = "lua"       │    │    ║
---- ║  │  │  2. Registers dap.adapters.nlua (server on 127.0.0.1)    │    │    ║
---- ║  │  │  3. dap.configurations.lua → attach to running Neovim    │    │    ║
---- ║  │  │  4. Debug Neovim Lua code with breakpoints + stepping    │    │    ║
---- ║  │  │  5. All core DAP keymaps become active:                  │    │    ║
---- ║  │  │     <leader>dc · <leader>db · F5 · F9 · etc.             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType lua):                               ║
---- ║  • colorcolumn=120, textwidth=120   (stylua default line width)          ║
---- ║  • tabstop=2, shiftwidth=2          (match stylua indent_width)          ║
---- ║  • expandtab=false                  (tabs, matching stylua defaults)     ║
---- ║  • Treesitter folding               (foldmethod=expr, foldlevel=99)      ║
---- ║                                                                          ║
---- ║  Test runner detection (priority order):                                 ║
---- ║  1. plenary.nvim  — for *_spec.lua / *_test.lua files                    ║
---- ║  2. busted         — standalone Lua test framework                       ║
---- ║  3. mini.test      — mini.nvim test runner                               ║
---- ║                                                                          ║
---- ║  Module reload:                                                          ║
---- ║  • <leader>lx clears package.loaded[module] + re-requires                ║
---- ║  • <leader>lp clears ALL user modules (core.*, plugins.*, langs.*)       ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Lua support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("lua") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -98,22 +29,18 @@ local icons = require("core.icons")
 ---@type string Lua Nerd Font icon (trailing whitespace stripped)
 local lua_icon = icons.lang.lua:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Lua buffers.
 -- The group is buffer-local and only visible when filetype == "lua".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("lua", "Lua", lua_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Lua interpreter detection, module name resolution, and in-process
 -- Lua code evaluation. All functions are module-local and not
 -- exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the best available Lua interpreter.
 ---
@@ -247,12 +174,10 @@ local function eval_lua(code, title)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN & SOURCE
 --
 -- File execution via external interpreter (luajit/lua) and
 -- in-process sourcing within the running Neovim instance.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current file with the detected Lua interpreter.
 ---
@@ -286,13 +211,11 @@ keys.lang_map("lua", "n", "<leader>lR", function()
 	end
 end, { desc = lua_icon .. " Source in Neovim" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — EXECUTE
 --
 -- In-process Lua code evaluation via loadstring() + pcall().
 -- Code runs in the current Neovim Lua state with full access to
 -- vim.*, require(), and all loaded modules.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Execute the current line as Lua code in Neovim.
 ---
@@ -313,14 +236,12 @@ keys.lang_map("lua", "v", "<leader>le", function()
 	if code ~= "" then eval_lua(code, "Lua") end
 end, { desc = lua_icon .. " Execute selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — INSPECT
 --
 -- vim.inspect() integration for exploring Lua values interactively.
 -- Supports both cursor-word and visual-selection evaluation.
 -- Large outputs open in a floating scratch window instead of
 -- a notification to avoid truncation.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show `vim.inspect()` of the expression under cursor.
 ---
@@ -346,13 +267,11 @@ keys.lang_map("lua", "v", "<leader>li", function()
 	if expr ~= "" then eval_lua(expr, "Lua: inspect") end
 end, { desc = icons.diagnostics.Info .. " Inspect selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — MODULE MANAGEMENT
 --
 -- Utilities for managing Lua's module cache (package.loaded).
 -- Essential for Neovim config development where modules need
 -- to be reloaded without restarting the editor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Reload the Lua module corresponding to the current file.
 ---
@@ -409,7 +328,6 @@ keys.lang_map("lua", "n", "<leader>lp", function()
 	end
 end, { desc = icons.ui.Close .. " Clear module cache" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TESTING
 --
 -- Test execution with auto-detection of the test framework.
@@ -417,7 +335,6 @@ end, { desc = icons.ui.Close .. " Clear module cache" })
 -- 1. plenary.nvim (for Neovim plugin tests with *_spec.lua files)
 -- 2. busted (standalone Lua test framework)
 -- 3. mini.test (mini.nvim test runner)
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run tests — auto-detects plenary, busted, or mini.test.
 ---
@@ -471,13 +388,11 @@ keys.lang_map("lua", "n", "<leader>lt", function()
 	)
 end, { desc = icons.dev.Test .. " Run tests" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL
 --
 -- Opens an interactive Lua REPL in a terminal split.
 -- Falls back to launching a minimal Neovim instance with Lua
 -- if no external interpreter is available.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open an interactive Lua REPL in a terminal split.
 ---
@@ -494,7 +409,6 @@ keys.lang_map("lua", "n", "<leader>lc", function()
 	end
 end, { desc = icons.ui.Terminal .. " REPL" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via one-small-step-for-vimkind.
@@ -502,7 +416,6 @@ end, { desc = icons.ui.Terminal .. " REPL" })
 -- <leader>ld starts or continues a debug session. The adapter
 -- (nlua) attaches to the running Neovim instance, allowing
 -- breakpoints and stepping through Lua code loaded by Neovim.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start or continue a DAP debug session.
 ---
@@ -520,12 +433,10 @@ keys.lang_map("lua", "n", "<leader>ld", function()
 	dap.continue()
 end, { desc = icons.dev.Debug .. " Debug (DAP)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Neovim help integration, Lua/Neovim documentation links, and
 -- context-aware API reference lookup.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open Neovim `:help` for the word under cursor.
 ---
@@ -617,7 +528,6 @@ keys.lang_map("lua", "n", "<leader>la", function()
 	vim.cmd.help("api")
 end, { desc = icons.diagnostics.Info .. " Neovim API docs" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Lua-specific alignment presets for mini.align:
@@ -626,7 +536,6 @@ end, { desc = icons.diagnostics.Info .. " Neovim API docs" })
 --
 -- Registered dynamically when the first Lua buffer is opened.
 -- The `is_language_loaded` check makes this idempotent.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -667,7 +576,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -675,9 +583,7 @@ end
 -- parts (servers, formatters, linters, parsers, DAP adapter).
 --
 -- Loading strategy:
--- ┌──────────────────────────┬────────────────────────────────────────┐
 -- │ Plugin                   │ How it lazy-loads for Lua              │
--- ├──────────────────────────┼────────────────────────────────────────┤
 -- │ nvim-lspconfig           │ opts merge (lua_ls server added)       │
 -- │ lazydev.nvim             │ ft = "lua" (true lazy load)            │
 -- │ luvit-meta               │ lazy = true (loaded by lazydev)        │
@@ -686,8 +592,6 @@ end
 -- │ nvim-lint                │ opts merge (linters_by_ft.lua)         │
 -- │ nvim-treesitter          │ opts merge (parsers → ensure_installed)│
 -- │ one-small-step-for-vimkind│ ft = "lua" (true lazy load)           │
--- └──────────────────────────┴────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Lua
 return {
@@ -704,7 +608,6 @@ return {
 	--
 	-- Built-in formatting is DISABLED — stylua via conform.nvim
 	-- is the authoritative formatter for this config.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -780,7 +683,6 @@ return {
 	--   • LazySpec (lazy.nvim plugin spec types)
 	--
 	-- Loaded exclusively on ft = "lua" — zero cost for other filetypes.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"folke/lazydev.nvim",
 		ft = "lua",
@@ -796,7 +698,6 @@ return {
 	-- Provides type definitions for the `vim.uv` namespace (libuv
 	-- bindings). Loaded lazily by lazydev.nvim only when `vim.uv`
 	-- is referenced in the current file.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"Bilal2453/luvit-meta",
 		lazy = true,
@@ -807,7 +708,6 @@ return {
 	--   • lua-language-server — sumneko Lua LSP (lua_ls)
 	--   • stylua              — opinionated Lua formatter
 	--   • selene              — Lua linter (stricter than lua_ls diagnostics)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -823,7 +723,6 @@ return {
 	-- stylua: opinionated Lua formatter (Rust-based, fast).
 	-- Enforces consistent indentation (tabs), quote style, call
 	-- parentheses, and line width. Configured via `.stylua.toml`.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -839,7 +738,6 @@ return {
 	-- Catches bugs that lua_ls diagnostics miss: unused variables,
 	-- shadowed variables, incorrect standard library usage, etc.
 	-- Configured via `selene.toml` and `vim.toml` (for vim globals).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -854,7 +752,6 @@ return {
 	-- lua:    syntax highlighting, folding, text objects, indentation
 	-- luadoc: LuaDoc comment parsing (@param, @return, @class, etc.)
 	-- luap:   Lua pattern syntax highlighting in string.match/gsub/etc.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -876,7 +773,6 @@ return {
 	--   • Evaluate Lua expressions in the debug console
 	--
 	-- Loaded exclusively on ft = "lua" — zero cost for other filetypes.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"jbyuki/one-small-step-for-vimkind",
 		lazy = true,

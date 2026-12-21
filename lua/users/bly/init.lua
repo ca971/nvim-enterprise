@@ -1,8 +1,3 @@
--- ╔══════════════════════════════════════════════════════════════════╗
--- ║  User namespace: bly
--- ║  This file is loaded when this user is active.
--- ╚══════════════════════════════════════════════════════════════════╝
-
 local M = {}
 
 --- Called after plugins are loaded when this user is active.

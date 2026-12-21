@@ -13,94 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.ruby               Ruby language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/scala.lua — Scala language support                                ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("scala") → {} if off        │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "scala" / "sbt"):            │    ║
---- ║  │  ├─ LSP          Metals  (via nvim-metals, NOT nvim-lspconfig)   │    ║
---- ║  │  ├─ Formatter    scalafmt (via Metals LSP formatting)            │    ║
---- ║  │  ├─ Treesitter   scala parser (syntax + folding)                 │    ║
---- ║  │  ├─ DAP          Metals debug adapter (integrated)               │    ║
---- ║  │  └─ Extras       sbt commands · worksheet eval · build info      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run (build-tool aware)                          │    ║
---- ║  │  │            R  Run with arguments                              │    ║
---- ║  │  │            b  Compile                                         │    ║
---- ║  │  ├─ TEST      t  Run tests             T  Test under cursor      │    ║
---- ║  │  ├─ REPL      c  Scala REPL (sbt console > scala-cli > scala)    │    ║
---- ║  │  ├─ DEBUG     d  Debug (Metals / Scalafix)                       │    ║
---- ║  │  ├─ METALS    m  Metals commands picker (8 actions)              │    ║
---- ║  │  │            w  Worksheet eval (Metals feature)                 │    ║
---- ║  │  ├─ SBT       s  sbt commands picker (12 actions)                │    ║
---- ║  │  │            p  Reload / update dependencies                    │    ║
---- ║  │  ├─ INFO      i  Build info + tools availability                 │    ║
---- ║  │  └─ DOCS      h  Documentation browser (Scala docs, API,         │    ║
---- ║  │                  Metals, sbt, Maven Central)                     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Build tool auto-detection:                                      │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. build.sbt exists  → sbt (highest priority)           │    │    ║
---- ║  │  │  2. build.sc exists   → mill                             │    │    ║
---- ║  │  │  3. scala-cli in PATH → scala-cli                        │    │    ║
---- ║  │  │  4. nil               → user notification                │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  REPL resolution:                                                │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. sbt project     → sbt console                        │    │    ║
---- ║  │  │  2. scala-cli       → scala-cli repl                     │    │    ║
---- ║  │  │  3. scala in PATH   → scala                              │    │    ║
---- ║  │  │  4. nil             → user notification                  │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Metals integration:                                             │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  nvim-metals (NOT nvim-lspconfig) manages the Metals     │    │    ║
---- ║  │  │  server. It provides:                                    │    │    ║
---- ║  │  │  • LSP features (completions, diagnostics, hover, etc.)  │    │    ║
---- ║  │  │  • Build integration (import build, build targets)       │    │    ║
---- ║  │  │  • Worksheet evaluation (.worksheet.sc files)            │    │    ║
---- ║  │  │  • DAP adapter (integrated, no separate binary needed)   │    │    ║
---- ║  │  │  • Scalafix (code refactoring rules)                     │    │    ║
---- ║  │  │                                                          │    │    ║
---- ║  │  │  Metals commands exposed via <leader>lm picker:          │    │    ║
---- ║  │  │  • Import build · Restart server · Organize imports      │    │    ║
---- ║  │  │  • Run doctor · New file · Switch BSP · Super hierarchy  │    │    ║
---- ║  │  │  • Analyze stacktrace                                    │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType scala / sbt):                       ║
---- ║  • colorcolumn=120, textwidth=120  (Scala style guide)                   ║
---- ║  • tabstop=2, shiftwidth=2         (2-space indentation)                 ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • commentstring="// %s"           (Scala uses // comments)              ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .scala       → scala                                                  ║
---- ║  • .sc          → scala (Ammonite scripts / worksheets)                  ║
---- ║  • .sbt         → sbt                                                    ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if Scala support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("scala") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -108,21 +29,17 @@ local icons = require("core.icons")
 ---@type string Scala Nerd Font icon (trailing whitespace stripped)
 local scala_icon = icons.lang.scala:gsub("%s+$", "")
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUP
 --
 -- Registers the <leader>l group label for Scala buffers.
 -- The group is buffer-local and only visible when filetype == "scala".
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("scala", "Scala", scala_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the build tool used by the current Scala project.
 ---
@@ -164,12 +81,10 @@ local function notify_no_build()
 	vim.notify("No build tool found (sbt, mill, scala-cli)", vim.log.levels.WARN, { title = "Scala" })
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN / BUILD
 --
 -- Project execution and compilation using the auto-detected build tool.
 -- Each keymap adapts its command to the active build tool.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current Scala project or file.
 ---
@@ -252,12 +167,10 @@ keys.lang_map("scala", "n", "<leader>lb", function()
 	end
 end, { desc = icons.dev.Build .. " Compile" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via the auto-detected build tool.
 -- Supports full suite and single-test targeting via treesitter.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the full test suite.
 ---
@@ -313,13 +226,11 @@ keys.lang_map("scala", "n", "<leader>lT", function()
 	end
 end, { desc = icons.dev.Test .. " Test under cursor" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL / DEBUG
 --
 -- Interactive REPL and debug session management.
 -- REPL auto-selects the best available tool.
 -- Debug delegates to Metals' integrated DAP adapter.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a Scala REPL in a terminal split.
 ---
@@ -364,13 +275,11 @@ keys.lang_map("scala", "n", "<leader>ld", function()
 	metals.run_scalafix()
 end, { desc = icons.dev.Debug .. " Debug (metals)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — METALS
 --
 -- Metals-specific commands and features.
 -- All commands check for availability before execution to provide
 -- clear error messages when Metals is not running.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the Metals commands picker.
 ---
@@ -430,12 +339,10 @@ keys.lang_map("scala", "n", "<leader>lw", function()
 	end
 end, { desc = scala_icon .. " Worksheet eval" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SBT COMMANDS
 --
 -- sbt-specific command palette and dependency management.
 -- Only available in sbt projects (checked by `detect_build()`).
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open the sbt commands picker.
 ---
@@ -501,13 +408,11 @@ keys.lang_map("scala", "n", "<leader>lp", function()
 	end
 end, { desc = icons.ui.Package .. " Reload / update" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — INFO / DOCUMENTATION
 --
 -- Build environment information and external documentation access.
 -- Info displays the detected build tool, CWD, and tool availability.
 -- Documentation links open in the system browser via `vim.ui.open()`.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Display Scala build environment information.
 ---
@@ -572,7 +477,6 @@ keys.lang_map("scala", "n", "<leader>lh", function()
 	)
 end, { desc = icons.ui.Note .. " Documentation" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers Scala-specific alignment presets for mini.align:
@@ -580,7 +484,6 @@ end, { desc = icons.ui.Note .. " Documentation" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -612,7 +515,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -620,13 +522,10 @@ end
 -- parts (Metals, parsers, filetype extensions, buffer options).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for Scala                  │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-metals        │ ft = scala/sbt/java (true lazy load)        │
 -- │ nvim-lspconfig     │ init only (filetype + buffer options)       │
 -- │ nvim-treesitter    │ opts merge (scala parser ensured)           │
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- Architecture note:
 -- • Metals is managed by nvim-metals (NOT nvim-lspconfig). The
@@ -635,7 +534,6 @@ end
 -- • nvim-metals auto-initializes on FileType via an autocmd group.
 -- • DAP is integrated into Metals — no separate adapter binary needed.
 -- • LSP capabilities are provided by blink.cmp for completions.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for Scala
 return {
@@ -649,7 +547,6 @@ return {
 	-- • showInferredType — display inferred types inline
 	-- • excludedPackages — hide Java-only API packages from completions
 	-- • statusBarProvider — enable build status in statusline
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"scalameta/nvim-metals",
 		ft = { "scala", "sbt", "java" },
@@ -691,7 +588,6 @@ return {
 	-- ── FILETYPE + BUFFER OPTIONS ──────────────────────────────────────────
 	-- nvim-lspconfig is used here ONLY for filetype registration and
 	-- buffer-local options. Metals LSP is managed by nvim-metals above.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		init = function()
@@ -734,7 +630,6 @@ return {
 
 	-- ── TREESITTER PARSER ──────────────────────────────────────────────────
 	-- scala: syntax highlighting, folding, text objects, indentation
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {

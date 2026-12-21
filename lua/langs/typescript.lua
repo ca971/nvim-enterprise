@@ -14,67 +14,15 @@
 ---@see langs.lua                Lua language support (same architecture)
 ---@see langs.rust               Rust language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/typescript.lua — TypeScript language support                      ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("typescript") → {} if off   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (lazy-loaded on ft = typescript/typescriptreact):     │    ║
---- ║  │  ├─ LSP          vtsls          (TypeScript language server)     │    ║
---- ║  │  ├─ Formatter    prettier       (opinionated code formatter)     │    ║
---- ║  │  ├─ Linter       eslint_d       (fast ESLint daemon)             │    ║
---- ║  │  ├─ Treesitter   typescript · tsx parsers                        │    ║
---- ║  │  ├─ DAP          js-debug-adapter (Node.js / Chrome debugger)    │    ║
---- ║  │  └─ Extras       vtsls TS version selector                       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run file (tsx/bun)     R  Run with arguments    │    ║
---- ║  │  │            e  Execute selection (visual)                      │    ║
---- ║  │  ├─ BUILD     b  Type check (tsc --noEmit)                       │    ║
---- ║  │  ├─ TEST      t  Run tests (npm/bun)    T  Test current file     │    ║
---- ║  │  ├─ DEBUG     d  Debug (DAP continue)                            │    ║
---- ║  │  ├─ REPL      c  REPL (tsx / node)                               │    ║
---- ║  │  ├─ TOOLS     x  ESLint fix              o  Organize imports     │    ║
---- ║  │  │            a  Add missing imports     e  Remove unused imports│    ║
---- ║  │  │            s  Switch test ↔ source    v  Select TS version    │    ║
---- ║  │  └─ DOCS      h  TypeScript docs         i  Package info (npm)   │    ║
---- ║  │                                                                  │    ║
---- ║  │  DAP integration flow:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. js-debug-adapter installed via Mason                 │    │    ║
---- ║  │  │  2. mason-nvim-dap auto-configures pwa-node adapter      │    │    ║
---- ║  │  │  3. dap.continue() presents available configurations     │    │    ║
---- ║  │  │  4. All core DAP keymaps become active:                  │    │    ║
---- ║  │  │     <leader>dc · <leader>db · F5 · F9 · etc.             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType typescript/typescriptreact):        ║
---- ║  • colorcolumn=100, textwidth=100  (common TS project line length)       ║
---- ║  • tabstop=2, shiftwidth=2         (standard TS/JS indentation)          ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • Treesitter folding              (foldmethod=expr, foldlevel=99)       ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .ts, .mts, .cts → typescript                                          ║
---- ║  • .tsx → typescriptreact                                                ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if TypeScript support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("typescript") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -85,23 +33,19 @@ local ts_icon = icons.lang.typescript:gsub("%s+$", "")
 ---@type string[] Filetypes covered by this language module
 local ts_ft = { "typescript", "typescriptreact" }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUPS
 --
 -- Registers the <leader>l group label for TypeScript buffers.
 -- Both "typescript" and "typescriptreact" filetypes get the same label.
 -- The groups are buffer-local and only visible in matching buffers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("typescript", "TypeScript", ts_icon)
 keys.lang_group("typescriptreact", "TypeScript", ts_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the project's package manager from its lockfile.
 ---
@@ -189,12 +133,10 @@ local function lsp_code_action(kind)
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
 --
 -- File execution and selection evaluation.
 -- All keymaps open a terminal split for output.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current TypeScript file in a terminal split.
 ---
@@ -246,12 +188,10 @@ keys.lang_map(ts_ft, "v", "<leader>le", function()
 	vim.cmd.terminal(runner .. " -e " .. vim.fn.shellescape(code))
 end, { desc = ts_icon .. " Execute selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TYPE CHECK
 --
 -- TypeScript compiler invocation for type-checking only (no emit).
 -- Uses `tsc --noEmit` with pretty-printed output.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run `tsc --noEmit` to type-check the entire project.
 ---
@@ -263,12 +203,10 @@ keys.lang_map(ts_ft, "n", "<leader>lb", function()
 	vim.cmd.terminal("npx tsc --noEmit --pretty")
 end, { desc = ts_icon .. " Type check (tsc)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via the project's configured test runner.
 -- Supports vitest and jest, auto-detected by config file presence.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the full test suite using the project's package manager.
 ---
@@ -300,7 +238,6 @@ keys.lang_map(ts_ft, "n", "<leader>lT", function()
 	vim.cmd.terminal("npx " .. cmd)
 end, { desc = icons.dev.Test .. " Test file" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via nvim-dap and js-debug-adapter.
@@ -308,7 +245,6 @@ end, { desc = icons.dev.Test .. " Test file" })
 -- <leader>ld starts or continues a debug session. The adapter
 -- (js-debug-adapter / pwa-node) is auto-configured by mason-nvim-dap.
 -- Both <leader>ld (lang) and <leader>dc (core dap) work in TS files.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start or continue a DAP debug session.
 ---
@@ -324,12 +260,10 @@ keys.lang_map(ts_ft, "n", "<leader>ld", function()
 	dap.continue()
 end, { desc = icons.dev.Debug .. " Debug (js)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL
 --
 -- Opens an interactive TypeScript / JavaScript REPL in a terminal split.
 -- Prefers tsx when available for native TypeScript support.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a TypeScript REPL in a terminal split.
 ---
@@ -342,12 +276,10 @@ keys.lang_map(ts_ft, "n", "<leader>lc", function()
 	vim.cmd.terminal(cmd)
 end, { desc = icons.ui.Terminal .. " REPL" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- Development utilities: ESLint fix, import management via LSP code
 -- actions, test / source file switching, and TS version selection.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run ESLint fix on the current file.
 ---
@@ -435,12 +367,10 @@ keys.lang_map(ts_ft, "n", "<leader>lv", function()
 	end
 end, { desc = ts_icon .. " Select TS version" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to TypeScript documentation and npm package metadata
 -- without leaving the editor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open TypeScript documentation for the word under cursor.
 ---
@@ -472,7 +402,6 @@ keys.lang_map(ts_ft, "n", "<leader>li", function()
 	end
 end, { desc = icons.diagnostics.Info .. " Package info" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers TypeScript-specific alignment presets for mini.align:
@@ -481,7 +410,6 @@ end, { desc = icons.diagnostics.Info .. " Package info" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -525,7 +453,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -533,17 +460,13 @@ end
 -- parts (servers, formatters, linters, parsers, adapters).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for TypeScript              │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (vtsls server added on require)   │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.typescript)     │
 -- │ nvim-lint          │ opts merge (linters_by_ft.typescript)        │
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
 -- │ mason-nvim-dap     │ opts merge (js adapter in ensure_installed)  │
--- └────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for TypeScript
 return {
@@ -551,7 +474,6 @@ return {
 	-- vtsls: fast TypeScript language server (volar-compatible architecture)
 	-- Provides completions, diagnostics, inlay hints, code actions,
 	-- go-to-definition, and automatic import management.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -611,7 +533,6 @@ return {
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures vtsls, prettier, eslint_d, and js-debug-adapter are
 	-- installed via Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -627,7 +548,6 @@ return {
 	-- ── FORMATTER ──────────────────────────────────────────────────────────
 	-- Prettier: opinionated code formatter for TypeScript / TSX.
 	-- Respects project-local .prettierrc / prettier.config.js.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -642,7 +562,6 @@ return {
 	-- ── LINTER ─────────────────────────────────────────────────────────────
 	-- eslint_d: daemonized ESLint for near-instant linting feedback.
 	-- Respects project-local .eslintrc / eslint.config.js (flat config).
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -657,7 +576,6 @@ return {
 	-- ── TREESITTER PARSERS ─────────────────────────────────────────────────
 	-- typescript: syntax highlighting, folding, text objects
 	-- tsx:        JSX / TSX embedded syntax support
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -675,7 +593,6 @@ return {
 	--
 	-- After loading, ALL core DAP keymaps work in TypeScript files:
 	--   <leader>dc, <leader>db, <leader>di, <leader>do, F5, F9, etc.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"jay-babu/mason-nvim-dap.nvim",
 		optional = true,

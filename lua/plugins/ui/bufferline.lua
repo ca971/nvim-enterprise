@@ -14,82 +14,16 @@
 ---@see plugins.editor.neo-tree   Sidebar offset for file explorer
 ---@see plugins.editor.aerial     Sidebar offset for symbol outline
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  plugins/ui/bufferline.lua — Buffer tabline management                   ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  bufferline.nvim (akinsho/bufferline.nvim)                       │    ║
---- ║  │                                                                  │    ║
---- ║  │  Visual Layer:                                                   │    ║
---- ║  │  ├─ Custom highlights (Catppuccin Mocha palette, 60+ groups)     │    ║
---- ║  │  ├─ Gradient-style active/inactive tab distinction               │    ║
---- ║  │  ├─ Bold active tab with icon indicator (▎)                      │    ║
---- ║  │  ├─ Modified dot with accent color (peach)                       │    ║
---- ║  │  ├─ Colored diagnostics inline (error/warn/info/hint)            │    ║
---- ║  │  ├─ Pick letters with bold red highlight                         │    ║
---- ║  │  └─ Hover-reveal close button (150ms delay)                      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer Management:                                              │    ║
---- ║  │  ├─ Pin/unpin with group separation                              │    ║
---- ║  │  ├─ Safe deletion via mini.bufremove (preserves layout)          │    ║
---- ║  │  ├─ Close others / left / right                                  │    ║
---- ║  │  ├─ Sort by directory or extension                               │    ║
---- ║  │  ├─ Pick buffer by letter                                        │    ║
---- ║  │  └─ Ordinal numbering (1, 2, 3…) in tabs                         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Sidebar Offsets:                                                │    ║
---- ║  │  ├─ neo-tree       "󰙅  File Explorer"                            │    ║
---- ║  │  ├─ NvimTree       "󰙅  File Explorer"                            │    ║
---- ║  │  ├─ aerial         "󰅩  Symbols"                                  │    ║
---- ║  │  └─ undotree       "󰄉  Undo History"                             │    ║
---- ║  │                                                                  │    ║
---- ║  │  Dashboard Integration:                                          │    ║
---- ║  │  ├─ Hidden on no-args launch (showtabline=0)                     │    ║
---- ║  │  ├─ Auto-reveal on first BufReadPost for a real file             │    ║
---- ║  │  └─ Filters: alpha, dashboard, ministarter, snacks_dashboard     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Autocmds:                                                       │    ║
---- ║  │  ├─ BufReadPost  → reveal tabline after dashboard                │    ║
---- ║  │  ├─ BufAdd/Delete → refresh after session restore                │    ║
---- ║  │  └─ ColorScheme  → re-apply custom highlights                    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymaps (27 bindings):                                          │    ║
---- ║  │  ├─ <leader>bp/bP   Pin toggle / Close unpinned                  │    ║
---- ║  │  ├─ <leader>bo/br/bl Close others / right / left                 │    ║
---- ║  │  ├─ <leader>bd/bj   Pick to delete / Pick to jump                │    ║
---- ║  │  ├─ <leader>bs/bS   Sort by dir / extension                      │    ║
---- ║  │  ├─ <S-h>/<S-l>     Cycle prev / next                            │    ║
---- ║  │  ├─ [b/]b           Cycle prev / next (bracket style)            │    ║
---- ║  │  ├─ [B/]B           Move buffer left / right                     │    ║
---- ║  │  └─ <A-1>..<A-9>    Direct buffer access (9 = last)              │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Custom Filter (hidden filetypes/buftypes):                              ║
---- ║  • buftype: terminal, quickfix                                           ║
---- ║  • filetype: qf, fugitive, gitcommit, dashboard variants                 ║
---- ║                                                                          ║
---- ║  Defensive Design:                                                       ║
---- ║  • icon() helper with fallback — never crashes on missing icons          ║
---- ║  • pcall on mini.bufremove — falls back to nvim_buf_delete               ║
---- ║  • pcall on BufferLineRefresh — safe during startup transitions          ║
---- ║  • pcall on bufferline.groups — compatible with v3 and v4                ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings_ok, settings = pcall(require, "core.settings")
 if settings_ok and not settings:is_plugin_enabled("bufferline") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SAFE REQUIRES
 --
 -- Icons are loaded defensively: if core.icons is unavailable (e.g.
 -- during minimal startup or testing), a hardcoded fallback table is
 -- used. This guarantees bufferline never crashes on missing icons.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local icons_ok, icons = pcall(require, "core.icons")
 
@@ -135,13 +69,11 @@ local ui = icons.ui or {}
 ---@type table<string, string>
 local dg = icons.diagnostics or {}
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- DASHBOARD DETECTION
 --
 -- On no-args launch (nvim without files), the tabline is hidden
 -- to give the dashboard full visual space. It auto-reveals on the
 -- first real file open via a one-shot BufReadPost autocmd.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check if Neovim was launched without file arguments.
 ---@return boolean is_dashboard True if argc == 0 (dashboard mode)
@@ -160,9 +92,7 @@ local dashboard_filetypes = {
 	starter = true,
 }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Safely delete a buffer using mini.bufremove or native API.
 ---
@@ -197,7 +127,6 @@ local function diagnostics_indicator(_count, _level, diag)
 	return #parts > 0 and (" " .. table.concat(parts, " ")) or ""
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- COLOR PALETTE
 --
 -- Catppuccin Mocha inspired palette — works well on dark themes.
@@ -207,7 +136,6 @@ end
 -- handles refresh in that case.
 --
 -- Reference: https://github.com/catppuccin/catppuccin
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@type table<string, string> Hex color codes for highlight groups
 local palette = {
@@ -239,7 +167,6 @@ local palette = {
 	sapphire = "#74c7ec",
 }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- CUSTOM HIGHLIGHTS
 --
 -- 60+ highlight groups organized by UI element. Each group defines
@@ -256,7 +183,6 @@ local palette = {
 --   • Diagnostics:   red/yellow/sapphire/teal per severity
 --   • Pick letters:  red bold
 --   • Group labels:  blue bg with dark fg (inverted)
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Build the complete highlights table for bufferline.setup().
 ---
@@ -558,13 +484,11 @@ local function build_highlights()
 	}
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- PLUGIN SPEC
 --
 -- Lazy.nvim plugin specification. Loading strategy:
 -- • With files: loads on VeryLazy (after UI is painted)
 -- • Without files (dashboard): deferred until first BufReadPost
--- ═══════════════════════════════════════════════════════════════════════════
 
 return {
 	"akinsho/bufferline.nvim",
@@ -579,14 +503,12 @@ return {
 
 	dependencies = { "nvim-mini/mini.icons" },
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- KEYMAPS
 	--
 	-- 27 keybindings organized by function:
 	-- • Buffer lifecycle:  pin, close, delete, pick
 	-- • Navigation:        cycle, move, direct access
 	-- • Organization:      sort by directory/extension
-	-- ═══════════════════════════════════════════════════════════════════
 
 	keys = {
 		-- ── Pin & Close ───────────────────────────────────────────────
@@ -658,9 +580,7 @@ return {
 		{ "<A-9>", "<cmd>BufferLineGoToBuffer -1<cr>", desc = "Last buffer" },
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- OPTIONS
-	-- ═══════════════════════════════════════════════════════════════════
 
 	opts = {
 		highlights = build_highlights(),
@@ -790,7 +710,6 @@ return {
 		},
 	},
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- CONFIG
 	--
 	-- Post-setup configuration:
@@ -798,7 +717,6 @@ return {
 	-- 2. Dashboard mode: hide tabline, reveal on first real file
 	-- 3. Session restore: refresh on BufAdd/BufDelete
 	-- 4. ColorScheme change: re-apply custom highlights
-	-- ═══════════════════════════════════════════════════════════════════
 
 	config = function(_, opts)
 		-- ── Step 1: Pinned group (v3/v4 compatible) ───────────────────

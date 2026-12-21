@@ -13,80 +13,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.prisma             Prisma language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/sql.lua — SQL language support                                    ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("sql") → {} if off          │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "sql" / "mysql" / "plsql"):  │    ║
---- ║  │  ├─ LSP          sqls      (SQL Language Server)                 │    ║
---- ║  │  ├─ Formatter    sql-formatter (via conform.nvim)                │    ║
---- ║  │  ├─ Linter       sqlfluff  (via nvim-lint)                       │    ║
---- ║  │  ├─ Treesitter   sql parser (syntax + folding)                   │    ║
---- ║  │  └─ Extras       vim-dadbod-ui (database GUI)                    │    ║
---- ║  │                  vim-dadbod-completion (SQL completions)         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ CONNECT   c  Connect to database (sqlite3/psql/mysql)        │    ║
---- ║  │  ├─ EXECUTE   r  Execute file/selection                          │    ║
---- ║  │  ├─ EXPLAIN   e  Explain query/selection (EXPLAIN ANALYZE)       │    ║
---- ║  │  ├─ SCHEMA    t  Show tables            d  Describe table        │    ║
---- ║  │  │            i  Connection info                                 │    ║
---- ║  │  ├─ TOOLS     x  Fix with sqlfluff                               │    ║
---- ║  │  └─ DOCS      h  SQL reference (PostgreSQL docs)                 │    ║
---- ║  │                                                                  │    ║
---- ║  │  Database connection state:                                      │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  Module-local `_db_conn` table stores active connection: │    │    ║
---- ║  │  │  • client: "sqlite3" | "psql" | "mysql"                  │    │    ║
---- ║  │  │  • db: database name or file path                        │    │    ║
---- ║  │  │  • cmd: full CLI command string for piping queries       │    │    ║
---- ║  │  │                                                          │    │    ║
---- ║  │  │  Set via <leader>lc (Connect keymap).                    │    │    ║
---- ║  │  │  Used by Execute, Explain, Schema keymaps.               │    │    ║
---- ║  │  │  Falls back to auto-detecting *.db files for sqlite3.    │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Client auto-detection (for <leader>lc):                         │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  Scans PATH for available SQL clients:                   │    │    ║
---- ║  │  │  • sqlite3 → prompts for database file                   │    │    ║
---- ║  │  │  • psql    → prompts for connection string / dbname      │    │    ║
---- ║  │  │  • mysql   → prompts for database name                   │    │    ║
---- ║  │  │  Presents only available clients via vim.ui.select()     │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Schema introspection (client-specific):                         │    ║
---- ║  │  ┌─────────────┬────────────────────────────────────────────┐    │    ║
---- ║  │  │  Client     │  Tables           │  Describe              │    │    ║
---- ║  │  │  sqlite3    │  .tables          │  .schema <table>       │    │    ║
---- ║  │  │  psql       │  \dt              │  \d <table>            │    │    ║
---- ║  │  │  mysql      │  SHOW TABLES;     │  DESCRIBE <table>;     │    │    ║
---- ║  │  └─────────────┴────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType sql / mysql / plsql):               ║
---- ║  • tabstop=2, shiftwidth=2         (2-space indentation)                 ║
---- ║  • expandtab=true                  (spaces, never tabs)                  ║
---- ║  • commentstring="-- %s"           (SQL uses -- comments)                ║
---- ║  • wrap=false                                                            ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if SQL support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("sql") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -97,24 +32,20 @@ local sql_icon = icons.lang.sql:gsub("%s+$", "")
 ---@type string[] Filetypes covered by this module
 local sql_fts = { "sql", "mysql", "plsql" }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUPS
 --
 -- Registers the <leader>l group label for all SQL-family filetypes.
 -- All three filetypes share the same icon and keymap prefix.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("sql", "SQL", sql_icon)
 keys.lang_group("mysql", "SQL", sql_icon)
 keys.lang_group("plsql", "SQL", sql_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- STATE
 --
 -- Module-local database connection state. Set by the Connect keymap
 -- (<leader>lc) and consumed by Execute, Explain, and Schema keymaps.
 -- Persists for the lifetime of the Neovim session (not saved to disk).
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@class SqlConnection
 ---@field client string SQL client name (`"sqlite3"`, `"psql"`, or `"mysql"`)
@@ -124,12 +55,10 @@ keys.lang_group("plsql", "SQL", sql_icon)
 ---@type SqlConnection|nil Active database connection, or `nil` if not connected
 local _db_conn = nil
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Utility functions used by keymaps throughout this module.
 -- All functions are module-local and not exposed to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Check that an active database connection exists.
 ---
@@ -180,13 +109,11 @@ local function exec_query(query)
 	vim.cmd.terminal(_db_conn.cmd .. " < " .. vim.fn.shellescape(tmpfile))
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — CONNECTION
 --
 -- Database connection management. Scans PATH for available SQL clients,
 -- presents a selection menu, then prompts for database details.
 -- The connection is stored in the module-local `_db_conn` table.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Connect to a database via an interactive picker.
 ---
@@ -253,13 +180,11 @@ keys.lang_map(sql_fts, "n", "<leader>lc", function()
 	)
 end, { desc = icons.dev.Database .. " Connect" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — EXECUTE
 --
 -- Query execution against the active database connection.
 -- Supports both full-file execution and visual selection.
 -- Falls back to auto-detecting SQLite database files in CWD.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Execute the current SQL file against the active connection.
 ---
@@ -307,13 +232,11 @@ keys.lang_map(sql_fts, "v", "<leader>lr", function()
 	exec_query(query)
 end, { desc = icons.ui.Play .. " Execute selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — EXPLAIN
 --
 -- Query plan analysis using EXPLAIN ANALYZE.
 -- Wraps the query (or file content) with `EXPLAIN ANALYZE` prefix
 -- and pipes it to the active connection.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Explain the query plan for the current file.
 ---
@@ -344,12 +267,10 @@ keys.lang_map(sql_fts, "v", "<leader>le", function()
 	exec_query(explain)
 end, { desc = sql_icon .. " Explain selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — SCHEMA
 --
 -- Database schema introspection. Commands adapt to the active client
 -- (sqlite3 / psql / mysql) using client-specific syntax.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Show all tables in the connected database.
 ---
@@ -417,13 +338,11 @@ keys.lang_map(sql_fts, "n", "<leader>li", function()
 	end
 end, { desc = icons.diagnostics.Info .. " Connection info" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS / DOCUMENTATION
 --
 -- SQL development utilities and external documentation access.
 -- sqlfluff provides automated SQL fixing (style + best practices).
 -- Documentation links to PostgreSQL command reference.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Auto-fix the current file with sqlfluff.
 ---
@@ -460,7 +379,6 @@ keys.lang_map(sql_fts, "n", "<leader>lh", function()
 	end
 end, { desc = icons.ui.Note .. " SQL reference" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers SQL-specific alignment presets for mini.align:
@@ -469,7 +387,6 @@ end, { desc = icons.ui.Note .. " SQL reference" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -512,7 +429,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -520,9 +436,7 @@ end
 -- parts (servers, formatters, linters, parsers, Dadbod).
 --
 -- Loading strategy:
--- ┌──────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin               │ How it lazy-loads for SQL                    │
--- ├──────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig       │ opts merge (sqls server added)              │
 -- │ mason.nvim           │ opts merge (sqls + formatter + linter)      │
 -- │ conform.nvim         │ opts merge (sql_formatter for 3 filetypes) │
@@ -531,15 +445,12 @@ end
 -- │ vim-dadbod-ui        │ cmd lazy load (DBUI commands)              │
 -- │ vim-dadbod           │ dependency of dadbod-ui (lazy)             │
 -- │ vim-dadbod-completion│ ft = sql/mysql/plsql (true lazy load)      │
--- └──────────────────────┴──────────────────────────────────────────────┘
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for SQL
 return {
 	-- ── LSP SERVER ─────────────────────────────────────────────────────────
 	-- sqls: SQL Language Server (completions, diagnostics, formatting,
 	-- hover, execute query). Supports multiple database backends.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -569,7 +480,6 @@ return {
 
 	-- ── MASON TOOLS ────────────────────────────────────────────────────────
 	-- Ensures sqls, sql-formatter, and sqlfluff are installed via Mason.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -584,7 +494,6 @@ return {
 	-- ── FORMATTER ──────────────────────────────────────────────────────────
 	-- sql-formatter for all three SQL filetypes (sql, mysql, plsql).
 	-- Provides consistent formatting regardless of dialect.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -600,7 +509,6 @@ return {
 	-- ── LINTER ─────────────────────────────────────────────────────────────
 	-- sqlfluff: SQL linter and auto-fixer (style, anti-patterns,
 	-- best practices). Complements the LSP diagnostics.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -613,7 +521,6 @@ return {
 
 	-- ── TREESITTER PARSER ──────────────────────────────────────────────────
 	-- sql: syntax highlighting, folding, indentation
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -628,7 +535,6 @@ return {
 	-- result viewer, and saved queries. Lazy-loaded on `:DBUI` command.
 	-- vim-dadbod: underlying database adapter (supports 15+ databases).
 	-- vim-dadbod-completion: SQL completions from database schema.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"kristijanhusak/vim-dadbod-ui",
 		lazy = true,

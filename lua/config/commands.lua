@@ -16,58 +16,6 @@
 ---@see core.keymaps Keymap registry (audit, check_health)
 ---@see core.logger Structured logging (log file path)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  config/commands.lua — Advanced NvimEnterprise commands                  ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Commands Module (M.setup() called by config/init.lua)           │    ║
---- ║  │                                                                  │    ║
---- ║  │  Information Commands:                                           │    ║
---- ║  │  ├─ :NvimInfo          Configuration summary (platform, UI, AI)  │    ║
---- ║  │  ├─ :NvimHealth        Run :checkhealth nvimenterprise           │    ║
---- ║  │  ├─ :NvimVersion       Version info (Neovim, Lua, config)        │    ║
---- ║  │  ├─ :NvimPerf          Startup performance (lazy.nvim stats)     │    ║
---- ║  │  ├─ :NvimLanguages     Enabled vs available languages            │    ║
---- ║  │  ├─ :NvimPlugins       Open lazy.nvim UI                         │    ║
---- ║  │  ├─ :NvimLspInfo       LSP & Mason info (floating window)        │    ║
---- ║  │  └─ :NvimCommands      Complete command reference (floating)     │    ║
---- ║  │                                                                  │    ║
---- ║  │  Utility Commands:                                               │    ║
---- ║  │  ├─ :NvimRestart       Hot-restart Neovim (re-exec)              │    ║
---- ║  │  ├─ :NvimLogView       Open log file in buffer                   │    ║
---- ║  │  ├─ :NvimLogClear      Truncate log file                         │    ║
---- ║  │  └─ :NvimEditConfig    Open config dir in neo-tree               │    ║
---- ║  │                                                                  │    ║
---- ║  │  LazyVim Extras:                                                 │    ║
---- ║  │  └─ :NvimExtras        Browse & toggle extras (priority-sorted)  │    ║
---- ║  │                                                                  │    ║
---- ║  │  Git Protocol:                                                   │    ║
---- ║  │  ├─ :NvimGitProtocol   Show/switch git protocol (https/ssh)      │    ║
---- ║  │  └─ :NvimGitConvert    Convert all plugin remotes to protocol    │    ║
---- ║  │                                                                  │    ║
---- ║  │  Keymap Audit:                                                   │    ║
---- ║  │  ├─ :NvimAuditKeymaps  Audit all registered keymaps              │    ║
---- ║  │  ├─ :NvimKeymapsConflicts  Check keymap prefix conflicts         │    ║
---- ║  │  └─ :ListAllKeymaps    Show all keymaps (floating table)         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Deferred Registration:                                          │    ║
---- ║  │  └─ Colorscheme commands registered on VeryLazy event            │    ║
---- ║  │     (requires lazy.nvim to know all colorscheme plugins)         │    ║
---- ║  │                                                                  │    ║
---- ║  │  Registered Elsewhere:                                           │    ║
---- ║  │  ├─ User commands → config/settings_manager.lua                  │    ║
---- ║  │  └─ Colorscheme commands → config/colorscheme_manager.lua        │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Optimizations:                                                          ║
---- ║  • All commands registered once in M.setup() (called by config/init)     ║
---- ║  • Floating windows use per-buffer keymaps (q/Esc to close)              ║
---- ║  • Colorscheme commands deferred to VeryLazy (needs plugin registry)     ║
---- ║  • Git convert skips protected plugins (lazy.nvim itself)                ║
---- ║  • NvimLspInfo groups Mason packages by category for readability         ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
 local icons = require("core.icons")
 local utils = require("core.utils")
 local platform = require("core.platform")
@@ -75,9 +23,7 @@ local platform = require("core.platform")
 ---@class CommandsModule
 local M = {}
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Apply a highlight to a line range in a buffer.
 ---
@@ -149,22 +95,18 @@ local function create_info_float(lines, opts)
 	return buf, win
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- SETUP
 --
 -- Registers all NvimEnterprise commands. Called once by config/init.lua
 -- after lazy.setup() completes. Each command is documented with its
 -- purpose and usage in the command description.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register all NvimEnterprise global commands.
 ---@return nil
 function M.setup()
 	local settings = require("core.settings")
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- INFORMATION COMMANDS
-	-- ═══════════════════════════════════════════════════════════════════
 
 	-- ── :NvimInfo ────────────────────────────────────────────────────
 	vim.api.nvim_create_user_command("NvimInfo", function()
@@ -686,9 +628,7 @@ function M.setup()
 		desc = icons.ui.List .. " Show all NvimEnterprise commands",
 	})
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- UTILITY COMMANDS
-	-- ═══════════════════════════════════════════════════════════════════
 
 	-- ── :NvimRestart ─────────────────────────────────────────────────
 	vim.api.nvim_create_user_command("NvimRestart", function()
@@ -785,9 +725,7 @@ function M.setup()
 		desc = icons.ui.Gear .. " Open NvimEnterprise config in file explorer",
 	})
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- LAZYVIM EXTRAS
-	-- ═══════════════════════════════════════════════════════════════════
 
 	-- ── :NvimExtras ──────────────────────────────────────────────────
 	vim.api.nvim_create_user_command("NvimExtras", function()
@@ -798,9 +736,7 @@ function M.setup()
 		desc = icons.misc.Lazy .. " Browse & toggle LazyVim extras (priority-sorted)",
 	})
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- GIT PROTOCOL
-	-- ═══════════════════════════════════════════════════════════════════
 
 	-- ── :NvimGitProtocol ─────────────────────────────────────────────
 	vim.api.nvim_create_user_command("NvimGitProtocol", function(cmd)
@@ -975,9 +911,7 @@ function M.setup()
 		desc = icons.ui.Rocket .. " Convert all plugin remotes to current git protocol",
 	})
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- KEYMAP AUDIT
-	-- ═══════════════════════════════════════════════════════════════════
 
 	-- ── :ListAllKeymaps ──────────────────────────────────────────────
 	vim.api.nvim_create_user_command("ListAllKeymaps", function()
@@ -1036,13 +970,11 @@ function M.setup()
 		desc = icons.ui.Keymap .. " Check keymap prefix conflicts",
 	})
 
-	-- ═══════════════════════════════════════════════════════════════════
 	-- DEFERRED REGISTRATION
 	--
 	-- Colorscheme commands must be registered AFTER lazy.nvim finishes
 	-- loading so that all colorscheme plugins are known. The VeryLazy
 	-- event fires after lazy.setup() completes and the UI is ready.
-	-- ═══════════════════════════════════════════════════════════════════
 
 	vim.api.nvim_create_autocmd("User", {
 		pattern = "VeryLazy",

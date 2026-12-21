@@ -14,85 +14,15 @@
 ---@see langs.python             Python language support (same architecture)
 ---@see langs.java               Java language support (same architecture)
 ---
---- ╔══════════════════════════════════════════════════════════════════════════╗
---- ║  langs/javascript.lua — JavaScript language support                      ║
---- ║                                                                          ║
---- ║  Architecture:                                                           ║
---- ║  ┌──────────────────────────────────────────────────────────────────┐    ║
---- ║  │  Guard: settings:is_language_enabled("javascript") → {} if off   │    ║
---- ║  │                                                                  │    ║
---- ║  │  Toolchain (all lazy-loaded on ft = "javascript"):               │    ║
---- ║  │  ├─ LSP          vtsls  (TypeScript/JavaScript language server)  │    ║
---- ║  │  │               Fast completions, imports, inlay hints          │    ║
---- ║  │  ├─ Formatter    prettier (conform.nvim)                         │    ║
---- ║  │  ├─ Linter       eslint_d (nvim-lint)                            │    ║
---- ║  │  ├─ Treesitter   javascript · jsdoc · jsx parsers                │    ║
---- ║  │  ├─ DAP          js-debug-adapter (Chrome/Node debugging)        │    ║
---- ║  │  └─ Runtime      node / bun (auto-detected)                      │    ║
---- ║  │                                                                  │    ║
---- ║  │  Buffer-local keymaps (<leader>l prefix):                        │    ║
---- ║  │  ├─ RUN       r  Run file (node/bun)  R  Run with arguments      │    ║
---- ║  │  │            e  Execute line/selection                          │    ║
---- ║  │  ├─ TEST      t  Run tests            T  Test current file       │    ║
---- ║  │  ├─ DEBUG     d  Debug (DAP)                                     │    ║
---- ║  │  ├─ REPL      c  Node/Bun REPL                                   │    ║
---- ║  │  ├─ TOOLS     x  ESLint fix           o  Organize imports        │    ║
---- ║  │  │            s  Switch test ↔ source                            │    ║
---- ║  │  ├─ DOCS      h  MDN docs             i  Package info            │    ║
---- ║  │  └─ PKG       m  → Package manager sub-group                     │    ║
---- ║  │                 mi  Install            mu  Update                │    ║
---- ║  │                 ma  Add package         md  Dev dependency       │    ║
---- ║  │                 mr  Run script          ms  Script picker        │    ║
---- ║  │                                                                  │    ║
---- ║  │  DAP integration flow:                                           │    ║
---- ║  │  ┌──────────────────────────────────────────────────────────┐    │    ║
---- ║  │  │  1. js-debug-adapter installed via Mason                 │    │    ║
---- ║  │  │  2. mason-nvim-dap auto-configures dap.adapters.js       │    │    ║
---- ║  │  │  3. dap.continue() launches Node.js / Chrome debugger    │    │    ║
---- ║  │  │  4. Supports:                                            │    │    ║
---- ║  │  │     • Node.js launch + attach                            │    │    ║
---- ║  │  │     • Chrome DevTools Protocol                           │    │    ║
---- ║  │  │     • Source map support                                 │    │    ║
---- ║  │  │  5. All core DAP keymaps become active:                  │    │    ║
---- ║  │  │     <leader>dc · <leader>db · F5 · F9 · etc.             │    │    ║
---- ║  │  └──────────────────────────────────────────────────────────┘    │    ║
---- ║  └──────────────────────────────────────────────────────────────────┘    ║
---- ║                                                                          ║
---- ║  Buffer options (applied on FileType javascript/javascriptreact):        ║
---- ║  • colorcolumn=100               (common JS style guides)                ║
---- ║  • tabstop=2, shiftwidth=2       (JS/React community standard)           ║
---- ║  • expandtab=true                (spaces, never tabs)                    ║
---- ║  • Treesitter folding            (foldmethod=expr, foldlevel=99)         ║
---- ║                                                                          ║
---- ║  Package manager detection:                                              ║
---- ║  • bun.lockb         → bun                                               ║
---- ║  • pnpm-lock.yaml    → pnpm                                              ║
---- ║  • yarn.lock         → yarn                                              ║
---- ║  • (fallback)        → npm                                               ║
---- ║                                                                          ║
---- ║  Runtime detection:                                                      ║
---- ║  • bun (preferred if available — faster startup)                         ║
---- ║  • node (fallback — universally available)                               ║
---- ║                                                                          ║
---- ║  Filetype extensions:                                                    ║
---- ║  • .js, .mjs, .cjs   → javascript                                        ║
---- ║  • .jsx               → javascriptreact                                  ║
---- ║  • .npmrc             → dosini                                           ║
---- ╚══════════════════════════════════════════════════════════════════════════╝
-
--- ═══════════════════════════════════════════════════════════════════════════
 -- GUARD
 --
 -- Early return if JavaScript support is disabled in core/settings.lua.
 -- Returns an empty table so lazy.nvim receives a valid (no-op) spec list.
--- ═══════════════════════════════════════════════════════════════════════════
 
 local settings = require("core.settings")
 if not settings:is_language_enabled("javascript") then return {} end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- IMPORTS
--- ═══════════════════════════════════════════════════════════════════════════
 
 local keys = require("core.keymaps")
 local icons = require("core.icons")
@@ -103,24 +33,20 @@ local js_icon = icons.lang.javascript:gsub("%s+$", "")
 ---@type string[] Filetypes that this module applies to
 local js_ft = { "javascript", "javascriptreact" }
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- WHICH-KEY GROUPS
 --
 -- Registers the <leader>l group label for JavaScript buffers.
 -- Both `javascript` and `javascriptreact` get the same group label
 -- since JSX is a superset of JavaScript.
--- ═══════════════════════════════════════════════════════════════════════════
 
 keys.lang_group("javascript", "JavaScript", js_icon)
 keys.lang_group("javascriptreact", "JavaScript", js_icon)
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- HELPERS
 --
 -- Runtime detection, package manager resolution, and test runner
 -- identification. All functions are module-local and not exposed
 -- to consumers.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Detect the best available JavaScript runtime.
 ---
@@ -191,13 +117,11 @@ local function get_test_cmd()
 	return pm .. " test"
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — RUN
 --
 -- File execution and line/selection evaluation.
 -- Auto-detects bun vs node for optimal performance.
 -- All keymaps open a terminal split for output.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the current JavaScript file in a terminal split.
 ---
@@ -249,13 +173,11 @@ keys.lang_map(js_ft, "v", "<leader>le", function()
 	vim.cmd.terminal("node -e " .. vim.fn.shellescape(code))
 end, { desc = js_icon .. " Execute selection" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TEST
 --
 -- Test execution via auto-detected test runner (vitest, jest, or
 -- package manager fallback). Supports both full-suite and
 -- single-file testing.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run the full test suite via the package manager.
 ---
@@ -281,7 +203,6 @@ keys.lang_map(js_ft, "n", "<leader>lT", function()
 	vim.cmd.terminal(test_cmd .. " " .. vim.fn.shellescape(file))
 end, { desc = icons.dev.Test .. " Test file" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DEBUG
 --
 -- DAP integration via js-debug-adapter (Microsoft's VS Code debugger).
@@ -291,7 +212,6 @@ end, { desc = icons.dev.Test .. " Test file" })
 --   • Node.js launch and attach
 --   • Chrome DevTools Protocol
 --   • Source map resolution
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Start or continue a DAP debug session.
 ---
@@ -307,13 +227,11 @@ keys.lang_map(js_ft, "n", "<leader>ld", function()
 	dap.continue()
 end, { desc = icons.dev.Debug .. " Debug (DAP)" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — REPL
 --
 -- Opens an interactive JavaScript REPL in a terminal split.
 -- Prefers Bun REPL when available for its faster startup and
 -- built-in TypeScript support.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open a JavaScript REPL in a terminal split.
 ---
@@ -327,12 +245,10 @@ keys.lang_map(js_ft, "n", "<leader>lc", function()
 	vim.cmd.terminal(cmd)
 end, { desc = icons.ui.Terminal .. " REPL" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — TOOLS
 --
 -- Development utilities: ESLint auto-fix, import organization,
 -- and test ↔ source file switching.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Run ESLint auto-fix on the current file.
 ---
@@ -417,12 +333,10 @@ keys.lang_map(js_ft, "n", "<leader>ls", function()
 	end
 end, { desc = js_icon .. " Switch test ↔ source" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — DOCUMENTATION
 --
 -- Quick access to MDN Web Docs and npm/package manager metadata
 -- without leaving the editor.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Open MDN Web Docs for the word under cursor.
 ---
@@ -459,7 +373,6 @@ keys.lang_map(js_ft, "n", "<leader>li", function()
 	end
 end, { desc = icons.diagnostics.Info .. " Package info" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- KEYMAPS — PACKAGE MANAGER SUB-GROUP
 --
 -- Dedicated sub-menu under <leader>lm for package management.
@@ -468,7 +381,6 @@ end, { desc = icons.diagnostics.Info .. " Package info" })
 --
 -- The script picker reads package.json and presents all available
 -- scripts via vim.ui.select() for fuzzy selection.
--- ═══════════════════════════════════════════════════════════════════════════
 
 --- Register the package manager sub-group placeholder for which-key.
 ---
@@ -578,7 +490,6 @@ keys.lang_map(js_ft, "n", "<leader>lms", function()
 	end)
 end, { desc = icons.ui.Play .. " Script picker" })
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- MINI.ALIGN PRESETS
 --
 -- Registers JavaScript-specific alignment presets for mini.align:
@@ -586,7 +497,6 @@ end, { desc = icons.ui.Play .. " Script picker" })
 --
 -- Uses a guard (`is_language_loaded`) to prevent duplicate registration
 -- when the module is re-sourced.
--- ═══════════════════════════════════════════════════════════════════════════
 
 do
 	local align_ok, align_registry = pcall(require, "core.mini-align-registry")
@@ -619,7 +529,6 @@ do
 	end
 end
 
--- ═══════════════════════════════════════════════════════════════════════════
 -- LAZY.NVIM PLUGIN SPECS
 --
 -- All specs are returned as a list and merged by lazy.nvim with the
@@ -627,20 +536,16 @@ end
 -- parts (servers, formatters, linters, parsers, adapters).
 --
 -- Loading strategy:
--- ┌────────────────────┬──────────────────────────────────────────────┐
 -- │ Plugin             │ How it lazy-loads for JavaScript             │
--- ├────────────────────┼──────────────────────────────────────────────┤
 -- │ nvim-lspconfig     │ opts merge (vtsls server added on require)   │
 -- │ mason.nvim         │ opts merge (tools added to ensure_installed) │
 -- │ conform.nvim       │ opts merge (formatters_by_ft.javascript)     │
 -- │ nvim-lint          │ opts merge (linters_by_ft.javascript)        │
 -- │ nvim-treesitter    │ opts merge (parsers added to ensure_installed│
 -- │ mason-nvim-dap     │ opts merge (js adapter added)                │
--- └────────────────────┴──────────────────────────────────────────────┘
 --
 -- NOTE: vtsls serves both JavaScript and TypeScript. If both languages
 -- are enabled, the server is shared — no duplicate instances.
--- ═══════════════════════════════════════════════════════════════════════════
 
 ---@return LazyPluginSpec[] specs Lazy.nvim plugin specifications for JavaScript
 return {
@@ -651,7 +556,6 @@ return {
 	--
 	-- Configured for JavaScript-specific filetypes here. If TypeScript
 	-- is also enabled, the server instance is shared automatically.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"neovim/nvim-lspconfig",
 		opts = {
@@ -713,7 +617,6 @@ return {
 	--   • prettier          — opinionated code formatter
 	--   • eslint_d          — ESLint daemon (instant linting)
 	--   • js-debug-adapter  — DAP adapter for Node.js/Chrome debugging
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"williamboman/mason.nvim",
 		opts = {
@@ -730,7 +633,6 @@ return {
 	-- prettier: opinionated code formatter supporting JS, JSX, JSON,
 	-- CSS, HTML, and many more formats. The de-facto standard in the
 	-- JavaScript ecosystem.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"stevearc/conform.nvim",
 		optional = true,
@@ -746,7 +648,6 @@ return {
 	-- eslint_d: ESLint running as a daemon process. Eliminates the cold-
 	-- start penalty of ESLint by keeping a persistent process that handles
 	-- all lint requests. 10-20x faster than spawning eslint per file.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"mfussenegger/nvim-lint",
 		optional = true,
@@ -762,7 +663,6 @@ return {
 	-- javascript: syntax highlighting, folding, text objects, indentation
 	-- jsdoc:      JSDoc comment highlighting and structure
 	-- jsx:        JSX/React template syntax support (embedded HTML in JS)
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"nvim-treesitter/nvim-treesitter",
 		opts = {
@@ -778,7 +678,6 @@ return {
 	-- js-debug-adapter: Microsoft's VS Code JavaScript debugger.
 	-- Supports Node.js launch/attach and Chrome DevTools Protocol.
 	-- Auto-configured by mason-nvim-dap on first use.
-	-- ───────────────────────────────────────────────────────────────────────
 	{
 		"jay-babu/mason-nvim-dap.nvim",
 		optional = true,
