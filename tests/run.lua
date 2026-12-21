@@ -97,5 +97,25 @@ test("plugin spec collection does not eagerly require LuaSnip or Telescope", fun
 	assert(package.loaded["telescope.themes"] == nil, "Telescope was required while collecting the dressing spec")
 end)
 
+test("the active colorscheme exists in the curated registry", function()
+	local settings = require("core.settings"):load()
+	local colorschemes = settings:get("colorschemes", {})
+	assert(colorschemes[settings:get("ui.colorscheme")] ~= nil)
+end)
+
+test("Go exposes only the neotest-golang adapter", function()
+	local adapters = {}
+	for _, spec in ipairs(require("langs.go")) do
+		if spec[1] == "nvim-neotest/neotest" then
+			for _, dependency in ipairs(spec.dependencies or {}) do
+				local name = type(dependency) == "string" and dependency or dependency[1]
+				if name and name:find("neotest-", 1, true) then adapters[#adapters + 1] = name end
+			end
+		end
+	end
+	assert(#adapters == 1, "expected one Go neotest adapter, got " .. #adapters)
+	assert(adapters[1] == "fredrikaverpil/neotest-golang")
+end)
+
 print(string.format("%d passed, %d failed", total - failed, failed))
 if failed > 0 then vim.cmd("cquit 1") end

@@ -29,6 +29,15 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   spec collection no longer requires LuaSnip/Telescope; warm headless startup
   median drops from 97 ms to ~72 ms and plugins loaded before VeryLazy from 26 to 9.
 
+### Removed
+- Trim the default colorscheme registry from 31 to 5 curated themes
+  (Catppuccin, TokyoNight, Rose Pine, Kanagawa, Gruvbox Material).
+- Remove the duplicate `neotest-go` adapter; `neotest-golang` remains.
+- Prune the 28 orphaned entries (themes, `neotest-go`, `lush.nvim`) from
+  `lazy-lock.json`: 148 → 121 plugins. Warm headless startup median measured
+  64.9 ms (12 runs).
+
+
 ## [1.1.1] - 2026-03-10
 
 ### Changed

@@ -7,7 +7,7 @@
 ---@see langs.python     Python adapter registration (neotest-python)
 ---@see langs.javascript JavaScript adapter registration (neotest-vitest/jest)
 ---@see langs.typescript TypeScript adapter registration (neotest-vitest/jest)
----@see langs.go         Go adapter registration (neotest-go)
+---@see langs.go         Go adapter registration (neotest-golang)
 ---@see langs.rust       Rust adapter registration (neotest-rust)
 ---@see langs.lua        Lua adapter registration (neotest-plenary)
 ---

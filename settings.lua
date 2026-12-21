@@ -348,7 +348,7 @@ return {
 	plugins = {
 		--- Explicit disable list (repo names, e.g. "folke/flash.nvim")
 		---@type string[]
-		disabled = { "oxocarbon" },
+		disabled = {},
 
 		-- ── UI ──────────────────────────────────────────────────────
 		lualine = { enabled = true },
@@ -620,48 +620,12 @@ return {
 	---@field colorschemes table<string, string> Map of colorscheme name → GitHub repo
 	--stylua: ignore start
 	colorschemes = {
-		-- ── Top 1-5: The Giants ──────────────────────────────────────
+		-- Curated default set. Add more entries to this map when needed.
 		["catppuccin"]       = "catppuccin/nvim",
 		["tokyonight"]       = "folke/tokyonight.nvim",
 		["rose-pine"]        = "rose-pine/neovim",
 		["kanagawa"]         = "rebelot/kanagawa.nvim",
 		["gruvbox-material"] = "sainnhe/gruvbox-material",
-
-		-- ── Top 6-10: Modern Standards ───────────────────────────────
-		["everforest"]       = "sainnhe/everforest",
-		["nord"]             = "shaunsingh/nord.nvim",
-		["nordic"]           = "AlexvZyl/nordic.nvim",
-		["onedark-pro"]      = "olimorris/onedarkpro.nvim",
-		["nightfox"]         = "EdenEast/nightfox.nvim",
-
-		-- ── Top 11-15: Aesthetic & Thematic ──────────────────────────
-		["solarized-osaka"]  = "craftzdog/solarized-osaka.nvim",
-		["onedark"]          = "navarasu/onedark.nvim",
-		["dracula"]          = "Mofiqul/dracula.nvim",
-		["github-theme"]     = "projekt0n/github-nvim-theme",
-		["sonokai"]          = "sainnhe/sonokai",
-
-		-- ── Top 16-20: Emerging & Specialized ────────────────────────
-		["monokai-pro"]      = "tanvirtin/monokai.nvim",
-		["cyberdream"]       = "scottmckendry/cyberdream.nvim",
-		["material"]         = "marko-cerovac/material.nvim",
-		["ashen"]            = "ficcdaf/ashen.nvim",
-		["evergarden"]       = "comfysage/evergarden",
-
-		-- ── Top 21-30: Rising Stars & Honorable Mentions ─────────────
-		["bamboo"]           = "ribru17/bamboo.nvim",
-		["oxocarbon"]        = "nyoom-engineering/oxocarbon.nvim",
-		["melange"]          = "savq/melange-nvim",
-		["fluoromachine"]    = "maxmx03/fluoromachine.nvim",
-		["vscode"]           = "Mofiqul/vscode.nvim",
-		["night-owl"]        = "oxfist/night-owl.nvim",
-		["nightfly"]         = "bluz71/vim-nightfly-colors",
-		["zenbones"]         = "mcchrish/zenbones.nvim",
-		["yorumi"]           = "yorumicolors/yorumi.nvim",
-		["gruvbox"]          = "ellisonleao/gruvbox.nvim",
-
-		-- ── Niche & Minimalist ───────────────────────────────────────
-		["shadow"]           = "rjshkhr/shadow.nvim",
 	},
 	--stylua: ignore end
 
