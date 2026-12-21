@@ -115,21 +115,21 @@ return {
 
 		-- Visual selection stored in ls.env.TM_SELECTED_TEXT
 		store_selection_keys = "<Tab>",
-
-		-- Enable virtual text hints for choice nodes
-		ext_opts = {
-			[require("luasnip.util.types").choiceNode] = {
-				active = {
-					virt_text = { { " 󰧑 choices", "DiagnosticHint" } },
-				},
-			},
-		},
 	},
 
 	---@param _ table Plugin spec (unused)
 	---@param opts table Resolved LuaSnip options
 	config = function(_, opts)
 		local ls = require("luasnip")
+		-- Keep this inside config(): requiring LuaSnip from the opts table
+		-- would load it during spec collection, before the plugin is needed.
+		opts.ext_opts = {
+			[require("luasnip.util.types").choiceNode] = {
+				active = {
+					virt_text = { { " 󰧑 choices", "DiagnosticHint" } },
+				},
+			},
+		}
 		ls.setup(opts)
 
 		-- ── Loaders ──────────────────────────────────────────────────

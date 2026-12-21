@@ -85,5 +85,17 @@ test("security.validate_settings reports a bad type", function()
 	expect_contains(table.concat(errors, "\n"), "editor.tab_size")
 end)
 
+test("plugin spec collection does not eagerly require LuaSnip or Telescope", function()
+	require("core.settings"):load()
+	package.loaded["luasnip"] = nil
+	package.loaded["telescope.themes"] = nil
+
+	assert(type(require("plugins.code.luasnips")) == "table")
+	assert(package.loaded["luasnip"] == nil, "LuaSnip was required while collecting its spec")
+
+	assert(type(require("plugins.ui.dressing")) == "table")
+	assert(package.loaded["telescope.themes"] == nil, "Telescope was required while collecting the dressing spec")
+end)
+
 print(string.format("%d passed, %d failed", total - failed, failed))
 if failed > 0 then vim.cmd("cquit 1") end
