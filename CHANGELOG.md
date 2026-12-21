@@ -8,6 +8,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [Unreleased]
 
 ### Added
+- Add `AGENTS.md` (project rulebook for contributors/agents) and `MEMORY.md`
+  (living progress log and decision record).
 - Track `lazy-lock.json` and `lazyvim.json` so plugin versions are reproducible.
 - Healthcheck now validates `blink.cmp` and language modules whose filetype
   names differ from their module names.
