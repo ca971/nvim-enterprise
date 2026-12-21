@@ -57,6 +57,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   `lualine/shared.lua` (489), and `lualine/components.lua` (700).
 - Split `langs/markdown.lua` (1,335 lines) into the plugin spec (599) and
   `langs/markdown/keymaps.lua` (755, helpers + all 29 keymap registrations).
+- Split `plugins/editor/neo-tree.lua` (1,296 lines) into the plugin spec (761)
+  and `neo-tree/actions.lua` (589, constants, helpers, actions and highlights).
 
 ### Removed
 - Trim the default colorscheme registry from 31 to 5 curated themes

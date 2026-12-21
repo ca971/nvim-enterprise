@@ -195,5 +195,16 @@ test("lualine split modules expose the expected facade", function()
 	assert(type(require("plugins.ui.lualine")) == "table")
 end)
 
+test("neo-tree split preserves the action module facade", function()
+	require("core.settings"):load()
+	local actions = require("plugins.editor.neo-tree.actions")
+	assert(type(actions) == "table")
+	assert(type(actions.apply_highlights) == "function")
+	assert(type(actions.copy_path) == "function")
+	assert(type(actions.file_info_popup) == "function")
+	assert(type(actions.NO_REPLACE_TYPES) == "table")
+	assert(type(require("plugins.editor.neo-tree")) == "table")
+end)
+
 print(string.format("%d passed, %d failed", total - failed, failed))
 if failed > 0 then vim.cmd("cquit 1") end
